@@ -1,5 +1,6 @@
 // The port version of a player build or an installed copy: PortVersion and BuildNumber from the version.json compiled into
-// resources.assets, with a build-label.txt label applied (patch 103). Shared by the Release Manager and the launcher.
+// resources.assets, with BattleTech_Data\build-label.txt applied (patches 103 and 234). Shared by the Release Manager and the
+// launcher.
 using System;
 using System.IO;
 using System.Text;
@@ -60,17 +61,19 @@ namespace ReleaseGate
 
         /// <summary>
         /// Patch 103: a player may take its build label from BattleTech_Data\build-label.txt (tools/set-player-label.ps1 writes
-        /// it) instead of the BuildNumber compiled into resources.assets. Same rule as the player's VersionInfo: the file's text,
-        /// trimmed, must be &lt;number&gt;&lt;letter&gt; (e.g. 11A). A player without patch 103 ignores the file, and so does this.
-        /// Returns the version with its label replaced, or unchanged.
+        /// it) instead of the BuildNumber compiled into resources.assets. Patch 234: the same file may hold the full
+        /// &lt;PortVersion&gt;-&lt;BuildNumber&gt; pair (e.g. 9.9.9-9Z), which then replaces both; the label-only form (e.g. 11A)
+        /// replaces only the label. A player without the patch ignores the file, and so does this. Returns the version with
+        /// the file's values applied, or unchanged.
         /// </summary>
         public static string WithFileLabel(string player, string version)
         {
-            string label = FileLabel(player);
-            if (label == null) return version;
-            if (version == null) return label;
+            string text = FileLabel(player);
+            if (text == null) return version;
+            if (Regex.IsMatch(text, "^\\d+\\.\\d+\\.\\d+-[0-9]{1,4}[A-Z]$")) return text;
+            if (version == null) return text;
             int dash = version.LastIndexOf('-');
-            return dash < 0 ? label : version.Substring(0, dash + 1) + label;
+            return dash < 0 ? text : version.Substring(0, dash + 1) + text;
         }
 
         static string FileLabel(string player)
@@ -80,10 +83,14 @@ namespace ReleaseGate
             try
             {
                 if (!File.Exists(file) || !File.Exists(dll)) return null;
-                string label = File.ReadAllText(file).Trim();
-                if (!Regex.IsMatch(label, "^[0-9]{1,4}[A-Z]$")) return null;
+                string text = File.ReadAllText(file).Trim();
+                bool full = Regex.IsMatch(text, "^\\d+\\.\\d+\\.\\d+-[0-9]{1,4}[A-Z]$");
+                if (!full && !Regex.IsMatch(text, "^[0-9]{1,4}[A-Z]$")) return null;
                 byte[] b = File.ReadAllBytes(dll), w = Encoding.Unicode.GetBytes("build-label.txt");
-                return Find(b, b.Length, w) >= 0 ? label : null;
+                if (Find(b, b.Length, w) < 0) return null;
+                // Patch 234's full-form regex is a literal in the DLL: without it the player ignores a full-form file.
+                if (full && Find(b, b.Length, Encoding.Unicode.GetBytes("^(\\d+\\.\\d+\\.\\d+)-([0-9]{1,4}[A-Z])$")) < 0) return null;
+                return text;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {

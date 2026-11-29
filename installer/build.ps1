@@ -1,6 +1,6 @@
-# Builds ReleasePack.exe, BattleTechUCUSetup.exe and ReleaseManager.exe into tools/release-gate/bin (ignored).
+# Builds ReleasePack.exe, ReleasePackMac.exe, BattleTechUCUSetup.exe and ReleaseManager.exe into tools/release-gate/bin (ignored).
 # Targets the .NET Framework and WinForms that ship with Windows, so the installer needs no runtime. Roslyn comes from the .NET SDK.
-#   -Deploy <folder>   also copies the three exes there. Run them from that folder: on this workstation an exe in tools/ can't write.
+#   -Deploy <folder>   also copies the four exes there. Run them from that folder: on this workstation an exe in tools/ can't write.
 # Reproducible: one pinned SDK (its Roslyn), -deterministic, no debug info and paths mapped, so the same commit builds the
 # same bytes here and in the public repository's CI (ci/installer.yml), whose attestation the Release Manager checks.
 param([string]$Deploy)
@@ -19,18 +19,22 @@ $refs = 'mscorlib', 'System', 'System.Core', 'System.Drawing', 'System.Windows.F
 
 & dotnet $csc @common -target:exe "-resource:$src\gog-accept.tsv,gog-accept.tsv" "-out:$bin\ReleasePack.exe" -define:PACK @refs "$src\AssemblyInfo.cs" "$src\GateCore.cs" "$src\PublicManifest.cs" "$src\RetailRanges.cs" "$src\Pack.cs"
 if ($LASTEXITCODE -ne 0) { throw 'csc failed for ReleasePack' }
+# ReleasePackMac.exe: the same packer with UCU_MAC, so it also packs a macOS player (the Release Manager's Mac package tab runs it;
+# mac/build-pack.ps1 builds the same thing as ReleasePack.exe for a shell).
+& dotnet $csc @common -target:exe "-resource:$src\gog-accept.tsv,gog-accept.tsv" "-out:$bin\ReleasePackMac.exe" '-define:PACK;UCU_MAC' @refs "-r:$fx\System.Xml.dll" "$src\AssemblyInfo.cs" "$src\GateCore.cs" "$src\PublicManifest.cs" "$src\RetailRanges.cs" "$src\Pack.cs" "$src\MacLayout.cs"
+if ($LASTEXITCODE -ne 0) { throw 'csc failed for ReleasePackMac' }
 & dotnet $csc @common -target:winexe "-win32manifest:$src\app.manifest" "-win32icon:$src\ucu.ico" "-resource:$src\banner.jpg,banner.jpg" "-out:$bin\BattleTechUCUSetup.exe" -define:SETUP @refs "-r:$fx\System.Web.Extensions.dll" "$src\AssemblyInfo.cs" "$src\GateCore.cs" "$src\PublicManifest.cs" "$src\Volumes.cs" "$src\Remote.cs" "$src\Unlock.cs" "$src\SteamTicket.cs" "$src\Installer.cs" "$src\SaveBackup.cs" "$src\PlayerVersion.cs" "$src\Launcher.cs" "$src\SetupForm.cs" "$src\UcuButton.cs" "$src\LauncherTabs.cs" "$src\BugReport.cs" "-r:$fx\System.IO.Compression.dll" "$src\Setup.cs"
 if ($LASTEXITCODE -ne 0) { throw 'csc failed for BattleTechUCUSetup' }
-& dotnet $csc @common -target:winexe "-win32manifest:$src\app.manifest" '-main:ReleaseGate.ManagerProgram' "-resource:$src\gog-accept.tsv,gog-accept.tsv" "-out:$bin\ReleaseManager.exe" -define:MANAGER @refs "-r:$fx\System.Web.Extensions.dll" "$src\AssemblyInfo.cs" "$src\GateCore.cs" "$src\PublicManifest.cs" "$src\RetailRanges.cs" "$src\Pack.cs" "$src\Volumes.cs" "$src\Remote.cs" "$src\Unlock.cs" "$src\SteamTicket.cs" "$src\Installer.cs" "$src\GitHubReleases.cs" "$src\PlayerVersion.cs" "$src\ReleaseManager.cs"
+& dotnet $csc @common -target:winexe "-win32manifest:$src\app.manifest" '-main:ReleaseGate.ManagerProgram' "-resource:$src\gog-accept.tsv,gog-accept.tsv" "-out:$bin\ReleaseManager.exe" -define:MANAGER,PUBLISH_CLI @refs "-r:$fx\System.Web.Extensions.dll" "$src\AssemblyInfo.cs" "$src\GateCore.cs" "$src\PublicManifest.cs" "$src\RetailRanges.cs" "$src\Pack.cs" "$src\Volumes.cs" "$src\Remote.cs" "$src\Unlock.cs" "$src\SteamTicket.cs" "$src\Installer.cs" "$src\GitHubReleases.cs" "$src\PlayerVersion.cs" "$src\ReleaseManager.cs" "$src\BuildTab.cs" "$src\MacTabs.cs" "$src\PublishCli.cs"
 if ($LASTEXITCODE -ne 0) { throw 'csc failed for ReleaseManager' }
 # ReleasePublish.exe: the manager's GitHub steps from a command line (src/PublishCli.cs). Not deployed by -Deploy;
 # it takes the installer and verify.ps1 as arguments.
-& dotnet $csc @common -target:exe '-main:ReleaseGate.PublishCli' "-resource:$src\gog-accept.tsv,gog-accept.tsv" "-out:$bin\ReleasePublish.exe" -define:MANAGER,PUBLISH_CLI @refs "-r:$fx\System.Web.Extensions.dll" "$src\AssemblyInfo.cs" "$src\GateCore.cs" "$src\PublicManifest.cs" "$src\RetailRanges.cs" "$src\Pack.cs" "$src\Volumes.cs" "$src\Remote.cs" "$src\Unlock.cs" "$src\SteamTicket.cs" "$src\Installer.cs" "$src\GitHubReleases.cs" "$src\PlayerVersion.cs" "$src\ReleaseManager.cs" "$src\PublishCli.cs"
+& dotnet $csc @common -target:exe '-main:ReleaseGate.PublishCli' "-resource:$src\gog-accept.tsv,gog-accept.tsv" "-out:$bin\ReleasePublish.exe" -define:MANAGER,PUBLISH_CLI @refs "-r:$fx\System.Web.Extensions.dll" "$src\AssemblyInfo.cs" "$src\GateCore.cs" "$src\PublicManifest.cs" "$src\RetailRanges.cs" "$src\Pack.cs" "$src\Volumes.cs" "$src\Remote.cs" "$src\Unlock.cs" "$src\SteamTicket.cs" "$src\Installer.cs" "$src\GitHubReleases.cs" "$src\PlayerVersion.cs" "$src\ReleaseManager.cs" "$src\BuildTab.cs" "$src\MacTabs.cs" "$src\PublishCli.cs"
 if ($LASTEXITCODE -ne 0) { throw 'csc failed for ReleasePublish' }
 Get-ChildItem $bin -Filter *.exe | ForEach-Object { "$($_.Name) $($_.Length)" }
 if ($Deploy) {
     New-Item -ItemType Directory -Force $Deploy | Out-Null
-    Copy-Item "$bin\ReleasePack.exe", "$bin\BattleTechUCUSetup.exe", "$bin\ReleaseManager.exe", "$here\verify.ps1" $Deploy -Force
+    Copy-Item "$bin\ReleasePack.exe", "$bin\ReleasePackMac.exe", "$bin\BattleTechUCUSetup.exe", "$bin\ReleaseManager.exe", "$here\verify.ps1" $Deploy -Force
     # The unlock server's files (keyserver/README.md). wrangler can't run under tools/ here, so it runs from this copy, which
     # keeps its own wrangler.toml: that one holds the database id.
     $ks = Join-Path $Deploy 'keyserver'

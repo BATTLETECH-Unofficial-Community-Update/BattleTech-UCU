@@ -527,9 +527,18 @@ namespace ReleaseGate
             Span(t, new Label { Text = "Graphics API", AutoSize = true, Margin = new Padding(3, 0, 3, 3) });
             _api.Items.AddRange(new object[] { "Game default (DirectX 11)", "DirectX 11", "DirectX 12 with multi-core rendering" });
             Span(t, _api);
-            Span(t, new Label { Text = "AI Thinking Time", AutoSize = true, Margin = new Padding(3, 8, 3, 3) });
+            Label aiLabel = new Label { Text = "AI Thinking Time", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+            Span(t, aiLabel);
             _aiThinking.Items.AddRange(new object[] { "20ms", "30ms" });
             Span(t, _aiThinking);
+            // A ToolTip doesn't wrap its text, so the lines are broken here.
+            ToolTip tip = new ToolTip { AutoPopDelay = 30000, InitialDelay = 300, ReshowDelay = 100 };
+            string aiTip = "How long the AI may spend thinking on each frame during combat.\r\n"
+                + "20ms is retail's default. UCU recommends 30ms: the AI gets more time\r\n"
+                + "per frame to think, so its thinking finishes sooner and the combat\r\n"
+                + "round feels more responsive overall.";
+            tip.SetToolTip(aiLabel, aiTip);
+            tip.SetToolTip(_aiThinking, aiTip);
             Span(t, new Label { Text = "Extra launch options, passed to BattleTech.exe (for example -screen-fullscreen 0)", AutoSize = true, MaximumSize = new Size(590, 0), Margin = new Padding(3, 8, 3, 3) });
             Span(t, _extraArgs);
             Span(t, _closeOnPlay);

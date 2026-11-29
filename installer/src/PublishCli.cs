@@ -97,7 +97,7 @@ namespace ReleaseGate
             }
         }
 
-        static void CheckDataRepo(string dataName, bool mac)
+        internal static void CheckDataRepo(string dataName, bool mac)
         {
             string refused = mac ? "BattleTech-UCU-data" : "BattleTech-UCU-mac-data";
             string leaf = dataName.TrimEnd('/').Split('/').Last();
@@ -105,7 +105,8 @@ namespace ReleaseGate
                 throw new ArgumentException((mac ? "Mac" : "Windows") + " assets cannot be sent to " + refused + ".");
         }
 
-        static string PrepareMac(string package, string outDir, string label, string arm64, string x64, string partGib, Action<string> log)
+        internal static string PrepareMac(string package, string outDir, string label, string arm64, string x64, string partGib, Action<string> log,
+            Action<long> written = null, CancellationToken token = default(CancellationToken))
         {
             package = Path.GetFullPath(package); outDir = Path.GetFullPath(outDir); label = Checks.SafeLabel(label);
             long partBytes = PartBytes(partGib);
@@ -119,7 +120,7 @@ namespace ReleaseGate
             if (File.Exists(Path.Combine(package, MacGogManifestName))) File.Copy(Path.Combine(package, MacGogManifestName), Path.Combine(outDir, MacGogManifestName));
             File.Copy(arm64, Path.Combine(outDir, "ucu-macos-arm64"));
             File.Copy(x64, Path.Combine(outDir, "ucu-macos-intel"));
-            List<string> parts = Volumes.WriteParts(package, outDir, label, partBytes, n => { }, CancellationToken.None);
+            List<string> parts = Volumes.WriteParts(package, outDir, label, partBytes, written ?? (n => { }), token);
             var index = Volumes.Index(outDir);
             foreach (string blob in Directory.EnumerateFiles(Path.Combine(package, "data"), "*.pak"))
             {
@@ -182,7 +183,7 @@ namespace ReleaseGate
 
         // Each release's assets against the local files the upload sends to it (data: every asset file; main: installer,
         // public manifest, verify.ps1): same names, sizes and sha256 (GitHub's digest, computed here for every size).
-        static string Verify(string assets, GitHub main, GitHub data, string mainName, string dataName, string tag, bool mac, Action<string> log)
+        internal static string Verify(string assets, GitHub main, GitHub data, string mainName, string dataName, string tag, bool mac, Action<string> log)
         {
             assets = Path.GetFullPath(assets);
             CheckDataRepo(dataName, mac);
@@ -224,7 +225,7 @@ namespace ReleaseGate
         }
 
         // ManagerForm.GitHubCheck.
-        static string Check(GitHub main, GitHub data, string tag, Action<string> log)
+        internal static string Check(GitHub main, GitHub data, string tag, Action<string> log)
         {
             var lines = new List<string>();
             foreach (GitHub gh in new[] { main, data })
@@ -304,14 +305,15 @@ namespace ReleaseGate
                 throw new IOException("The macOS package has no data/*.pak files.");
         }
 
-        static string MacDefaultNotes(string label, string changelog)
+        internal static string MacDefaultNotes(string label, string changelog)
         {
             string notes = "Download ucu-macos-arm64 for Apple silicon or ucu-macos-intel for Intel, then run `ucu install --remote`.";
             string section = ManagerForm.ChangelogSection(ManagerForm.PublicChangelog(changelog), label);
             return section.Length == 0 ? notes : notes + "\r\n\r\n" + section;
         }
 
-        static string Upload(string assets, string mainName, string dataName, string tokenFile, string masterFile, string tag, string name, string body, bool draft, bool mac, bool prerelease, Action<string> log)
+        internal static string Upload(string assets, string mainName, string dataName, string tokenFile, string masterFile, string tag, string name, string body, bool draft, bool mac, bool prerelease, Action<string> log,
+            long[] progress = null, Action<string> onFile = null, CancellationToken token = default(CancellationToken))
         {
             assets = Path.GetFullPath(assets);
             CheckDataRepo(dataName, mac);
@@ -352,10 +354,11 @@ namespace ReleaseGate
                     throw new IOException("The installer in the assets folder (SHA-256 " + setupSha + ") has no build attestation in " + mainName + ". Nothing was uploaded.");
                 log("Installer SHA-256 " + setupSha + " is attested by " + mainName + "'s CI.");
             }
-            var sent = new long[1];
+            var sent = progress ?? new long[1];
+            Action<string> current = onFile ?? (fn => { });
             int uploaded = 0, skipped = 0;
-            var d = GitHubReleases.UploadRelease(data, dataName, tag, name, dataBody, draft, false, dataFiles, sent, fn => { }, CancellationToken.None, ref uploaded, ref skipped, mainName, log);
-            var m = GitHubReleases.UploadRelease(main, mainName, tag, name, body, draft, prerelease, exeOnly, sent, fn => { }, CancellationToken.None, ref uploaded, ref skipped, mainName, log, mac);
+            var d = GitHubReleases.UploadRelease(data, dataName, tag, name, dataBody, draft, false, dataFiles, sent, current, token, ref uploaded, ref skipped, mainName, log);
+            var m = GitHubReleases.UploadRelease(main, mainName, tag, name, body, draft, prerelease, exeOnly, sent, current, token, ref uploaded, ref skipped, mainName, log, mac);
             if (!((m["body"] as string) ?? "").Contains(manifestLine))
             {
                 m = main.AppendToBody(m, manifestLine);

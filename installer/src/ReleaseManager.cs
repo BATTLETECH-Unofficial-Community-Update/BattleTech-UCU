@@ -32,7 +32,9 @@ namespace ReleaseGate
     /// <summary>Paths and names only; never a key or token.</summary>
     sealed class Settings
     {
-        public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BattleTechUCUReleaseManager");
+        // BTUCU_RM_SETTINGS points a test (test/mac-manager-gui.ps1) at its own folder, so it never writes the maintainer's settings.
+        public static readonly string Folder = Environment.GetEnvironmentVariable("BTUCU_RM_SETTINGS") ??
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BattleTechUCUReleaseManager");
         readonly string _path = Path.Combine(Folder, "settings.ini");
         readonly Dictionary<string, string> _v = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -175,7 +177,7 @@ namespace ReleaseGate
         public static string Gib(long b) { return string.Format("{0:F2} GiB", b / 1073741824.0); }
     }
 
-    sealed class ManagerForm : Form
+    sealed partial class ManagerForm : Form
     {
         const string Title = "BattleTech UCU Release Manager";
         static readonly Color Good = Color.FromArgb(0, 110, 50), Bad = Color.FromArgb(170, 30, 30), Warn = Color.FromArgb(150, 90, 0);
@@ -249,9 +251,12 @@ namespace ReleaseGate
             MinimumSize = new Size(820, 640);
 
             var tabs = new TabControl { Dock = DockStyle.Fill };
+            tabs.TabPages.Add(BuildTab());   // BuildTab.cs
             tabs.TabPages.Add(PackageTab());
             // The itch.io tab (ItchTab) is kept but not shown; its push code stays for a later return.
             tabs.TabPages.Add(GitHubTab());
+            tabs.TabPages.Add(MacPackageTab());   // MacTabs.cs
+            tabs.TabPages.Add(MacReleaseTab());
 
             var bottom = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(8, 4, 8, 8) };
             bottom.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -509,6 +514,8 @@ namespace ReleaseGate
             _settingVersion = false;
             _versionEdited = _version.Text.Length > 0;
             UpdateDefaults();
+            LoadBuildSettings();
+            LoadMacSettings();
         }
 
         void SaveSettings()
@@ -519,6 +526,8 @@ namespace ReleaseGate
             _settings.Set("butler", _butler.Text); _settings.Set("butlerKey", _butlerKey.Text); _settings.Set("itchTarget", _itchTarget.Text);
             _settings.Set("itchChannel", _itchChannel.Text); _settings.Set("repo", _repo.Text); _settings.Set("dataRepo", _dataRepo.Text); _settings.Set("token", _token.Text); _settings.Set("changelog", _changelog.Text);
             _settings.Set("assets", Typed(_assets)); _settings.Set("partGib", _partGib.Text); _settings.Set("version", _versionEdited ? _version.Text : "");
+            SaveBuildSettings();
+            SaveMacSettings();
             _settings.Save();
         }
 
@@ -832,6 +841,8 @@ namespace ReleaseGate
             _upload.Enabled = !_busy && repoOk && tokenOk && assetsReady && _tag.Text.Trim().Length > 0 && assetsProblem == null;
             _publish.Enabled = !_busy && repoOk && tokenOk && _tag.Text.Trim().Length > 0;
             _counts.Enabled = !_busy && repoOk && tokenOk;
+            UpdateMacButtons();
+            UpdateBuildButtons();
         }
 
         static List<string> AssetParts(string dir)

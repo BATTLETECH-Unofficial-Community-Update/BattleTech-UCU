@@ -64,7 +64,7 @@ We are not game designers and we are not here to impose our vision upon BATTLETE
 
 Linux (Proton) is supported via Proton. A native Linux release is possible, but waiting for MacOS and other items to be completed. We are collecting feedback on interest in a native Linux release [here](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/23).
 
-The MacOS build is in testing and is not yet approved. It is published as a pre-release for testers: expect problems, and please tell us how it went through the Issues link.
+The MacOS build is a full release, published beside the Windows build with a `-mac` suffix on the version. It has had less testing than the Windows build: expect some rough edges, and please tell us how it went through the Issues link.
 
 MacOS Known Issues:
 

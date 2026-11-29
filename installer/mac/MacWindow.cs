@@ -1,0 +1,683 @@
+// The macOS launcher window (Sam, 2026-11-29: "giving MacOS its own GUI launcher, identical in functionality to the Windows
+// launcher"; toolkit Avalonia, decision D-20261129-2). The tabs of BattleTechUCUSetup.exe (../src/LauncherTabs.cs, SetupForm.cs):
+// Home, Install / Update, Mods, Settings, Tools. Install, update, verify and repair run the command-line tool's own code
+// (MacMain.Command), with its output shown in the window, so the window and `ucu` can't disagree. What a Mac doesn't have is left
+// out: the graphics API (Metal only), access codes (a Mac unlocks on its own game files) and mod-pack linking (Link-BTA.ps1 is
+// Windows PowerShell with NTFS junctions); .hermes/reports/mac-launcher-20261129/inventory.md has the mapping.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
+
+namespace ReleaseGate
+{
+    sealed class LauncherApp : Application
+    {
+        public static string StartDest;
+
+        public override void Initialize() { Styles.Add(new FluentTheme()); }
+
+        public override void OnFrameworkInitializationCompleted()
+        {
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime d) d.MainWindow = new MacWindow(StartDest);
+            base.OnFrameworkInitializationCompleted();
+        }
+    }
+
+    sealed class MacWindow : Window
+    {
+        public const string Title0 = "BattleTech: Unofficial Community Update (UCU) Launcher";
+        static readonly IBrush Good = new SolidColorBrush(Color.FromRgb(30, 140, 70)), Bad = new SolidColorBrush(Color.FromRgb(200, 50, 50));
+
+        /// <summary>Opens the window and returns when it closes. dest: the install to open on, or null.</summary>
+        public static int Start(string dest)
+        {
+            LauncherApp.StartDest = dest;
+            return AppBuilder.Configure<LauncherApp>().UsePlatformDetect().StartWithClassicDesktopLifetime(new string[0]);
+        }
+
+        readonly TabControl _tabs = new TabControl();
+        readonly TabItem _homeTab, _installTab, _modsTab, _settingsTab, _toolsTab;
+
+        // Home
+        readonly TextBlock _homeInstall = Note(), _homeVersion = Note(), _homeMods = Note(), _homeLatest = Note(), _homeStatus = Note();
+        readonly Button _play = Primary("Play"), _homeUpdate = new Button { Content = "Check for updates" }, _homeNotes = new Button { Content = "Release notes" };
+        readonly Button _homeLauncher = new Button { Content = "Update launcher", IsVisible = false };
+
+        // Install / Update
+        readonly TextBox _retail = new TextBox { Watermark = "Found in your Steam library, else GOG's in Applications" };
+        readonly TextBox _dest = new TextBox();
+        readonly CheckBox _mods = new CheckBox { Content = "Mod support: load ModTek mods from BattleTech.app/Contents/Resources/Mods", IsChecked = true };
+        readonly Button _go = Primary("Install"), _verify = new Button { Content = "Verify install" }, _cancel = new Button { Content = "Cancel", IsEnabled = false };
+        readonly ProgressBar _bar = new ProgressBar { Minimum = 0, Maximum = 1000, Height = 8 };
+        readonly TextBlock _status = Note();
+        readonly TextBox _log = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 150, FontSize = 11 };
+
+        // Mods
+        readonly CheckBox _modsOn = new CheckBox { Content = "Mod support: load ModTek mods from the install's Mods folder" };
+        readonly TextBlock _modsNote = Note();
+        readonly CheckBox _combatSaves = new CheckBox { Content = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 560, Text = "EXPERIMENTAL: Enable in-mission saves. Modpacks disable this for a good reason! We try to take away the reason with some on-the-fly changes to many mods. Make sure you still save before and after missions as this feature is a priority but it is still new! These saves can only be loaded by UCU with this option enabled." } };
+        readonly TextBlock _combatSavesNote = Note();
+
+        // Settings
+        readonly ComboBox _aiThinking = new ComboBox { ItemsSource = new[] { "20ms", "30ms" }, Width = 260 };
+        readonly TextBox _extraArgs = new TextBox();
+        readonly CheckBox _closeOnPlay = new CheckBox { Content = "Close the launcher when the game starts" };
+        readonly CheckBox _checkOnStart = new CheckBox { Content = "Check for a new release when the launcher opens" };
+        readonly TextBlock _settingsNote = Note();
+
+        // Tools
+        readonly TextBlock _toolsStatus = Note();
+        readonly List<Button> _toolButtons = new List<Button>();
+
+        readonly DispatcherTimer _tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+        readonly DispatcherTimer _homeSettle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        LauncherSettings _settings = LauncherSettings.Load();
+        ReleaseSummary _latest;
+        string _latestProblem;
+        byte[] _newTool;
+        CancellationTokenSource _stop;
+        bool _busy, _loading;
+        int _homeId;
+
+        static readonly int[] AiThinkingValues = { 20, 30 };
+
+        public MacWindow(string start)
+        {
+            Title = Title0;
+            Width = 720;
+            Height = 600;
+            MinWidth = 560;
+            MinHeight = 420;
+            try { using (Stream s = typeof(MacWindow).Assembly.GetManifestResourceStream("ucu.ico")) if (s != null) Icon = new WindowIcon(s); } catch (Exception) { }
+            _homeTab = Tab("Home", BuildHome());
+            _installTab = Tab("Install / Update", BuildInstall());
+            _modsTab = Tab("Mods", BuildMods());
+            _settingsTab = Tab("Settings", BuildSettings());
+            _toolsTab = Tab("Tools", BuildTools());
+            foreach (TabItem t in new[] { _homeTab, _installTab, _modsTab, _settingsTab, _toolsTab }) _tabs.Items.Add(t);
+            Content = _tabs;
+            _tabs.SelectionChanged += (s, e) => { if (_tabs.SelectedItem == _modsTab) RefreshMods(); };
+            _tick.Tick += (s, e) => ShowProgress();
+            _homeSettle.Tick += (s, e) => { _homeSettle.Stop(); RefreshHome(); };
+            Closing += (s, e) =>
+            {
+                if (!_busy) return;
+                e.Cancel = true;
+                Show(_status, "Cancel the running step first, or wait for it to finish.", Bad);
+                _tabs.SelectedItem = _installTab;
+            };
+
+            LoadSettings();
+            string retail = Gate.FindRetail();
+            _retail.Text = retail ?? "";
+            string install = start ?? MacLauncher.InstallBeside() ?? (ReleaseGate.Launcher.IsInstall(_settings.Install) ? _settings.Install : null);
+            _dest.Text = install ?? (_settings.Install.Length > 0 ? _settings.Install : retail != null ? MacLauncher.DefaultDest(retail) : "");
+            if (install != null) _mods.IsChecked = Installer.ModsWanted(install);
+            _tabs.SelectedItem = install != null ? _homeTab : _installTab;
+            _dest.TextChanged += (s, e) => { RefreshInstallButtons(); QueueHome(); };
+            Opened += (s, e) =>
+            {
+                RefreshHome();
+                RefreshInstallButtons();
+                if (_settings.CheckOnStart) CheckLatest();
+            };
+        }
+
+        // ---- building blocks ----
+
+        static TextBlock Note() { return new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) }; }
+
+        static TextBlock Heading(string text) { return new TextBlock { Text = text, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 8, 0, 4) }; }
+
+        static Button Primary(string text) { return new Button { Content = text, Classes = { "accent" }, IsEnabled = false }; }
+
+        static StackPanel Row(params Control[] c)
+        {
+            var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 2, 0, 6) };
+            p.Children.AddRange(c);
+            return p;
+        }
+
+        static TabItem Tab(string header, Control content)
+        {
+            return new TabItem { Header = header, Content = new ScrollViewer { Content = content } };
+        }
+
+        static StackPanel Page(params Control[] c)
+        {
+            var p = new StackPanel { Margin = new Thickness(16, 8, 16, 16), Spacing = 2 };
+            p.Children.AddRange(c);
+            return p;
+        }
+
+        static Grid PathRow(TextBox box, Button browse)
+        {
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 4) };
+            Grid.SetColumn(browse, 1);
+            browse.Margin = new Thickness(8, 0, 0, 0);
+            g.Children.Add(box);
+            g.Children.Add(browse);
+            return g;
+        }
+
+        static void Show(TextBlock l, string text, IBrush colour)
+        {
+            l.Text = text;
+            if (colour == null) l.ClearValue(TextBlock.ForegroundProperty);
+            else l.Foreground = colour;
+            l.IsVisible = !string.IsNullOrEmpty(text);
+        }
+
+        static IBrush Plain { get { return null; } }
+
+        string CurrentInstall()
+        {
+            try
+            {
+                string d = (_dest.Text ?? "").Trim().Trim('"');
+                return d.Length == 0 ? null : Path.GetFullPath(d).TrimEnd('/');
+            }
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException) { return null; }
+        }
+
+        void QueueHome() { _homeSettle.Stop(); _homeSettle.Start(); }
+
+        /// <summary>A Mac data release is tagged v&lt;version&gt;-mac; the player's label and the release page carry v&lt;version&gt;.</summary>
+        static string MacTag(string tag)
+        {
+            string t = ReleaseGate.Launcher.Bare(tag);
+            return t.EndsWith("-mac", StringComparison.OrdinalIgnoreCase) ? t.Substring(0, t.Length - 4) : t;
+        }
+
+        Task<bool> Ask(string text, string yes = "Yes", string no = "No")
+        {
+            var w = new Window { Title = Title0, Width = 460, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var y = new Button { Content = yes, Classes = { "accent" } };
+            var n = new Button { Content = no };
+            y.Click += (s, e) => w.Close(true);
+            n.Click += (s, e) => w.Close(false);
+            var buttons = Row(y, n);
+            buttons.HorizontalAlignment = HorizontalAlignment.Right;
+            w.Content = Page(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) }, buttons);
+            return w.ShowDialog<bool>(this);
+        }
+
+        async Task<string> PickFolder(string title, string start)
+        {
+            var o = new FolderPickerOpenOptions { Title = title, AllowMultiple = false };
+            try { if (!string.IsNullOrEmpty(start) && Directory.Exists(start)) o.SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(start); }
+            catch (Exception) { }
+            IReadOnlyList<IStorageFolder> r = await StorageProvider.OpenFolderPickerAsync(o);
+            return r.Count == 0 ? null : r[0].TryGetLocalPath();
+        }
+
+        // ---- Home ----
+
+        Control BuildHome()
+        {
+            _play.Click += (s, e) => Play();
+            _homeUpdate.Click += (s, e) => HomeUpdate();
+            _homeNotes.Click += (s, e) => ReleaseGate.Launcher.Open(NotesPage());
+            _homeLauncher.Click += (s, e) => UpdateLauncher();
+            return Page(Heading("Your install"), _homeInstall, _homeVersion, _homeMods, Heading("Newest release"), _homeLatest,
+                Row(_play, _homeUpdate, _homeNotes, _homeLauncher), _homeStatus);
+        }
+
+        string NotesPage()
+        {
+            return _latest == null ? ReleaseGate.Launcher.ReleasesPage : ReleaseGate.Launcher.ReleasesPage + "/tag/v" + Uri.EscapeDataString(MacTag(_latest.Version));
+        }
+
+        void RefreshHome()
+        {
+            string dest = CurrentInstall();
+            bool installed = ReleaseGate.Launcher.IsInstall(dest);
+            int id = ++_homeId;
+            _play.IsEnabled = installed && !_busy;
+            if (!installed)
+            {
+                Show(_homeInstall, dest == null ? "No install folder chosen." : "UCU isn't installed in " + dest + " yet. Use the Install / Update tab.", Plain);
+                Show(_homeVersion, "", Plain);
+                Show(_homeMods, "", Plain);
+                ShowLatest(null);
+                return;
+            }
+            Show(_homeInstall, dest, Plain);
+            Show(_homeMods, "Mod support " + (Installer.ModsWanted(dest) ? "on" : "off") + (MacLauncher.PlaysModded(dest) ? ": Play starts the game with mods (under Rosetta 2 on Apple silicon)." : "."), Plain);
+            Show(_homeVersion, "Installed version: reading...", Plain);
+            Task.Run(() => ReleaseGate.Launcher.InstalledVersion(dest)).ContinueWith(t =>
+            {
+                if (id != _homeId) return;
+                if (t.Result == null) Show(_homeVersion, "Installed version: unknown (no build-label.txt beside BattleTech.app).", Bad);
+                ShowLatest(t.Result);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        void ShowLatest(string installed)
+        {
+            if (installed != null) Show(_homeVersion, "Installed version: " + installed, Plain);
+            string latest = _latest != null ? MacTag(_latest.Version) : null;
+            _homeNotes.IsEnabled = latest != null;
+            if (latest == null) { Show(_homeLatest, _latestProblem ?? "Not checked yet.", _latestProblem != null ? Bad : Plain); _homeUpdate.Content = "Check for updates"; return; }
+            if (installed == null) { Show(_homeLatest, "Release " + latest + ".", Plain); return; }
+            if (ReleaseGate.Launcher.SameVersion(installed, latest))
+            {
+                Show(_homeLatest, "Release " + latest + ": you're up to date.", Good);
+                _homeUpdate.Content = "Check for updates";
+            }
+            else
+            {
+                Show(_homeLatest, "Release " + latest + " is available. Update installs only the files that changed.", Bad);
+                _homeUpdate.Content = "Update";
+            }
+        }
+
+        /// <summary>The update check: the newest Mac release's tag (Remote.Peek), then this tool's own newer build, if any.</summary>
+        void CheckLatest()
+        {
+            _homeUpdate.IsEnabled = false;
+            Show(_homeLatest, "Looking for the newest release...", Plain);
+            Task.Run(() => Remote.Peek(Remote.DefaultSource)).ContinueWith(t =>
+            {
+                _homeUpdate.IsEnabled = !_busy;
+                if (t.IsFaulted) { _latest = null; _latestProblem = "Couldn't read the newest release: " + t.Exception.GetBaseException().Message; }
+                else { _latest = t.Result; _latestProblem = null; CheckLauncher(); }
+                QueueHome();
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        void CheckLauncher()
+        {
+            if (_newTool != null || !MacLauncher.InBundle) return;   // only a launcher bundle replaces itself; ucu on its own is downloaded
+            Task.Run(() => Remote.NewerTool(MacLauncher.Self, CancellationToken.None)).ContinueWith(async t =>
+            {
+                if (t.IsFaulted || t.Result == null || _newTool != null) return;
+                _newTool = t.Result;
+                _homeLauncher.IsVisible = true;
+                if (_busy) return;
+                if (await Ask("A new version of this launcher is available.\n\nUpdate it and restart the launcher now?")) UpdateLauncher();
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        void UpdateLauncher()
+        {
+            if (_busy) { Show(_homeStatus, "Wait for the running step to finish, then update the launcher.", Bad); return; }
+            try
+            {
+                MacLauncher.ReplaceSelf(_newTool);
+                MacLauncher.Restart(CurrentInstall());
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception)
+            {
+                _tabs.SelectedItem = _homeTab;
+                Show(_homeStatus, "The launcher couldn't be updated: " + e.Message + " You can download ucu again from " + ReleaseGate.Launcher.ReleasesPage + ".", Bad);
+                return;
+            }
+            Close();
+        }
+
+        void HomeUpdate()
+        {
+            string dest = CurrentInstall();
+            if (_latest == null || !ReleaseGate.Launcher.IsInstall(dest)) { if (_latest == null) CheckLatest(); else _tabs.SelectedItem = _installTab; return; }
+            _tabs.SelectedItem = _installTab;
+            Go();
+        }
+
+        async void Play()
+        {
+            string dest = CurrentInstall();
+            if (!ReleaseGate.Launcher.IsInstall(dest)) { Show(_homeStatus, "UCU isn't installed in that folder.", Bad); return; }
+            if (MacLauncher.GameRunning(dest)) { Show(_homeStatus, "BattleTech UCU is already running.", Bad); return; }
+            if (Installer.Unfinished(dest))
+            {
+                bool repair = await Ask("The last install or update of this folder didn't finish, so it may mix files of two versions and graphics or saves may go wrong.\n\nRepair it now?", "Repair", "Start anyway");
+                if (repair) { _tabs.SelectedItem = _installTab; Go(); return; }
+            }
+            bool modded = MacLauncher.PlaysModded(dest);
+            Process p;
+            try { p = MacLauncher.StartGame(dest, _settings) ?? throw new InvalidOperationException("no process was started."); }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException || e is UnauthorizedAccessException)
+            {
+                Show(_homeStatus, "The game couldn't be started: " + e.Message, Bad);
+                return;
+            }
+            Remember(dest);
+            _play.IsEnabled = false;
+            Show(_homeStatus, "Starting the game" + (modded ? " with mods" : "") + "...", Plain);
+            // open returns once LaunchServices has the app; the mods launcher stops at once only on a fault (no Rosetta 2, no loader).
+            string openError = "";
+            bool early = await Task.Run(() =>
+            {
+                using (p)
+                {
+                    Task<string> err = modded ? Task.FromResult("") : p.StandardError.ReadToEndAsync();
+                    bool exited = p.WaitForExit(modded ? 4000 : 15000);
+                    if (exited && !modded) openError = err.Wait(2000) ? err.Result.Trim() : "";
+                    return exited ? p.ExitCode : 0;
+                }
+            }) != 0;
+            _play.IsEnabled = ReleaseGate.Launcher.IsInstall(CurrentInstall()) && !_busy;
+            if (early)
+            {
+                string why = modded ? MacLauncher.PlayLogTail() : openError;
+                Show(_homeStatus, "The game didn't start" + (why.Length > 0 ? ": " + why : ".") + (modded ? " (" + MacLauncher.PlayLog + ")" : ""), Bad);
+                return;
+            }
+            if (_settings.CloseOnPlay) Close();
+            else Show(_homeStatus, "Game started" + (modded ? " with mods." : "."), Good);
+        }
+
+        // ---- Install / Update ----
+
+        Control BuildInstall()
+        {
+            var browseRetail = new Button { Content = "Browse..." };
+            var browseDest = new Button { Content = "Browse..." };
+            browseRetail.Click += async (s, e) => { string p = await PickFolder("Choose the folder that holds BattleTech.app (Steam's or GOG's BATTLETECH)", _retail.Text); if (p != null) _retail.Text = p; };
+            browseDest.Click += async (s, e) => { string p = await PickFolder("Choose where UCU is installed (a folder of its own)", _dest.Text); if (p != null) _dest.Text = p; };
+            _go.Click += (s, e) => Go();
+            _verify.Click += (s, e) => RunCommand("Verifying", new[] { "verify", "--dest", CurrentInstall() });
+            _cancel.Click += (s, e) => { if (_stop != null) { _stop.Cancel(); Show(_status, "Cancelling...", Plain); } };
+            _status.IsVisible = false;
+            return Page(Heading("BATTLETECH folder"), PathRow(_retail, browseRetail),
+                new TextBlock { Text = "Your own BATTLETECH is only read. UCU is a separate copy, so the original game is never changed.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) },
+                Heading("Install to"), PathRow(_dest, browseDest), _mods, Row(_go, _verify, _cancel), _bar, _status, _log);
+        }
+
+        void RefreshInstallButtons()
+        {
+            string dest = CurrentInstall();
+            bool record = dest != null && Installer.HasRecord(dest) && !Installer.Unfinished(dest);
+            _go.Content = record ? "Update / repair" : "Install";
+            _go.IsEnabled = dest != null && !_busy;
+            _verify.IsEnabled = record && !_busy;
+        }
+
+        /// <summary>Install, or update an install made by this tool; an update that finds nothing new repairs what differs.</summary>
+        void Go()
+        {
+            string dest = CurrentInstall();
+            if (dest == null) { Show(_status, "Choose where to install.", Bad); return; }
+            var a = new List<string> { Installer.HasRecord(dest) && !Installer.Unfinished(dest) ? "update" : "install", "--dest", dest };
+            string retail = (_retail.Text ?? "").Trim();
+            if (retail.Length > 0) { a.Add("--retail"); a.Add(retail); }
+            a.Add(_mods.IsChecked == true ? "--mods" : "--no-mods");
+            RunCommand(a[0] == "install" ? "Installing" : "Updating", a.ToArray());
+        }
+
+        /// <summary>Runs one ucu command on a worker thread, its output in the log box and its progress on the bar.</summary>
+        void RunCommand(string what, string[] args)
+        {
+            if (_busy) return;
+            string dest = CurrentInstall();
+            if (dest != null && ReleaseGate.Launcher.IsInstall(dest) && MacLauncher.GameRunning(dest)) { Show(_status, "Close the game first.", Bad); return; }
+            SetBusy(true);
+            _log.Text = "";
+            Show(_status, what + "...", Plain);
+            _stop = new CancellationTokenSource();
+            MacMain.Progress = new InstallProgress();
+            MacMain.Stop = _stop.Token;
+            TextWriter o = Console.Out, e = Console.Error;
+            var sink = new LineWriter(line => Dispatcher.UIThread.Post(() => { _log.Text += line + "\n"; _log.CaretIndex = _log.Text.Length; }));
+            Console.SetOut(sink);
+            Console.SetError(sink);
+            Task.Run(() => MacMain.Command(args)).ContinueWith(t =>
+            {
+                sink.Flush();
+                Console.SetOut(o);
+                Console.SetError(e);
+                int code = t.IsFaulted ? 1 : t.Result;
+                if (t.IsFaulted) _log.Text += t.Exception.GetBaseException().Message + "\n";
+                SetBusy(false);
+                _bar.Value = code == 0 ? _bar.Maximum : _bar.Value;
+                // The sink's own last line: its posts to the log box may still be queued behind this continuation.
+                string last = t.IsFaulted ? t.Exception.GetBaseException().Message : sink.Last;
+                if (code == 0) { Show(_status, last.Length > 0 ? last : "Done.", Good); Remember(dest); _mods.IsChecked = dest != null && ReleaseGate.Launcher.IsInstall(dest) ? Installer.ModsWanted(dest) : _mods.IsChecked; }
+                else Show(_status, code == (int)InstallResult.Cancelled ? "Cancelled. Run it again to pick up where it stopped." : (last.Length > 0 ? last : "It stopped (exit " + code + ")."), Bad);
+                RefreshInstallButtons();
+                QueueHome();
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        void ShowProgress()
+        {
+            InstallProgress p = MacMain.Progress;
+            long total = Interlocked.Read(ref p.Total), done = Interlocked.Read(ref p.Done);
+            if (total > 0) _bar.Value = Math.Min(1000, done * 1000 / total);
+        }
+
+        void SetBusy(bool on)
+        {
+            _busy = on;
+            if (on) _tick.Start(); else _tick.Stop();
+            _cancel.IsEnabled = on;
+            _bar.IsIndeterminate = false;
+            if (on) _bar.Value = 0;
+            foreach (Control c in new Control[] { _go, _verify, _retail, _dest, _mods, _modsOn, _combatSaves, _homeUpdate }) c.IsEnabled = !on;
+            foreach (Button b in _toolButtons) b.IsEnabled = !on;
+            _play.IsEnabled = !on && ReleaseGate.Launcher.IsInstall(CurrentInstall());
+        }
+
+        void Remember(string dest)
+        {
+            if (dest == null || !ReleaseGate.Launcher.IsInstall(dest) || _settings.Install == dest) return;
+            _settings.Install = dest;
+            SaveSettings();
+        }
+
+        /// <summary>Console output, one line at a time (the ucu command's messages), to the window.</summary>
+        sealed class LineWriter : TextWriter
+        {
+            readonly Action<string> _line;
+            readonly StringBuilder _b = new StringBuilder();
+            string _last = "";
+            public LineWriter(Action<string> line) { _line = line; }
+            public override Encoding Encoding { get { return Encoding.UTF8; } }
+            /// <summary>The last line that wasn't blank.</summary>
+            public string Last { get { lock (_b) return _last; } }
+            void Emit(string l)
+            {
+                if (l.Trim().Length > 0) _last = l.Trim();
+                _line(l);
+            }
+            public override void Write(char c)
+            {
+                lock (_b)
+                {
+                    if (c == '\n') { Emit(_b.ToString().TrimEnd('\r')); _b.Clear(); }
+                    else _b.Append(c);
+                }
+            }
+            public override void Flush() { lock (_b) if (_b.Length > 0) { Emit(_b.ToString()); _b.Clear(); } }
+        }
+
+        // ---- Mods ----
+
+        Control BuildMods()
+        {
+            _modsOn.IsCheckedChanged += (s, e) => ModsToggled();
+            _combatSaves.IsCheckedChanged += (s, e) => CombatSavesToggled();
+            var packs = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = "Mod packs (BTA, RogueTech, BEX:T, Hyades Rim and other ModTek v4 packs): put the pack's Mods folder in BattleTech.app/Contents/Resources (Tools, Mods folder). With mod support on, Play starts the game through \"" + MacMods.Launcher + "\": mods run under the game's Intel build, so Apple silicon needs Rosetta 2. Linking a pack from another install is Windows-only.",
+            };
+            return Page(Heading("Mod support"), _modsOn, _modsNote, Heading("Mod packs"), packs, Heading("In-mission saves"), _combatSaves, _combatSavesNote);
+        }
+
+        void RefreshMods()
+        {
+            string dest = CurrentInstall();
+            bool installed = ReleaseGate.Launcher.IsInstall(dest);
+            bool hasSupport = installed && File.Exists(Path.Combine(dest, "ModSupport", MacMods.Boot));
+            _loading = true;
+            _modsOn.IsChecked = installed ? Installer.ModsWanted(dest) : _mods.IsChecked;
+            _combatSaves.IsChecked = installed && ReleaseGate.Launcher.CombatSavesEnabled(dest);
+            _loading = false;
+            if (!installed) Show(_modsNote, "Install UCU first; the choice here is then applied to it. Until then it is the Install tab's setting.", Plain);
+            else if (!hasSupport) Show(_modsNote, "This release has no macOS mod loader in its ModSupport folder, so mod support can't be turned on here.", Bad);
+            else Show(_modsNote, "Takes effect the next time the game starts.", Plain);
+            bool canSaves = installed && hasSupport && Installer.ModsWanted(dest) && !_busy;
+            _combatSaves.IsEnabled = canSaves;
+            Show(_combatSavesNote, canSaves ? "Takes effect the next time the game starts. Story-mission-start autosaves stay skipped, and the in-combat quit popup keeps IRTweaks' wording."
+                : "Turn on mod support and install its ModSupport files before enabling combat saves.", Plain);
+        }
+
+        void ModsToggled()
+        {
+            if (_loading) return;
+            _mods.IsChecked = _modsOn.IsChecked;
+            string dest = CurrentInstall();
+            if (!ReleaseGate.Launcher.IsInstall(dest)) return;
+            if (MacLauncher.GameRunning(dest))
+            {
+                Show(_modsNote, "Close the game first; the change applies when it next starts.", Bad);
+                RefreshMods();
+                return;
+            }
+            string m = MacMods.Apply(dest, _modsOn.IsChecked == true);
+            Show(_modsNote, m ?? "This release has no macOS mod loader in its ModSupport folder: update UCU, then try again.", m != null && !m.StartsWith("Mod support couldn't", StringComparison.Ordinal) ? Good : Bad);
+            string keep = _modsNote.Text;
+            IBrush colour = _modsNote.Foreground;
+            RefreshMods();
+            Show(_modsNote, keep, colour);
+            QueueHome();
+        }
+
+        void CombatSavesToggled()
+        {
+            if (_loading) return;
+            string dest = CurrentInstall();
+            if (!ReleaseGate.Launcher.IsInstall(dest)) { RefreshMods(); Show(_combatSavesNote, "Choose an installed UCU folder first.", Bad); return; }
+            if (MacLauncher.GameRunning(dest)) { RefreshMods(); Show(_combatSavesNote, "Close the game first; the change applies when it next starts.", Bad); return; }
+            bool enabled = _combatSaves.IsChecked == true;
+            string problem = ReleaseGate.Launcher.SetCombatSavesEnabled(dest, enabled);
+            if (problem != null) { RefreshMods(); Show(_combatSavesNote, "Combat saves setting couldn't be changed: " + problem, Bad); return; }
+            _settings.CombatSavesEnabled = enabled;
+            string sp = _settings.Save();
+            Show(_combatSavesNote, sp != null ? "Combat saves are " + (enabled ? "on" : "off") + ", but the launcher setting couldn't be saved: " + sp
+                : "Combat saves " + (enabled ? "on" : "off") + ". Takes effect the next time the game starts.", sp != null ? Bad : Good);
+        }
+
+        // ---- Settings ----
+
+        Control BuildSettings()
+        {
+            var aiLabel = new TextBlock { Text = "AI Thinking Time", Margin = new Thickness(0, 0, 0, 3) };
+            string aiTip = "How long the AI may spend thinking on each frame during combat.\n20ms is retail's default. UCU recommends 30ms: the AI gets more time\nper frame to think, so its thinking finishes sooner and the combat\nround feels more responsive overall.";
+            ToolTip.SetTip(aiLabel, aiTip);
+            ToolTip.SetTip(_aiThinking, aiTip);
+            Show(_settingsNote, "Settings are kept for this Mac user in " + LauncherSettings.FilePath + ". The game's own options (resolution, sound, controls) stay in its options menu.", Plain);
+            _aiThinking.SelectionChanged += (s, e) => SettingsChanged();
+            _extraArgs.TextChanged += (s, e) => SettingsChanged();
+            _closeOnPlay.IsCheckedChanged += (s, e) => SettingsChanged();
+            _checkOnStart.IsCheckedChanged += (s, e) => SettingsChanged();
+            return Page(Heading("Starting the game"), aiLabel, _aiThinking,
+                new TextBlock { Text = "Extra launch options, passed to the game (for example -screen-fullscreen 0)", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 3) },
+                _extraArgs, _closeOnPlay, Heading("Updates"), _checkOnStart, _settingsNote);
+        }
+
+        void LoadSettings()
+        {
+            _loading = true;
+            _aiThinking.SelectedIndex = Math.Max(0, Array.IndexOf(AiThinkingValues, _settings.AiThinking));
+            _extraArgs.Text = _settings.ExtraArgs;
+            _closeOnPlay.IsChecked = _settings.CloseOnPlay;
+            _checkOnStart.IsChecked = _settings.CheckOnStart;
+            _loading = false;
+        }
+
+        void SettingsChanged()
+        {
+            if (_loading) return;
+            _settings.AiThinking = AiThinkingValues[Math.Max(0, _aiThinking.SelectedIndex)];
+            _settings.ExtraArgs = (_extraArgs.Text ?? "").Trim();
+            _settings.CloseOnPlay = _closeOnPlay.IsChecked == true;
+            _settings.CheckOnStart = _checkOnStart.IsChecked == true;
+            SaveSettings();
+        }
+
+        void SaveSettings()
+        {
+            string problem = _settings.Save();
+            if (problem != null) Show(_settingsNote, "Settings couldn't be saved: " + problem, Bad);
+        }
+
+        // ---- Tools ----
+
+        Control BuildTools()
+        {
+            Button B(string text) { var b = new Button { Content = text }; _toolButtons.Add(b); return b; }
+            Button verify = B("Verify files"), repair = B("Repair / update");
+            Button folder = B("Install folder"), logs = B("Game logs"), backups = B("Save backups"), mods = B("Mods folder");
+            Button desktop = B("Desktop"), apps = B("Applications folder");
+            Button collect = B("Collect bug report"), report = B("Report a problem"), releases = B("All releases");
+            verify.Click += (s, e) => { _tabs.SelectedItem = _installTab; RunCommand("Verifying", new[] { "verify", "--dest", CurrentInstall() }); };
+            repair.Click += (s, e) => { _tabs.SelectedItem = _installTab; Go(); };
+            folder.Click += (s, e) => OpenFolder(CurrentInstall());
+            logs.Click += (s, e) => OpenFolder(ReleaseGate.Launcher.LogFolder());
+            backups.Click += (s, e) => OpenFolder(SaveBackup.BackupRoot);
+            mods.Click += (s, e) => OpenFolder(MacLauncher.ModsFolder(CurrentInstall()));
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            desktop.Click += (s, e) => MakeShortcut(Path.Combine(home, "Desktop"), false);
+            apps.Click += (s, e) => MakeShortcut(Path.Combine(home, "Applications"), true);
+            collect.Click += (s, e) => CollectReport(collect);
+            report.Click += (s, e) => ReleaseGate.Launcher.Open(ReleaseGate.Launcher.IssuesPage);
+            releases.Click += (s, e) => ReleaseGate.Launcher.Open(ReleaseGate.Launcher.ReleasesPage);
+            return Page(Heading("Check and repair"), Row(verify, repair), Heading("Folders"), Row(folder, logs, backups, mods),
+                Heading("Shortcuts to this launcher"), Row(desktop, apps), Heading("Help"), Row(collect, report, releases), _toolsStatus);
+        }
+
+        void OpenFolder(string dir)
+        {
+            if (dir == null || !Directory.Exists(dir)) { Show(_toolsStatus, "That folder doesn't exist yet" + (dir != null ? ": " + dir : "") + ".", Bad); return; }
+            ReleaseGate.Launcher.Open(dir);
+            Show(_toolsStatus, "", Plain);
+        }
+
+        void MakeShortcut(string folder, bool app)
+        {
+            string dest = CurrentInstall();
+            if (!ReleaseGate.Launcher.IsInstall(dest)) { Show(_toolsStatus, "Install UCU first.", Bad); return; }
+            string problem = MacLauncher.Shortcut(dest, folder, app);
+            Show(_toolsStatus, problem ?? "Shortcut \"" + MacLauncher.ShortcutName + "\" made in " + folder + ".", problem == null ? Good : Bad);
+        }
+
+        /// <summary>Zips every log to the Desktop, copies the zip's path, shows it in Finder and offers the GitHub issue page.</summary>
+        void CollectReport(Button button)
+        {
+            button.IsEnabled = false;
+            Show(_toolsStatus, "Collecting logs...", Plain);
+            string install = CurrentInstall();
+            string desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Desktop");
+            Task.Run(() => BugReport.Collect(install, _settings, desktop)).ContinueWith(async t =>
+            {
+                button.IsEnabled = !_busy;
+                if (t.IsFaulted) { Show(_toolsStatus, "The bug report couldn't be made: " + t.Exception.GetBaseException().Message, Bad); return; }
+                string zip = t.Result;
+                bool copied = MacLauncher.Copy(zip);
+                long size = new FileInfo(zip).Length;
+                bool big = size > BugReport.GitHubLimit;
+                Show(_toolsStatus, "Saved " + zip + " (" + Math.Max(1, size >> 10) + " KB)" + (copied ? "; the path is on the clipboard." : ".") +
+                    (big ? " It is over GitHub's 25 MB attachment limit: share it through a file host instead." : ""), big ? Bad : Good);
+                MacLauncher.Reveal(zip);
+                if (await Ask("Your bug report is on the Desktop:\n" + zip + "\n\nIt holds the game's and your mods' logs, with your home folder's path blanked out." + (copied ? " Its path is on the clipboard." : "") + " Open GitHub to describe the problem and attach the file?"))
+                    ReleaseGate.Launcher.Open(ReleaseGate.Launcher.IssuesPage);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+    }
+}

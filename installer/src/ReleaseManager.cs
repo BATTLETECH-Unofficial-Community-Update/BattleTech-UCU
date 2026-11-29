@@ -349,19 +349,8 @@ namespace ReleaseGate
             var b = new Button { Text = "Browse...", AutoSize = true };
             b.Click += (s, e) =>
             {
-                if (folder)
-                    using (var d = new FolderBrowserDialog { Description = prompt, ShowNewFolderButton = true })
-                    {
-                        if (Directory.Exists(box.Text)) d.SelectedPath = box.Text;
-                        else if (start != null && Directory.Exists(start)) d.SelectedPath = start;
-                        if (d.ShowDialog(this) == DialogResult.OK) box.Text = d.SelectedPath;
-                    }
-                else
-                    using (var d = new OpenFileDialog { Title = prompt, CheckFileExists = false })
-                    {
-                        try { if (box.Text.Length > 0) d.InitialDirectory = Path.GetDirectoryName(box.Text); } catch (ArgumentException) { }
-                        if (d.ShowDialog(this) == DialogResult.OK) box.Text = d.FileName;
-                    }
+                string picked = PathPicker.Pick(this, prompt, box.Text, folder, true, start);
+                if (picked != null) box.Text = picked;
             };
             return b;
         }
@@ -578,8 +567,15 @@ namespace ReleaseGate
                 "The launcher finds your copy, installs UCU to a new folder beside it and starts the game; your own BATTLETECH isn't changed. " +
                 "To update, run the launcher again: it keeps a copy of itself in your install folder as BattleTech UCU Launcher.exe. (The \"Source code\" archives aren't needed. Windows SmartScreen may warn because the launcher isn't signed yet.)";
             string section = ChangelogSection(PublicChangelog(changelogPath), version);
-            return section.Length == 0 ? text : text + "\r\n\r\n" + section;
+            text = section.Length == 0 ? text : text + "\r\n\r\n" + section;
+            // GitHub's Contributors list on a release page is the accounts @mentioned in its notes, so a release that credits
+            // only an outside contributor lists only them. InternetDadCo is the default contributor for every change not
+            // credited to someone else (Sam, 2026-11-29), so the notes always mention it.
+            return text.IndexOf("@" + DefaultContributor, StringComparison.OrdinalIgnoreCase) >= 0
+                ? text : text + "\r\n\r\nContributors: @" + DefaultContributor + ", and anyone credited above.";
         }
+
+        internal const string DefaultContributor = "InternetDadCo";
 
         /// <summary>The CHANGELOG.md section whose "## " heading starts with the version (or its label); empty when there is none.</summary>
         internal static string ChangelogSection(string path, string version)
@@ -954,10 +950,10 @@ namespace ReleaseGate
 
         void AddFingerprint()
         {
-            using (var d = new FolderBrowserDialog { Description = "Choose another retail BATTLETECH install to accept" })
+            string chosen = PathPicker.Pick(this, "Choose another retail BATTLETECH install to accept", _retail.Text, true, false);
+            if (chosen == null) return;
             {
-                if (d.ShowDialog(this) != DialogResult.OK) return;
-                string dir = d.SelectedPath, hex = null;
+                string dir = chosen, hex = null;
                 RunJob("Fingerprinting " + dir, token => hex = Gate.Hex(Gate.Fingerprint(Installer.TidyRetail(dir))), null, null, ok =>
                 {
                     if (ok) _extra.Text = (_extra.Text.Trim() + " " + hex).Trim();

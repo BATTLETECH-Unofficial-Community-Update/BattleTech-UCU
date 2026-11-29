@@ -2,11 +2,13 @@
 # ad-hoc signs a macOS host it builds, on any OS. Builds are deterministic (UcuMac.csproj): the same commit gives the same bytes.
 # Needs the pinned SDK (global.json here) and, for each CPU, two NuGet packages of the SDK's own runtime version (10.0.15 for SDK
 # 10.0.404): Microsoft.NETCore.App.Runtime.<rid> and Microsoft.NETCore.App.Host.<rid> (the apphost and singlefilehost), and once
-# Microsoft.NET.ILLink.Tasks (single-file publishing; a clean package cache needs it). With -Feed they
+# Microsoft.NET.ILLink.Tasks (single-file publishing; a clean package cache needs it), plus the launcher window's Avalonia
+# 11.3.23 packages and their dependencies (UcuMac.csproj). With -Feed they
 # come from a folder of .nupkg files, offline; without it NuGet's configured sources are used. Single-threaded, no build servers.
 #   -Out <folder>   where the two folders go (not under tools/release-gate)     -Feed <folder>   a local package folder
 param([Parameter(Mandatory)][string]$Out, [string]$Feed)
 $ErrorActionPreference = 'Stop'
+$env:AVALONIA_TELEMETRY_OPTOUT = '1'   # the launcher window's Avalonia reports builds otherwise (UcuMac.csproj also leaves that task out)
 $here = $PSScriptRoot
 $Out = [IO.Path]::GetFullPath($Out); if ($Feed) { $Feed = [IO.Path]::GetFullPath($Feed) }
 Push-Location $here   # dotnet finds global.json (the pinned SDK) from the current folder, not from the project

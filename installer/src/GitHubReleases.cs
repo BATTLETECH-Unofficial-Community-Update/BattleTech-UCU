@@ -151,6 +151,12 @@ namespace ReleaseGate
             });
         }
 
+        /// <summary>Replaces a release's notes.</summary>
+        public Dictionary<string, object> SetBody(Dictionary<string, object> release, string body)
+        {
+            return (Dictionary<string, object>)Call("PATCH", "/releases/" + release["id"], new Dictionary<string, object> { { "body", body } });
+        }
+
         /// <summary>A repository with no commit yet, where GitHub can't make the tag a release needs.</summary>
         public bool IsEmpty()
         {
@@ -350,7 +356,16 @@ namespace ReleaseGate
 #endif
         {
             var d = data.FindRelease(tag);
+#if PUBLISH_CLI
+            // A Mac release's visible page is the Windows release of the same version (Sam, 2026-11-29): only its data release
+            // carries the -mac tag.
+            string mainTag = mac ? PublishCli.MainTag(tag, true) : tag;
+            var m = main.FindRelease(mainTag);
+            if (mac && d != null && (m == null || true.Equals(m["draft"])))
+                throw new IOException("The Windows release " + mainTag + " in " + mainName + " isn't published. Publish it first: the Mac tools are on its page. Nothing was published.");
+#else
             var m = main.FindRelease(tag);
+#endif
             if (d == null || m == null)
                 throw new IOException("There's no release " + tag + " in " + (d == null ? dataName : mainName) + " to publish. Press Upload to GitHub first: it creates " +
                     "both releases and the tag (as drafts while Draft is ticked), then Publish makes them public. Nothing was published.");
@@ -361,10 +376,6 @@ namespace ReleaseGate
 #else
             if (!GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, Gate.VaultName, StringComparison.OrdinalIgnoreCase)))
                 throw new IOException("The data release has no " + Gate.VaultName + " yet: its upload didn't finish. Upload again; nothing was published.");
-#endif
-#if PUBLISH_CLI
-            if (mac && !true.Equals(m["prerelease"]))
-                throw new IOException("The visible Mac release must be marked pre-release; nothing was published.");
 #endif
             // Data first: the installer reads the data release, and a player who opens the main release should find it ready.
             if (true.Equals(d["draft"])) { d = data.Publish(d); log("Published " + tag + " in " + dataName); }

@@ -30,7 +30,12 @@ namespace ReleaseGate
 
         public static string Folder
         {
+#if UCU_MAC
+            // The macOS launcher (mac/MacLauncher.cs): ~/Library/Application Support, where a Mac app keeps its settings.
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "BattleTechUCU"); }
+#else
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BattleTechUCU"); }
+#endif
         }
 
         public static string FilePath { get { return Path.Combine(Folder, "launcher.ini"); } }
@@ -98,6 +103,8 @@ namespace ReleaseGate
         public bool Junction;
         public bool Saves;
         public string LinkedAt;
+        public string ModTek;                   // ModTek.dll's file version when linked; null in markers from before it was recorded
+        public string[] Skipped = new string[0];
     }
 
     public static class Launcher
@@ -114,7 +121,11 @@ namespace ReleaseGate
         /// <summary>True for a folder this installer filled: BattleTech.exe and the install record.</summary>
         public static bool IsInstall(string dir)
         {
+#if UCU_MAC
+            try { return !string.IsNullOrEmpty(dir) && Directory.Exists(Path.Combine(dir, "BattleTech.app")) && File.Exists(Path.Combine(dir, Installer.RecordName)); }
+#else
             try { return !string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, "BattleTech.exe")) && File.Exists(Path.Combine(dir, Installer.RecordName)); }
+#endif
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException) { return false; }
         }
 
@@ -128,7 +139,22 @@ namespace ReleaseGate
         /// <summary>The installed port version (for example 2.1.4-2B), or null when it can't be read. Reads resources.assets, so call it off the UI thread.</summary>
         public static string InstalledVersion(string dest)
         {
+#if UCU_MAC
+            // A Mac player's version is its build-label.txt beside BattleTech.app (the build writes it), else the one in the app's
+            // data folder: what the Release Manager's Mac package tab reads (MacTabs.cs).
+            try
+            {
+                foreach (string f in new[] { Path.Combine(dest, "build-label.txt"), Path.Combine(dest, "BattleTech.app", "Contents", "Resources", "Data", "build-label.txt") })
+                    if (File.Exists(f))
+                    {
+                        string v = File.ReadAllText(f).Trim();
+                        if (v.Length > 0) return v;
+                    }
+                return null;
+            }
+#else
             try { return PlayerVersion.WithFileLabel(dest, PlayerVersion.DetectVersion(dest)); }
+#endif
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return null; }
         }
 
@@ -289,12 +315,85 @@ namespace ReleaseGate
                 // Markers from before junction mode have no "junction" field: those were copy runs (Link-BTA.ps1).
                 l.Junction = d.TryGetValue("junction", out v) && true.Equals(v);
                 l.Saves = !d.TryGetValue("saves", out v) || !false.Equals(v);
+                if (d.TryGetValue("modtek", out v)) l.ModTek = v as string;
+                if (d.TryGetValue("skipped", out v)) l.Skipped = v is object[] ? ((object[])v).OfType<string>().ToArray() : v is string ? new[] { (string)v } : new string[0];   // ConvertTo-Json writes one skipped mod as a string
                 return l;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is InvalidOperationException) { return new PackLink(); }
         }
 
         public static string LinkScriptPath(string dest) { return Path.Combine(dest, "ModSupport", LinkScript); }
+
+        /// <summary>The loader files Link-BTA.ps1 places in the install's root, from the release's ModSupport folder.</summary>
+        static readonly string[] LoaderFiles = { "winhttp.dll", "BattleTechPortBootstrap.dll", "doorstop_config.ini" };
+        static readonly string[] CacheDirs = { ".modtek", ".port" };
+
+        static string ModTekVersion(string mods)
+        {
+            string dll = Path.Combine(mods, "ModTek", "lib", "ModTek.dll");
+            return File.Exists(dll) ? FileVersionInfo.GetVersionInfo(dll).FileVersion : null;
+        }
+
+        static bool SameBytes(string a, string b)
+        {
+            if (new FileInfo(a).Length != new FileInfo(b).Length) return false;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            using (FileStream fa = File.OpenRead(a), fb = File.OpenRead(b))
+                return sha.ComputeHash(fa).SequenceEqual(sha.ComputeHash(fb));
+        }
+
+        /// <summary>
+        /// What has changed since the install's mod pack was linked, for Play: the pack moved, the pack updated (mods added or
+        /// removed, another ModTek), or a UCU update brought loader files the root doesn't have yet. Empty when nothing is
+        /// linked or everything is in place; each line is for the player. Only file stats and three small hashes. Pack checks
+        /// are for junction links only: a copy keeps its own mods and ModTek, so a pack update doesn't reach it.
+        /// </summary>
+        public static List<string> LinkProblems(string dest)
+        {
+            var bad = new List<string>();
+            PackLink link = ReadLink(dest);
+            if (link == null) return bad;
+            try
+            {
+                string mods = Path.Combine(dest, "Mods");
+                if (!File.Exists(Path.Combine(mods, "ModTek", "lib", "ModTek.Preloader.dll")))
+                    bad.Add(link.Junction ? "ModTek can't be reached through the link: the mod pack may have been moved, renamed or uninstalled" : "Mods\\ModTek is missing");
+                // The release's own loader files: the installer updates ModSupport but leaves the root's copies alone.
+                string support = Path.Combine(dest, "ModSupport");
+                foreach (string f in LoaderFiles)
+                {
+                    string mine = Path.Combine(dest, f), want = Path.Combine(support, f);
+                    if (!File.Exists(want)) continue;   // a release with no ModSupport folder: the script used its own payload
+                    if (!File.Exists(mine)) bad.Add(f + " is missing");
+                    else if (!SameBytes(mine, want)) bad.Add(f + " isn't this UCU version's (it differs from ModSupport\\" + f + ")");
+                }
+                if (!link.Junction || string.IsNullOrEmpty(link.Source)) return bad;
+                string pack = PackMods(link.Source);
+                if (pack == null)
+                {
+                    bad.Add(link.Source + " no longer holds a ModTek pack");
+                    return bad;
+                }
+                // What Link-BTA.ps1 links: every folder of the pack's Mods but the caches and the mods the player skipped.
+                var packNames = new HashSet<string>(Directory.GetDirectories(pack).Select(Path.GetFileName)
+                    .Where(n => !CacheDirs.Contains(n, StringComparer.OrdinalIgnoreCase) && !link.Skipped.Contains(n, StringComparer.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
+                var have = Directory.Exists(mods) ? Directory.GetDirectories(mods) : new string[0];
+                var haveNames = new HashSet<string>(have.Select(Path.GetFileName), StringComparer.OrdinalIgnoreCase);
+                List<string> added = packNames.Where(n => !haveNames.Contains(n)).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+                // A junction whose mod the pack no longer has points at nothing; a real folder is a local override and stays.
+                List<string> gone = have.Where(d => (File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0 && !packNames.Contains(Path.GetFileName(d)))
+                    .Select(Path.GetFileName).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+                if (added.Count > 0) bad.Add(added.Count + " mod(s) in the pack aren't linked: " + string.Join(", ", added.Take(5)) + (added.Count > 5 ? ", ..." : ""));
+                if (gone.Count > 0) bad.Add(gone.Count + " linked mod(s) are gone from the pack: " + string.Join(", ", gone.Take(5)) + (gone.Count > 5 ? ", ..." : ""));
+                string now = ModTekVersion(pack);
+                if (link.ModTek != null && now != null && now != link.ModTek) bad.Add("the pack's ModTek changed from " + link.ModTek + " to " + now);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
+            {
+                bad.Add("the linked mods couldn't be checked: " + e.Message);
+            }
+            return bad;
+        }
 
         /// <summary>Single-quoted for PowerShell: a quote inside is doubled.</summary>
         static string Ps(string s) { return "'" + s.Replace("'", "''") + "'"; }
@@ -421,6 +520,16 @@ namespace ReleaseGate
         /// <summary>Where the player writes Player.log: LocalLow\&lt;company&gt;\&lt;product&gt; (ProjectSettings: BTUCU, BattleTechUCU).</summary>
         public static string LogFolder()
         {
+#if UCU_MAC
+            // Unity on macOS: ~/Library/Logs/<company>/<product>/Player.log.
+            string logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Logs");
+            foreach (string sub in new[] { Path.Combine("BTUCU", "BattleTechUCU"), Path.Combine("Harebrained Schemes", "BATTLETECH") })
+            {
+                string p = Path.Combine(logs, sub);
+                if (File.Exists(Path.Combine(p, "Player.log"))) return p;
+            }
+            return Path.Combine(logs, "BTUCU", "BattleTechUCU");
+#else
             string low = Path.Combine(Path.GetDirectoryName(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) ?? "", "LocalLow");
             foreach (string sub in new[] { Path.Combine("BTUCU", "BattleTechUCU"), Path.Combine("Harebrained Schemes", "BATTLETECH") })
             {
@@ -428,11 +537,16 @@ namespace ReleaseGate
                 if (File.Exists(Path.Combine(p, "Player.log"))) return p;
             }
             return Path.Combine(low, "BTUCU", "BattleTechUCU");
+#endif
         }
 
         public static void Open(string pathOrUrl)
         {
+#if UCU_MAC
+            Process.Start(new ProcessStartInfo("/usr/bin/open") { ArgumentList = { pathOrUrl }, UseShellExecute = false })?.Dispose();
+#else
             Process.Start(new ProcessStartInfo(pathOrUrl) { UseShellExecute = true });
+#endif
         }
     }
 }

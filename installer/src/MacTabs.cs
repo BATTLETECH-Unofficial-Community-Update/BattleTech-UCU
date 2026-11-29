@@ -102,9 +102,9 @@ namespace ReleaseGate
             Row(t, "Repository", _mRepo, null);
             Row(t, "Mac data repository", _mDataRepo, null);
             Row(t, "Upload token file", _mToken, Browse(_mToken, false, "Choose the file holding the GitHub token that uploads releases"));
-            Row(t, "Tag", _mTag, null);
-            Row(t, "Release title", _mRelName, null);
-            Row(t, "Notes", _mNotes, null);
+            Row(t, "Data tag", _mTag, null);
+            Row(t, "Data release title", _mRelName, null);
+            Row(t, "macOS notes section", _mNotes, null);
             Wide(t, Buttons(_mDraft));
             Wide(t, _mGhNote);
             Wide(t, Buttons(_mCheck, _mUpload, _mVerify, _mPublish));
@@ -227,7 +227,7 @@ namespace ReleaseGate
             if (v.Length > 0)
             {
                 Default(_mTag, "v" + label + "-mac");
-                Default(_mRelName, "BattleTech: Unofficial Community Update (UCU) " + v + " for macOS (test build)");
+                Default(_mRelName, "BattleTech: Unofficial Community Update (UCU) " + v + " for macOS");
             }
             if (_mNotes.Text.Length == 0 || _mNotes.Tag as string == _mNotes.Text)
             {
@@ -332,9 +332,10 @@ namespace ReleaseGate
             if (!repoOk) Show(_mGhNote, "Enter both repositories as owner/name, and make them different.", Bad);
             else if (windowsData) Show(_mGhNote, "BattleTech-UCU-data is the Windows data repository. Mac assets go to BattleTech-UCU-mac-data.", Bad);
             else if (!tokenOk) Show(_mGhNote, "Choose the file holding your GitHub token with Contents read and write on both repositories. It is read for each request and never logged.", Bad);
-            else if (tag.Length == 0) Show(_mGhNote, "Enter a tag, such as v2.3.8-4B-mac.", Bad);
-            else Show(_mGhNote, "Upload creates both releases with this tag, or adds to existing ones, and skips files already uploaded. The visible release is a pre-release and never " +
-                "latest. Verify upload compares every asset's name, size and SHA-256 with the local files. Publish both releases makes them public together, data first.", Good);
+            else if (tag.Length == 0) Show(_mGhNote, "Enter the data tag, such as v2.3.8-4B-mac.", Bad);
+            else Show(_mGhNote, "Upload puts the data under " + tag + " in the data repository, and the ucu tools, the manifest and the macOS notes section onto the Windows release " +
+                PublishCli.MainTag(tag, true) + " (upload that first). Files already uploaded are skipped. Verify upload compares every Mac asset's name, size and SHA-256 with the local " +
+                "files. Publish makes the data release public once the Windows release is.", Good);
             _mPrepare.Enabled = !_busy && hasPackage && MacPartBytes() > 0 && ucuOk && assets.Length > 0 && Path.IsPathRooted(assets);
             bool gh = !_busy && repoOk && !windowsData && tokenOk;
             _mCheck.Enabled = gh;
@@ -471,8 +472,9 @@ namespace ReleaseGate
             bool draft = _mDraft.Checked;
             var files = MacAssetFiles(assets);
             long total = files.Sum(f => new FileInfo(f).Length);
-            if (MessageBox.Show(this, string.Format("Upload {0} files, {1}, under tag {2}{3}?\n\nThe data parts and package-mac.vault go to {4}; the ucu tools and the public manifest go to {5} as a pre-release.\n" +
-                    "Files already uploaded at the same size are skipped.", files.Count, Checks.Gib(total), tag, draft ? " as drafts" : "", dataName, mainName), Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            if (MessageBox.Show(this, string.Format("Upload {0} files, {1}?\n\nThe data parts and package-mac.vault go to {4} under {2}{3}; the ucu tools, the public manifest and the macOS notes section go onto " +
+                    "the Windows release {6} in {5}.\nFiles already uploaded at the same size are skipped.", files.Count, Checks.Gib(total), tag, draft ? " as a draft" : "", dataName, mainName,
+                    PublishCli.MainTag(tag, true)), Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
             var sent = new long[1];
             string current = "";
@@ -492,7 +494,8 @@ namespace ReleaseGate
         {
             string mainName = _mRepo.Text.Trim(), dataName = _mDataRepo.Text.Trim(), tag = _mTag.Text.Trim();
             GitHub main = MacClient(mainName), data = MacClient(dataName);
-            if (MessageBox.Show(this, string.Format("Publish release {0} in {1} and {2}?\n\nBoth become public. The visible release stays a pre-release.", tag, dataName, mainName),
+            if (MessageBox.Show(this, string.Format("Publish the Mac data release {0} in {1}?\n\nMac installs start installing it. The Mac tools are on the Windows release {3} in {2}, which must be published first.",
+                    tag, dataName, mainName, PublishCli.MainTag(tag, true)),
                     Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
             RunJob("Publishing " + tag, token =>

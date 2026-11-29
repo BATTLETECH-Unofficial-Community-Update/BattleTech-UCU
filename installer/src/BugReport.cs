@@ -67,6 +67,24 @@ namespace ReleaseGate
         static List<Source> Gather(string install, List<string> notes)
         {
             var list = new List<Source>();
+#if UCU_MAC
+            // macOS: Unity writes Player.log to ~/Library/Logs/<company>/<product> and its data (campaign-sessions) to
+            // ~/Library/Application Support/<company>/<product>; crash reports are macOS's own, in DiagnosticReports.
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string logs = Path.Combine(home, "Library", "Logs");
+            AddDir(list, Path.Combine(logs, "BTUCU", "BattleTechUCU"), "Player*.log", "game", false);
+            AddDir(list, Path.Combine(home, "Library", "Application Support", "BTUCU", "BattleTechUCU", "campaign-sessions"), "*.json", "game/campaign-sessions", false);
+            AddDir(list, Path.Combine(logs, "Harebrained Schemes", "BATTLETECH"), "Player*.log", "game/hbs-folder", false);
+            string reports = Path.Combine(logs, "DiagnosticReports");
+            if (Directory.Exists(reports))
+                try
+                {
+                    foreach (var f in new DirectoryInfo(reports).GetFiles("BattleTech*").OrderByDescending(f => f.LastWriteTimeUtc).Take(3))
+                        list.Add(new Source { Path = f.FullName, Entry = "crashes/" + f.Name });
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            list.Add(new Source { Path = MacLauncher.PlayLog, Entry = "launcher/ucu-launcher-play.log" });
+#else
             string low = Path.Combine(Path.GetDirectoryName(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) ?? "", "LocalLow");
             string ucuData = Path.Combine(low, "BTUCU", "BattleTechUCU");
             AddDir(list, ucuData, "Player*.log", "game", false);
@@ -78,6 +96,7 @@ namespace ReleaseGate
             if (Directory.Exists(crashes))
                 foreach (var d in new DirectoryInfo(crashes).GetDirectories().OrderByDescending(d => d.LastWriteTimeUtc).Take(3))
                     AddDir(list, d.FullName, "*", "crashes/" + d.Name, false);
+#endif
 
             list.Add(new Source { Path = LauncherSettings.FilePath, Entry = "launcher/launcher.ini" });
             if (Launcher.IsInstall(install))
@@ -85,7 +104,13 @@ namespace ReleaseGate
                 if (Installer.Unfinished(install)) notes.Add("The last install or update of this folder didn't finish (" + Installer.PendingName + " is there).");
                 foreach (string f in new[] { "BattleTechPortBootstrap.log", "doorstop_config.ini", Installer.LauncherLogName, Launcher.LinkMarker, "build-label.txt" })
                     list.Add(new Source { Path = Path.Combine(install, f), Entry = "install/" + f });
+#if UCU_MAC
+                // ModTek's Mac layout keeps Mods inside the app (MacMods.cs); the launcher with mods is beside the app.
+                string mods = Path.Combine(install, "BattleTech.app", "Contents", "Resources", "Mods");
+                list.Add(new Source { Path = Path.Combine(install, "BattleTech.app", "Contents", "Resources", "BattleTechPortBootstrap.log"), Entry = "install/app-BattleTechPortBootstrap.log" });
+#else
                 string mods = Path.Combine(install, "Mods");
+#endif
                 if (Directory.Exists(mods))
                 {
                     notes.Add("Mods folder entries: " + string.Join(", ", SafeDirs(mods).Select(Path.GetFileName)));
@@ -121,8 +146,14 @@ namespace ReleaseGate
                 PackLink link = Launcher.ReadLink(install);
                 sys.AppendLine("Mod pack: " + (link == null ? "none linked" : (link.Junction ? "linked to " : "copied from ") + link.Source));
             }
+#if UCU_MAC
+            sys.AppendLine("AI thinking: " + settings.AiThinking + " ms; extra arguments: " + (settings.ExtraArgs ?? ""));
+            sys.AppendLine("macOS: " + Environment.OSVersion.VersionString + "; " + System.Runtime.InteropServices.RuntimeInformation.OSArchitecture
+                + " (this tool " + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture + ")");
+#else
             sys.AppendLine("Graphics API setting: " + settings.GraphicsApi + "; AI thinking: " + settings.AiThinking + " ms; extra arguments: " + (settings.ExtraArgs ?? ""));
             sys.AppendLine("Windows: " + Environment.OSVersion.VersionString + (Environment.Is64BitOperatingSystem ? " (64-bit)" : " (32-bit)"));
+#endif
             sys.AppendLine("Processors: " + Environment.ProcessorCount + "; culture: " + System.Globalization.CultureInfo.CurrentCulture.Name);
             sys.AppendLine();
             sys.AppendLine("Collected:");

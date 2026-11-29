@@ -8,11 +8,19 @@
 //   ucu update    --dest <folder> [--retail <folder>] [--remote [<source>]]      brings an install made by this tool up to date
 //   ucu verify    --dest <folder>                                                checks every installed file against the install's manifest; no network
 //   ucu repair    --dest <folder> [--retail <folder>] [--remote [<source>]]      verify, then rewrites what differs
+//   ucu mods on|off --dest <folder>                                              mod support (ModTek), MacMods.cs; install, update
+//                                                                                and repair apply it too: --mods | --no-mods, else
+//                                                                                the install's last choice, on for a new one
+//   ucu launcher [--dest <folder>]                                               the launcher window (MacWindow.cs); also what the
+//                                                                                tool opens when it is started with no arguments
+//                                                                                from "BattleTech UCU Launcher.app", which install,
+//                                                                                update and repair write into the install (MacLauncher.cs)
 // --remote reads a release online (default: Remote.DefaultSource, the macOS data repository); with no package beside the tool
 // it is the default. --retail defaults to the Steam library's BATTLETECH, else GOG's BATTLETECH folder in /Applications or
 // ~/Applications (Gate.FindGog). Before the first write of an install or update the
 // tool backs up BATTLETECH's Steam Cloud saves once (SaveBackup.cs) and stops if it can't.
-// Tests only: --unlock-url <url> (ask this server), --steam-root <folder> and --backup-root <folder> (SaveBackup.cs), --dry-run.
+// Tests only: --unlock-url <url> (ask this server), --steam-root <folder> and --backup-root <folder> (SaveBackup.cs), --dry-run; the
+// first three also for ucu launcher.
 // Exit codes are InstallResult's (0 installed, 1 failed, 2 BATTLETECH not found, 3 refused, 4 damaged, 5 cancelled), 64 for usage.
 using System;
 using System.IO;
@@ -25,7 +33,37 @@ namespace ReleaseGate
     {
         const int Usage = 64;
 
+        /// <summary>The running command's progress and its cancel: the launcher window reads the one and sets the other.</summary>
+        public static InstallProgress Progress = new InstallProgress();
+        public static CancellationToken Stop = CancellationToken.None;
+
         static int Main(string[] a)
+        {
+            // Finder passes -psn_... to an app on older systems; the bundle started with nothing else opens the window.
+            string[] real = a.Where(x => !x.StartsWith("-psn_", StringComparison.Ordinal)).ToArray();
+            if (real.Length > 0 && real[0] == "launcher" || real.Length == 0 && MacLauncher.InBundle)
+            {
+                Gate.Use(Gate.MacPlatform);
+                string dest = null;
+                for (int i = 1; i < real.Length; i++)   // the tests' options apply to every command the window runs (in this process)
+                {
+                    if (real[i] == "--dest" && i + 1 < real.Length) dest = Path.GetFullPath(real[++i]);
+                    else if (real[i] == "--unlock-url" && i + 1 < real.Length) Unlock.UrlOverride = real[++i];
+                    else if (real[i] == "--steam-root" && i + 1 < real.Length) SaveBackup.SteamRootOverride = Path.GetFullPath(real[++i]);
+                    else if (real[i] == "--backup-root" && i + 1 < real.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(real[++i]);
+                    else return Fail("Usage: ucu launcher [--dest <folder>]", Usage);
+                }
+                return Window(dest);
+            }
+            return Command(a);
+        }
+
+        /// <summary>Apart from Main, so the command line never loads Avalonia: a tool whose window can't start still installs.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static int Window(string dest) { return MacWindow.Start(dest); }
+
+        /// <summary>One command, as from the command line. The launcher window runs install, update, verify, repair and mods through it.</summary>
+        public static int Command(string[] a)
         {
             try { return Run(a); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is UnlockException || e is ArgumentException || e is InvalidDataException)
@@ -40,9 +78,18 @@ namespace ReleaseGate
             Gate.Use(Gate.MacPlatform);
             string cmd = a.Length > 0 ? a[0] : "", dest = null, retail = null, remote = null;
             bool dryRun = false;
-            for (int i = 1; i < a.Length; i++)
+            bool? mods = null;
+            int first = 1;
+            if (cmd == "mods")
+            {
+                if (a.Length < 2 || (a[1] != "on" && a[1] != "off")) return Fail("Usage: ucu mods on|off --dest <folder>", Usage);
+                mods = a[1] == "on";
+                first = 2;
+            }
+            for (int i = first; i < a.Length; i++)
             {
                 if (a[i] == "--dest" && i + 1 < a.Length) dest = a[++i];
+                else if ((a[i] == "--mods" || a[i] == "--no-mods") && cmd != "mods") mods = a[i] == "--mods";
                 else if (a[i] == "--retail" && i + 1 < a.Length) retail = a[++i];
                 else if (a[i] == "--remote") remote = i + 1 < a.Length && !a[i + 1].StartsWith("--") ? a[++i] : Remote.DefaultSource;
                 else if (a[i] == "--dry-run") dryRun = true;
@@ -51,11 +98,17 @@ namespace ReleaseGate
                 else if (a[i] == "--backup-root" && i + 1 < a.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(a[++i]);
                 else return Fail("Unknown option " + a[i] + ".", Usage);
             }
-            if (new[] { "install", "update", "verify", "repair" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]]", Usage);
+            if (new[] { "install", "update", "verify", "repair", "mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods], or ucu mods on|off --dest <folder>", Usage);
             if (dest == null) return Fail("Give the folder with --dest <folder>.", Usage);
             dest = Path.GetFullPath(dest);
             switch (cmd)
             {
+                case "mods":
+                    string m = MacMods.Apply(dest, mods.Value);
+                    if (m == null) return Fail("This release has no macOS mod loader in " + Path.Combine(dest, "ModSupport") + ": update UCU, then try again.", (int)InstallResult.Failed);
+                    bool changed = !m.StartsWith("Mod support couldn't", StringComparison.Ordinal);
+                    (changed ? Console.Out : Console.Error).WriteLine(m);
+                    return changed ? 0 : (int)InstallResult.Failed;
                 case "verify": return Verify(dest);
                 case "repair":
                     if (!Installer.HasRecord(dest)) return Fail(dest + (Installer.Unfinished(dest) ? " holds an install that stopped before it wrote anything down: run install again." : " holds no install made by this tool: run install."), (int)InstallResult.Failed);
@@ -71,6 +124,13 @@ namespace ReleaseGate
                     break;
             }
             int r = Install(dest, retail, remote, dryRun);
+            if (r == 0 && !dryRun)
+            {
+                string m = MacMods.Apply(dest, mods ?? Installer.ModsWanted(dest));
+                if (m != null) Console.Out.WriteLine(m);
+                string l = MacLauncher.PlaceBundle(dest);
+                if (l != null) Console.Error.WriteLine(l);
+            }
             if (cmd == "repair" && r == 0) return Verify(dest);
             return r;
         }
@@ -84,7 +144,7 @@ namespace ReleaseGate
         static int Verify(string dest)
         {
             string message;
-            InstallResult r = Installer.Verify(dest, new InstallProgress(), CancellationToken.None, out message);
+            InstallResult r = Installer.Verify(dest, Progress, Stop, out message);
             (r == InstallResult.Installed ? Console.Out : Console.Error).WriteLine(message);
             return (int)r;
         }
@@ -100,7 +160,7 @@ namespace ReleaseGate
             {
                 Console.Out.WriteLine("Reading " + remote + "...");
                 RemotePackage p;
-                try { p = Remote.Open(remote, CancellationToken.None); }
+                try { p = Remote.Open(remote, Stop); }
                 catch (IOException e) { return Fail(e.Message, (int)InstallResult.Failed); }
                 if (p.NeedsNewerInstaller) return Fail("Release " + p.Version + " needs a newer version of this tool. Download the tool again.", (int)InstallResult.Failed);
                 Installer.UseRemote(p);
@@ -130,11 +190,11 @@ namespace ReleaseGate
             string message;
             if (remote != null)
             {
-                InstallResult f = Installer.Fetch(plan, dest, new InstallProgress(), CancellationToken.None, out message);
+                InstallResult f = Installer.Fetch(plan, dest, Progress, Stop, out message);
                 if (f != InstallResult.Installed) return Fail(message, (int)f);
             }
             Console.Out.WriteLine("Installing...");
-            InstallResult r = Installer.Install(c, dest, new InstallProgress(), CancellationToken.None, out message);
+            InstallResult r = Installer.Install(c, dest, Progress, Stop, out message);
             (r == InstallResult.Installed ? Console.Out : Console.Error).WriteLine(message);
             return (int)r;
         }

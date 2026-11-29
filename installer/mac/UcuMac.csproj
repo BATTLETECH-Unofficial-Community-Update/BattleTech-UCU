@@ -27,7 +27,9 @@
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
+    <!-- The launcher window's native libraries (Avalonia.Native, SkiaSharp, HarfBuzzSharp) ride in the one file and are extracted
+         on start, so each CPU stays one downloadable file. -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <UseAppHost>true</UseAppHost>
     <Version>1.0.3.0</Version>
     <AssemblyVersion>1.0.3.0</AssemblyVersion>
@@ -43,9 +45,25 @@
     <Compile Include="../src/Unlock.cs" />
     <Compile Include="../src/Installer.cs" />
     <Compile Include="../src/SaveBackup.cs" />
+    <Compile Include="../src/Launcher.cs" />
+    <Compile Include="../src/BugReport.cs" />
     <Compile Include="MacPlatform.cs" />
     <Compile Include="MacMain.cs" />
+    <Compile Include="MacMods.cs" />
+    <Compile Include="MacLauncher.cs" />
+    <Compile Include="MacWindow.cs" />
     <Compile Include="CngShim.cs" />
     <Compile Include="JsonShim.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../src/ucu.ico" LogicalName="ucu.ico" />
+  </ItemGroup>
+  <!-- The launcher window (MacWindow.cs): Avalonia, pinned (Sam, 2026-11-29, decision D-20261129-2: "A: Avalonia"). -->
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <!-- Avalonia's build-time telemetry (a task that reports each build): its build assets are left out, so it never runs here. -->
+    <PackageReference Include="Avalonia.BuildServices" Version="11.3.2" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
 </Project>

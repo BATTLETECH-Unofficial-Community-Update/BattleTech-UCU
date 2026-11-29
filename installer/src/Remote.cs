@@ -570,6 +570,45 @@ namespace ReleaseGate
             }
         }
 
+#if UCU_MAC
+        /// <summary>Where the macOS tools are published: the main repository's release pages (PublishCli), not the Mac data repository.</summary>
+        public const string ToolRepo = "BATTLETECH-Unofficial-Community-Update/BattleTech-UCU";
+
+        /// <summary>The release asset of the ucu tool for this tool's own CPU.</summary>
+        public static string ToolName { get { return System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "ucu-macos-arm64" : "ucu-macos-intel"; } }
+
+        /// <summary>
+        /// The macOS launcher's own update (mac/MacLauncher.cs): the ucu tool of the newest published release that carries one, when
+        /// its digest isn't this tool's. A Mach-O has no file version, so the newest release decides; null when there is none, it
+        /// has no digest, or it is this tool. GitHub's digest is checked when it is downloaded (Whole).
+        /// </summary>
+        public static byte[] NewerTool(string self, CancellationToken stop)
+        {
+            Dictionary<string, object> newest = null;
+            RemoteAsset tool = null;
+            foreach (object o in GetJson("https://api.github.com/repos/" + ToolRepo + "/releases?per_page=30") as object[] ?? new object[0])
+            {
+                var r = o as Dictionary<string, object>;
+                if (r == null || true.Equals(r.ContainsKey("draft") ? r["draft"] : null)) continue;
+                if (newest != null && string.CompareOrdinal(Text(r, "published_at"), Text(newest, "published_at")) <= 0) continue;
+                object list;
+                foreach (var d in (r.TryGetValue("assets", out list) && list is object[] ? (object[])list : new object[0]).OfType<Dictionary<string, object>>())
+                {
+                    object size;
+                    if (!string.Equals(Text(d, "name"), ToolName, StringComparison.Ordinal) || !d.TryGetValue("size", out size)) continue;
+                    string digest = Text(d, "digest");
+                    newest = r;
+                    tool = new RemoteAsset { Name = ToolName, Size = Convert.ToInt64(size), Url = Text(d, "browser_download_url"),
+                        Sha256 = digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest.Substring(7) : null };
+                }
+            }
+            if (tool == null || tool.Sha256 == null || tool.Url.Length == 0 || tool.Size > 256L << 20) return null;
+            using (var sha = Gate.NewSha())
+                if (string.Equals(Gate.Hex(sha.ComputeHash(File.ReadAllBytes(self))), tool.Sha256, StringComparison.OrdinalIgnoreCase)) return null;
+            return Whole(new RemotePackage(), tool, stop);
+        }
+#endif
+
         static Version FileVersion(string path)
         {
             Version v;

@@ -303,6 +303,15 @@ namespace ReleaseGate
                 if (r == DialogResult.Yes) HomeUpdate();
                 if (r != DialogResult.No) return;
             }
+            var link = Launcher.LinkProblems(dest);
+            if (link.Count > 0)
+            {
+                DialogResult r = MessageBox.Show(this, "The linked mod pack has changed since it was linked, so the game may not start or mods may be missing:\n\n- " +
+                    string.Join("\n- ", link) + "\n\nLink it again now? No starts the game as it is.",
+                    Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
+                if (r == DialogResult.Yes) Relink(dest);
+                if (r != DialogResult.No) return;
+            }
             string loader = _settings.GraphicsApi == LauncherSettings.D3D12 ? Installer.CheckD3D12Loader(dest) : null;
             try { Launcher.StartGame(dest, _settings); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException)
@@ -353,11 +362,8 @@ namespace ReleaseGate
             _combatSaves.CheckedChanged += (s, e) => CombatSavesToggled();
             _packBrowse.Click += (s, e) =>
             {
-                using (var d = new FolderBrowserDialog { Description = "Choose the mod pack's install (the folder that holds Mods\\ModTek), or its Mods folder", ShowNewFolderButton = false })
-                {
-                    if (Directory.Exists(_packFolder.Text)) d.SelectedPath = _packFolder.Text;
-                    if (d.ShowDialog(this) == DialogResult.OK) _packFolder.Text = d.SelectedPath;
-                }
+                string picked = PathPicker.Pick(this, "Choose the mod pack's install (the folder that holds Mods\\ModTek), or its Mods folder", _packFolder.Text, true, false);
+                if (picked != null) _packFolder.Text = picked;
             };
             _packLink.Click += (s, e) => RunLink(false);
             _packUnlink.Click += (s, e) => RunLink(true);
@@ -489,6 +495,19 @@ namespace ReleaseGate
                 Show(_combatSavesNote, "Combat saves are " + (enabled ? "on" : "off") + ", but the launcher setting couldn't be saved: " + settingsProblem, Bad);
             else
                 Show(_combatSavesNote, "Combat saves " + (enabled ? "on" : "off") + ". Takes effect the next time the game starts.", Good);
+        }
+
+        /// <summary>Re-runs the link with what the install's marker says it was linked with, from the Mods tab.</summary>
+        void Relink(string dest)
+        {
+            PackLink l = Launcher.ReadLink(dest);
+            _tabs.SelectedTab = _modsTab;
+            if (l == null) return;
+            if (!string.IsNullOrEmpty(l.Source)) _packFolder.Text = l.Source;
+            _packJunction.Checked = l.Junction;
+            _packCopy.Checked = !l.Junction;
+            _packSaves.Checked = l.Saves;
+            RunLink(false);
         }
 
         void RunLink(bool unlink)

@@ -1,0 +1,273 @@
+// The macOS launcher's work outside the window (MacWindow.cs): the launcher bundle ucu writes into an install, starting the game
+// with or without mods, finding it running, shortcuts, and the tool's own update. The Windows launcher's counterparts are in
+// ../src/Launcher.cs (the launcher copy, Play, shortcuts, ReplaceSelf); what both read (settings, version, log folder) is there.
+//
+// "BattleTech UCU Launcher.app" is a bundle around a copy of this tool (Contents/MacOS/ucu); started with no arguments from a
+// bundle the tool opens the window. ucu writes it, so it carries no quarantine flag and Gatekeeper doesn't stop it, though it is
+// only ad-hoc signed (the SDK signs the tool). It is outside the install record: verify ignores it and an update leaves it to
+// PlaceBundle, which rewrites it when this tool's bytes differ.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace ReleaseGate
+{
+    static class MacLauncher
+    {
+        public const string BundleName = "BattleTech UCU Launcher.app";
+        public const string ShortcutName = "BattleTech UCU";
+        const string Exe = "ucu";
+
+        /// <summary>This tool's own file (a single-file app has no assembly location).</summary>
+        public static string Self { get { return Environment.ProcessPath; } }
+
+        /// <summary>True when this tool runs as the executable of an app bundle (…/X.app/Contents/MacOS/ucu).</summary>
+        public static bool InBundle
+        {
+            get
+            {
+                string dir = Path.GetDirectoryName(Self ?? "") ?? "";
+                return Path.GetFileName(dir) == "MacOS" && (Path.GetDirectoryName(Path.GetDirectoryName(dir)) ?? "").EndsWith(".app", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        /// <summary>The install a launcher bundle sits in (the folder holding the .app), or null.</summary>
+        public static string InstallBeside()
+        {
+            if (!InBundle) return null;
+            string app = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(Self)));
+            string dir = Path.GetDirectoryName(app);
+            return Launcher.IsInstall(dir) ? dir : null;
+        }
+
+        public static string BundlePath(string dest) { return Path.Combine(dest, BundleName); }
+
+        static string Plist()
+        {
+            return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+                + "<plist version=\"1.0\">\n<dict>\n"
+                + "\t<key>CFBundleExecutable</key>\n\t<string>" + Exe + "</string>\n"
+                + "\t<key>CFBundleIdentifier</key>\n\t<string>org.btucu.launcher</string>\n"
+                + "\t<key>CFBundleName</key>\n\t<string>BattleTech UCU Launcher</string>\n"
+                + "\t<key>CFBundleDisplayName</key>\n\t<string>BattleTech UCU Launcher</string>\n"
+                + "\t<key>CFBundlePackageType</key>\n\t<string>APPL</string>\n"
+                + "\t<key>CFBundleShortVersionString</key>\n\t<string>" + typeof(MacLauncher).Assembly.GetName().Version + "</string>\n"
+                + "\t<key>CFBundleVersion</key>\n\t<string>" + typeof(MacLauncher).Assembly.GetName().Version + "</string>\n"
+                + "\t<key>CFBundleInfoDictionaryVersion</key>\n\t<string>6.0</string>\n"
+                + "\t<key>LSMinimumSystemVersion</key>\n\t<string>14.0</string>\n"
+                + "\t<key>NSHighResolutionCapable</key>\n\t<true/>\n"
+                + "</dict>\n</plist>\n";
+        }
+
+        /// <summary>
+        /// Writes (or refreshes) the launcher bundle in an install. Each file is written beside its place and renamed over it, so
+        /// the launcher that runs this, from that very bundle, keeps running. Null when the bundle is in place, otherwise why not.
+        /// </summary>
+        public static string PlaceBundle(string dest)
+        {
+            string self = Self, app = BundlePath(dest);
+            try
+            {
+                if (string.IsNullOrEmpty(self) || !File.Exists(self)) return "The launcher couldn't be placed: this tool's own file wasn't found.";
+                if (Path.GetFileName(self) != Exe) return null;   // run as "dotnet ucu.dll" (the Linux tests): there is no tool file to copy
+                string macos = Path.Combine(app, "Contents", "MacOS"), exe = Path.Combine(macos, Exe), plist = Path.Combine(app, "Contents", "Info.plist");
+                if (new FileInfo(app).LinkTarget != null) return "The launcher couldn't be placed: " + app + " is a link.";
+                Directory.CreateDirectory(macos);
+                byte[] info = new UTF8Encoding(false).GetBytes(Plist());
+                if (!File.Exists(plist) || !File.ReadAllBytes(plist).SequenceEqual(info)) Replace(plist, info, false);
+                if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(exe), StringComparison.Ordinal) && !(File.Exists(exe) && SameFile(self, exe)))
+                    Replace(exe, File.ReadAllBytes(self), true);
+                return null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
+            {
+                return "The launcher couldn't be placed in the install: " + e.Message;
+            }
+        }
+
+        static void Replace(string path, byte[] bytes, bool executable)
+        {
+            string fresh = path + ".new";
+            File.WriteAllBytes(fresh, bytes);
+            MacPlatform.SetMode(fresh, executable);
+            File.Move(fresh, path, true);   // rename(2): a running copy keeps its old file
+        }
+
+        static bool SameFile(string a, string b)
+        {
+            return new FileInfo(a).Length == new FileInfo(b).Length && File.ReadAllBytes(a).SequenceEqual(File.ReadAllBytes(b));
+        }
+
+        /// <summary>Replaces this tool with newer bytes (Remote.NewerTool), renamed over it so the running one is untouched.</summary>
+        public static void ReplaceSelf(byte[] tool)
+        {
+            Replace(Self, tool, true);
+        }
+
+        /// <summary>Starts this tool again as the launcher (after it replaced itself).</summary>
+        public static void Restart(string dest)
+        {
+            var p = new ProcessStartInfo(Self) { UseShellExecute = false };
+            p.ArgumentList.Add("launcher");
+            if (dest != null) { p.ArgumentList.Add("--dest"); p.ArgumentList.Add(dest); }
+            Process.Start(p)?.Dispose();
+        }
+
+        // ---- the game ----
+
+        static string GameFolder(string dest) { return Path.Combine(dest, "BattleTech.app", "Contents", "MacOS"); }
+
+        public static string ModsLauncher(string dest) { return Path.Combine(dest, MacMods.Launcher); }
+
+        /// <summary>The game runs with mods when mod support is on and "BattleTech with mods.command" is there (MacMods.Apply).</summary>
+        public static bool PlaysModded(string dest)
+        {
+            return Installer.ModsWanted(dest) && File.Exists(ModsLauncher(dest));
+        }
+
+        /// <summary>A BattleTech process whose executable is this install's app (Rosetta included: arch execs the game itself).</summary>
+        public static bool GameRunning(string dest)
+        {
+            string dir = Path.GetFullPath(GameFolder(dest)) + "/";
+            foreach (Process p in Process.GetProcesses())
+            {
+                try
+                {
+                    string f = p.MainModule?.FileName;
+                    if (f != null && f.StartsWith(dir, StringComparison.Ordinal)) return true;
+                }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is InvalidOperationException || e is NotSupportedException) { }
+                finally { p.Dispose(); }
+            }
+            return false;
+        }
+
+        /// <summary>The game's arguments: the AI's think time (patch 226) and the player's extra options. No graphics API: Metal only.</summary>
+        public static List<string> GameArguments(LauncherSettings s)
+        {
+            var l = new List<string> { "-ai-thinking=" + (s.AiThinking == 30 ? 30 : 20) };
+            l.AddRange(Split(s.ExtraArgs));
+            return l;
+        }
+
+        /// <summary>Splits extra options as a shell would for plain words and "double" or 'single' quoted ones; nothing is expanded.</summary>
+        public static List<string> Split(string text)
+        {
+            var l = new List<string>();
+            var cur = new StringBuilder();
+            bool any = false;
+            char q = '\0';
+            foreach (char ch in text ?? "")
+            {
+                if (q != '\0') { if (ch == q) q = '\0'; else cur.Append(ch); continue; }
+                if (ch == '"' || ch == '\'') { q = ch; any = true; continue; }
+                if (char.IsWhiteSpace(ch)) { if (any || cur.Length > 0) l.Add(cur.ToString()); cur.Clear(); any = false; continue; }
+                cur.Append(ch);
+            }
+            if (any || cur.Length > 0) l.Add(cur.ToString());
+            return l;
+        }
+
+        /// <summary>Where a modded start's own output goes (the .command says there why it stopped, such as no Rosetta 2).</summary>
+        public static string PlayLog { get { return Path.Combine(Launcher.LogFolder(), "ucu-launcher-play.log"); } }
+
+        /// <summary>
+        /// Starts the game: BattleTech.app through LaunchServices (open -n … --args) without mods, or "BattleTech with mods.command"
+        /// with them, its output appended to PlayLog. Returns the started process (open, or the script's shell).
+        /// </summary>
+        public static Process StartGame(string dest, LauncherSettings s)
+        {
+            List<string> args = GameArguments(s);
+            ProcessStartInfo p;
+            if (PlaysModded(dest))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(PlayLog));
+                p = new ProcessStartInfo("/bin/sh") { WorkingDirectory = dest, UseShellExecute = false };
+                // exec keeps the arguments as they are; the log is opened by the shell, so the game never writes to a closed pipe.
+                foreach (string x in new[] { "-c", "log=$1; shift; printf '%s\\n' \"--- $(date)\" >> \"$log\"; exec /bin/sh \"$@\" >> \"$log\" 2>&1", "sh", PlayLog, ModsLauncher(dest) })
+                    p.ArgumentList.Add(x);
+            }
+            else
+            {
+                // open's own error (no such app, LaunchServices refused it) is read back by the window; the game isn't on this pipe.
+                p = new ProcessStartInfo("/usr/bin/open") { WorkingDirectory = dest, UseShellExecute = false, RedirectStandardError = true };
+                foreach (string x in new[] { "-n", Path.Combine(dest, "BattleTech.app"), "--args" }) p.ArgumentList.Add(x);
+            }
+            foreach (string x in args) p.ArgumentList.Add(x);
+            return Process.Start(p);
+        }
+
+        /// <summary>The last lines of the play log, for a modded start that stopped at once.</summary>
+        public static string PlayLogTail()
+        {
+            try
+            {
+                string[] lines = File.ReadAllLines(PlayLog);
+                int from = Array.FindLastIndex(lines, l => l.StartsWith("--- ", StringComparison.Ordinal)) + 1;
+                return string.Join(" ", lines.Skip(from).Reverse().Take(4).Reverse()).Trim();
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return ""; }
+        }
+
+        // ---- shortcuts ----
+
+        /// <summary>A link named "BattleTech UCU" to the install's launcher bundle, in a folder (the Desktop, ~/Applications). Null when made.</summary>
+        public static string Shortcut(string dest, string folder, bool app)
+        {
+            string target = BundlePath(dest);
+            if (!Directory.Exists(target))
+            {
+                string placed = PlaceBundle(dest);
+                if (placed != null) return placed;
+            }
+            string link = Path.Combine(folder, ShortcutName + (app ? ".app" : ""));
+            try
+            {
+                Directory.CreateDirectory(folder);
+                var fi = new FileInfo(link);
+                if (fi.LinkTarget != null) File.Delete(link);
+                else if (fi.Exists || Directory.Exists(link)) return link + " already exists and isn't a link; it was kept.";
+                File.CreateSymbolicLink(link, target);
+                return null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { return "The shortcut couldn't be made: " + e.Message; }
+        }
+
+        // ---- folders ----
+
+        public static string ModsFolder(string dest) { return dest == null ? null : Path.Combine(dest, "BattleTech.app", "Contents", "Resources", "Mods"); }
+
+        public static string DefaultDest(string retail)
+        {
+            string parent = Path.GetDirectoryName(retail.TrimEnd('/')) ?? retail;
+            return Path.Combine(parent, "BATTLETECH-UCU");
+        }
+
+        /// <summary>Copies text to the clipboard (pbcopy). False when it couldn't.</summary>
+        public static bool Copy(string text)
+        {
+            try
+            {
+                using (Process p = Process.Start(new ProcessStartInfo("/usr/bin/pbcopy") { RedirectStandardInput = true, UseShellExecute = false }))
+                {
+                    p.StandardInput.Write(text);
+                    p.StandardInput.Close();
+                    p.WaitForExit(5000);
+                    return p.ExitCode == 0;
+                }
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException) { return false; }
+        }
+
+        /// <summary>Shows a file in Finder (open -R).</summary>
+        public static void Reveal(string path)
+        {
+            try { Process.Start(new ProcessStartInfo("/usr/bin/open") { ArgumentList = { "-R", path }, UseShellExecute = false })?.Dispose(); }
+            catch (System.ComponentModel.Win32Exception) { }
+        }
+    }
+}

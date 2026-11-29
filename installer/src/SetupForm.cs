@@ -239,13 +239,10 @@ namespace ReleaseGate
 
         void Browse(TextBox box, string prompt)
         {
-            using (var d = new FolderBrowserDialog { Description = prompt, ShowNewFolderButton = box == _dest })
-            {
-                if (Directory.Exists(box.Text)) d.SelectedPath = box.Text;
-                if (d.ShowDialog(this) != DialogResult.OK) return;
-                if (box == _dest) _destEdited = true;
-                box.Text = d.SelectedPath;
-            }
+            string picked = PathPicker.Pick(this, prompt, box.Text, true, box == _dest);
+            if (picked == null) return;
+            if (box == _dest) _destEdited = true;
+            box.Text = picked;
         }
 
         void QueueCheck()

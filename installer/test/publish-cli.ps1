@@ -112,33 +112,42 @@ try {
     foreach ($i in 1..6) { SeedPublished $macRepo ("m{0:D2}" -f $i) $macDataNames $macAssets }
     foreach ($i in 1..11) { SeedPublished $winRepo ("w{0:D2}" -f $i) $all }
     SeedPublished $publicRepo 'wLatest' @('BattleTechUCUSetup.exe')
-    $macCommon = @('--platform', 'mac', '--repo', $publicRepo, '--token', $token, '--master-secret', $master, '--tag', 'mac-v1', '--name', 'Mac v1', '--label', 'mac-v1')
+    # One page per version (Sam, 2026-11-29): Mac data under v1-mac in mac-data, the Mac tools and notes on the Windows release v1.
+    $macCommon = @('--platform', 'mac', '--repo', $publicRepo, '--token', $token, '--master-secret', $master, '--tag', 'v1-mac', '--name', 'Mac v1', '--label', 'v1')
     $r = Run (@('upload', '--assets', $macAssets) + $macCommon)
-    Case 'Mac upload requires prerelease' ($r.Code -eq 1 -and $r.Out -match 'requires --prerelease') $r.Out
-    $r = Run (@('upload', '--assets', $macAssets) + $macCommon + @('--data-repo', $winRepo, '--prerelease'))
+    Case 'Mac upload refuses without the Windows release' ($r.Code -eq 1 -and $r.Out -match 'Upload the Windows release first') $r.Out
+    $r = Run (@('upload', '--assets', $macAssets) + $macCommon + @('--data-repo', $winRepo))
     Case 'refuses Mac assets aimed at BattleTech-UCU-data' ($r.Code -eq 1 -and $r.Out -match 'Mac assets cannot be sent') $r.Out
     $r = Run (@('upload', '--assets', $assets, '--repo', $publicRepo, '--data-repo', $macRepo, '--token', $token, '--master-secret', $master, '--tag', 'w-bad', '--name', 'Windows', '--label', 'T'))
     Case 'refuses Windows assets aimed at BattleTech-UCU-mac-data' ($r.Code -eq 1 -and $r.Out -match 'Windows assets cannot be sent') $r.Out
 
-    $r = Run (@('upload', '--assets', $macAssets) + $macCommon + @('--prerelease'))
-    $macD = (Invoke-RestMethod "$api/repos/$macRepo/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'mac-v1' }
-    $macM = (Invoke-RestMethod "$api/repos/$publicRepo/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'mac-v1' }
-    Case 'Mac upload sends package data and visible arm64/Intel tools' ($r.Code -eq 0 -and $macD.assets.Count -eq 3 -and $macM.assets.Count -eq 3 -and
-        $macD.assets.name -contains 'package-mac.vault' -and $macM.assets.name -contains 'ucu-macos-arm64' -and $macM.assets.name -contains 'ucu-macos-intel' -and
-        $macM.prerelease -and $macM.draft -and $macM.make_latest -eq 'false') $r.Out
-    $r = Run (@('verify', '--platform', 'mac', '--assets', $macAssets, '--repo', $publicRepo, '--token', $token, '--tag', 'mac-v1'))
-    Case 'Mac verify compares both releases' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 6 assets') $r.Out
-    Invoke-RestMethod "$api/_corrupt?repo=$macRepo&tag=mac-v1&name=package-mac.vault" -Method Post -Headers $h | Out-Null
-    $r = Run (@('verify', '--platform', 'mac', '--assets', $macAssets, '--repo', $publicRepo, '--token', $token, '--tag', 'mac-v1'))
+    Seed $winRepo 'v1' $all; Seed $publicRepo 'v1' $main
+    $r = Run (@('upload', '--assets', $macAssets) + $macCommon)
+    $r2 = Run (@('upload', '--assets', $macAssets) + $macCommon)
+    $macD = (Invoke-RestMethod "$api/repos/$macRepo/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v1-mac' }
+    $macM = (Invoke-RestMethod "$api/repos/$publicRepo/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v1' }
+    $pages = @((Invoke-RestMethod "$api/repos/$publicRepo/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -like 'v1*' })
+    Case 'Mac upload puts the data in mac-data and the tools on the Windows page' ($r.Code -eq 0 -and $r2.Code -eq 0 -and $macD.assets.Count -eq 3 -and $macM.assets.Count -eq 6 -and
+        $macD.assets.name -contains 'package-mac.vault' -and $macM.assets.name -contains 'ucu-macos-arm64' -and $macM.assets.name -contains 'BattleTechUCUSetup.exe' -and $pages.Count -eq 1) ($r.Out + $r2.Out)
+    Case 'Mac notes are one section on the Windows page, kept once on re-upload' ($macM.body.StartsWith('b') -and ([regex]::Matches($macM.body, '<!-- macos -->')).Count -eq 1 -and
+        $macM.body -match '## macOS' -and $macM.body -match 'Public manifest: ucu-manifest-mac\.tsv') $macM.body
+    $r = Run (@('verify', '--platform', 'mac', '--assets', $macAssets, '--repo', $publicRepo, '--token', $token, '--tag', 'v1-mac'))
+    Case 'Mac verify checks its own files and passes over the Windows ones' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 6 assets') $r.Out
+    $r = Run (@('verify', '--assets', $assets, '--repo', $publicRepo, '--data-repo', $winRepo, '--token', $token, '--tag', 'v1'))
+    Case 'Windows verify passes over the Mac files' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 9 assets') $r.Out
+    Invoke-RestMethod "$api/_corrupt?repo=$macRepo&tag=v1-mac&name=package-mac.vault" -Method Post -Headers $h | Out-Null
+    $r = Run (@('verify', '--platform', 'mac', '--assets', $macAssets, '--repo', $publicRepo, '--token', $token, '--tag', 'v1-mac'))
     Case 'Mac verify catches a changed vault' ($r.Code -eq 1 -and $r.Out -match 'DIFFERS package-mac\.vault') $r.Out
 
     $r = Run (@('publish') + $macCommon)
-    $macD = (Invoke-RestMethod "$api/repos/$macRepo/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'mac-v1' }
-    $macM = (Invoke-RestMethod "$api/repos/$publicRepo/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'mac-v1' }
-    $latest = Invoke-RestMethod "$api/repos/$publicRepo/releases/latest" -Headers $h
+    Case 'Mac publish waits for the Windows release' ($r.Code -eq 1 -and $r.Out -match "isn't published") $r.Out
+    Invoke-RestMethod "$api/repos/$publicRepo/releases/$($macM.id)" -Method Patch -Headers $h -ContentType 'application/json' -Body (@{ draft = $false } | ConvertTo-Json) | Out-Null
+    $r = Run (@('publish') + $macCommon)
+    $macD = (Invoke-RestMethod "$api/repos/$macRepo/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v1-mac' }
+    $macM = (Invoke-RestMethod "$api/repos/$publicRepo/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v1' }
     $macOld = (Invoke-RestMethod "$api/repos/$macRepo/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'm01' }
     $winOld = (Invoke-RestMethod "$api/repos/$winRepo/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'w01' }
-    Case 'Mac publish preserves prerelease and leaves Windows latest' ($r.Code -eq 0 -and -not $macD.draft -and -not $macM.draft -and $macM.prerelease -and $macM.make_latest -eq 'false' -and $latest.tag_name -eq 'wLatest') $r.Out
+    Case 'Mac publish makes the data public and leaves the Windows page as it was' ($r.Code -eq 0 -and -not $macD.draft -and -not $macM.draft -and -not $macM.prerelease -and $macM.assets.Count -eq 6) $r.Out
     Case 'Mac publish prunes only mac-data at keep 6' ($r.Code -eq 0 -and $macOld.assets.Count -eq 2 -and $winOld.assets.Count -eq 6 -and $macD.assets.Count -eq 3) $r.Out
 
     $env:BTUCU_GITHUB_API = 'https://example.invalid/repos/'

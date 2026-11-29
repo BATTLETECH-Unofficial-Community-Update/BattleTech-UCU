@@ -67,7 +67,6 @@ namespace ReleaseGate
                         : Prepare(need("--package"), need("--assets"), need("--label"), need("--setup"), need("--verify"), opt("--part-gib", "1.95"), log)); break;
                     case "check": Console.WriteLine(Check(new GitHub(need("--repo"), need("--token")), new GitHub(opt("--data-repo", dataDefault), need("--token")), need("--tag"), log)); break;
                     case "upload":
-                        if (platform == "mac" && !flags.Contains("--prerelease")) throw new ArgumentException("Mac upload requires --prerelease");
                         Console.WriteLine(Upload(need("--assets"), need("--repo"), opt("--data-repo", dataDefault), need("--token"), need("--master-secret"), need("--tag"),
                             need("--name"), o.ContainsKey("--notes") ? File.ReadAllText(need("--notes")) : platform == "mac"
                                 ? MacDefaultNotes(need("--label"), opt("--changelog", null)) : ManagerForm.DefaultNotes(need("--label"), opt("--changelog", null)), !flags.Contains("--no-draft"),
@@ -198,9 +197,12 @@ namespace ReleaseGate
             int bad = 0, ok = 0;
             foreach (var pair in new[] { Tuple.Create(data, dataName, dataFiles), Tuple.Create(main, mainName, exeOnly) })
             {
-                var rel = pair.Item1.FindRelease(tag);
-                if (rel == null) { log("MISSING release " + tag + " in " + pair.Item2); bad++; continue; }
-                log(string.Format("{0} {1}: {2}, {3} assets", pair.Item2, tag, true.Equals(rel["draft"]) ? "draft" : "published", GitHub.Assets(rel).Count()));
+                // The visible page holds both platforms' files: each platform checks only its own there.
+                bool visible = pair.Item1 == main;
+                string relTag = visible ? MainTag(tag, mac) : tag;
+                var rel = pair.Item1.FindRelease(relTag);
+                if (rel == null) { log("MISSING release " + relTag + " in " + pair.Item2); bad++; continue; }
+                log(string.Format("{0} {1}: {2}, {3} assets", pair.Item2, relTag, true.Equals(rel["draft"]) ? "draft" : "published", GitHub.Assets(rel).Count()));
                 var have = GitHub.Assets(rel).ToDictionary(x => (string)x["name"], StringComparer.OrdinalIgnoreCase);
                 foreach (string f in pair.Item3)
                 {
@@ -218,7 +220,11 @@ namespace ReleaseGate
                     if (same) ok++; else bad++;
                     have.Remove(fn);
                 }
-                foreach (string extra in have.Keys) { log("  EXTRA " + extra); bad++; }
+                foreach (string extra in have.Keys)
+                {
+                    if (visible && MacMainNames.Contains(extra, StringComparer.OrdinalIgnoreCase) != mac) continue;
+                    log("  EXTRA " + extra); bad++;
+                }
             }
             if (bad > 0) throw new IOException(string.Format("{0} assets differ, are missing or extra; {1} equal.", bad, ok));
             return string.Format("VERIFY OK: {0} assets equal to the local files, by name, size and sha256.", ok);
@@ -251,7 +257,7 @@ namespace ReleaseGate
         static List<string> MainAssets(List<string> files, bool mac)
         {
             return files.Where(f => (mac
-                ? new[] { "ucu-macos-arm64", "ucu-macos-intel", MacManifestName, MacGogManifestName }
+                ? MacMainNames
                 : new[] { Remote.InstallerName, PublicManifest.FileName, PublicManifest.GogFileName, ManagerForm.VerifyScript })
                 .Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)).ToList();
         }
@@ -307,9 +313,28 @@ namespace ReleaseGate
 
         internal static string MacDefaultNotes(string label, string changelog)
         {
-            string notes = "Download ucu-macos-arm64 for Apple silicon or ucu-macos-intel for Intel, then run `ucu install --remote`.";
-            string section = ManagerForm.ChangelogSection(ManagerForm.PublicChangelog(changelog), label);
-            return section.Length == 0 ? notes : notes + "\r\n\r\n" + section;
+            return "## macOS\r\n\r\nDownload ucu-macos-arm64 for Apple silicon or ucu-macos-intel for Intel, then run `ucu install --remote`.";
+        }
+
+        // One release page per version (Sam, 2026-11-29: "combine the releases"): the Mac data release keeps its tag
+        // (v<version>-mac, which ucu reads in BattleTech-UCU-mac-data), and the Mac tools and notes go onto the Windows
+        // release v<version> in the visible repository, as one marked section.
+        internal const string MacSectionStart = "<!-- macos -->", MacSectionEnd = "<!-- /macos -->";
+        static readonly string[] MacMainNames = { "ucu-macos-arm64", "ucu-macos-intel", MacManifestName, MacGogManifestName };
+
+        internal static string MainTag(string tag, bool mac)
+        {
+            return mac && tag.EndsWith("-mac", StringComparison.Ordinal) ? tag.Substring(0, tag.Length - 4) : tag;
+        }
+
+        /// <summary>The Windows notes with the Mac section put in, or replaced where an earlier upload put one.</summary>
+        internal static string WithMacSection(string body, string section)
+        {
+            body = (body ?? "").Replace("\r\n", "\n");
+            string block = MacSectionStart + "\n" + section.Replace("\r\n", "\n").Trim() + "\n" + MacSectionEnd;
+            int s = body.IndexOf(MacSectionStart, StringComparison.Ordinal), e = body.IndexOf(MacSectionEnd, StringComparison.Ordinal);
+            if (s >= 0 && e > s) return body.Substring(0, s) + block + body.Substring(e + MacSectionEnd.Length);
+            return (body.TrimEnd() + "\n\n" + block).TrimStart();
         }
 
         internal static string Upload(string assets, string mainName, string dataName, string tokenFile, string masterFile, string tag, string name, string body, bool draft, bool mac, bool prerelease, Action<string> log,
@@ -339,10 +364,14 @@ namespace ReleaseGate
             string dataBody = mac
                 ? "Encrypted macOS package data for " + name + ". Download the ucu-macos-arm64 or ucu-macos-intel tool from https://github.com/" + mainName + "/releases."
                 : "Package data for " + name + ". Players: download BattleTechUCUSetup.exe from https://github.com/" + mainName + "/releases instead; it downloads these files itself.";
+            string mainTag = MainTag(tag, mac);
+            Dictionary<string, object> windows = null;
             if (mac)
             {
-                if (!prerelease) throw new ArgumentException("Mac upload requires --prerelease");
                 if (!File.Exists(masterFile)) throw new IOException("No master secret file at " + masterFile);
+                windows = main.FindRelease(mainTag);
+                if (windows == null)
+                    throw new IOException("There's no release " + mainTag + " in " + mainName + ". Upload the Windows release first: the Mac tools and notes go onto its page. Nothing was uploaded.");
             }
             else
             {
@@ -358,8 +387,17 @@ namespace ReleaseGate
             Action<string> current = onFile ?? (fn => { });
             int uploaded = 0, skipped = 0;
             var d = GitHubReleases.UploadRelease(data, dataName, tag, name, dataBody, draft, false, dataFiles, sent, current, token, ref uploaded, ref skipped, mainName, log);
-            var m = GitHubReleases.UploadRelease(main, mainName, tag, name, body, draft, prerelease, exeOnly, sent, current, token, ref uploaded, ref skipped, mainName, log, mac);
-            if (!((m["body"] as string) ?? "").Contains(manifestLine))
+            var m = GitHubReleases.UploadRelease(main, mainName, mainTag, name, body, draft, prerelease, exeOnly, sent, current, token, ref uploaded, ref skipped, mainName, log, mac);
+            if (mac)
+            {
+                string merged = WithMacSection(m["body"] as string, body);
+                if (merged != ((m["body"] as string) ?? "").Replace("\r\n", "\n"))
+                {
+                    m = main.SetBody(m, merged);
+                    log("Put the macOS section into the notes of " + mainTag + " in " + mainName);
+                }
+            }
+            else if (!((m["body"] as string) ?? "").Contains(manifestLine))
             {
                 m = main.AppendToBody(m, manifestLine);
                 log("Added the public manifest's SHA-256 to the notes of " + tag + " in " + mainName);

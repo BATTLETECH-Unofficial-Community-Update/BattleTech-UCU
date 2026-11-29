@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.3.9-4B (BT-UCU Beta 4.9)
+
+Beta 4.9 fixes a retail routing bug, an issue with GOG DLC mech skins, enhances SVG support, and fixes several issues in our MacOS prerelease in anticipation of a full release.
+
+- **A mech wearing a backer skin no longer stops the lance spawn or loops in the mech bay.** A mech in one of the original game's backer skins, such as the SHD-2H in the UMBRA skin, spawned without its model, which stopped the lance spawn and made the mech bay retry it over and over. The original game's backer skins and emblems are now in the game. ([issue #50](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/50))
+- **AI units following a route walk the planned path to the edge of their reach.** A convoy on a base platform drove into the corner and stuck there; it now drives down the ramp. It is a fix to the original game. Contributed by @wyaeld.
+- **An SVG file with a repeated attribute loads as it did in the original game.** Mod icons that carry one, such as BTA's clan star, were rejected and did not appear; they appear now.
+- **The launcher explains the AI Thinking Time setting.** Hover over the setting to see what it does.
+- **macOS: cinematics play once.** Every cinematic played twice. ([issue #29](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/29))
+- **macOS: cinematics render and keep the original game's brightness.** A cinematic could show a black picture, and what it showed was about a third as bright as the original game's; it now shows the movie as the original game does. ([issue #28](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/28))
+- **macOS: the game finds the original game's audio codebook in any Steam library, and starts without sound instead of stopping when it finds none.** Only the default Steam library was searched, so an install on another drive found none, and with none the game stopped on a black screen after the Unity logo. ([issue #26](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/26))
+- **macOS: mod SVG icons load.** Without the SVG importer's native library, a Mac player showed none of the icons that mods load as SVG.
+
 ## 2.3.8-4B (BT-UCU Beta 4.8)
 
 Almost entirely co-op updates, including one that blocks other players from starting a turn while another player is mid-turn (e.g. if you move a unit but have not fired yet, no other player can move until you have ended that unit's turn).

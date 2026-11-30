@@ -2,7 +2,7 @@
 
 # BattleTech: Unofficial Community Update (UCU)
 
-A (lowercase h) harebrained scheme to port (uppercase) Harebrained Schemes' [*BATTLETECH*](https://www.paradoxinteractive.com/games/battletech) (Unity 2018.4) and all DLC to Unity 6. It adds campaign/career co-op, faster loading, several bugfixes, and an attempt to re-enable combat saves in the big modpacks using on-the-fly adaptations to numerous mods that complicate combat saves. Retail release (Steam or GOG) is required to run it.
+A (lowercase h) harebrained scheme to port (uppercase) Harebrained Schemes' [*BATTLETECH*](https://www.paradoxinteractive.com/games/battletech) (Unity 2018.4) and all DLC to Unity 6 (and, soon, Unity 7!). It adds campaign/career co-op, multicore DirectX 12 rendering, faster loading, numerous bugfixes, and an attempt to re-enable combat saves in the big modpacks using on-the-fly adaptations to numerous mods that complicate combat saves. Retail release (Steam or GOG) is required to run it.
 
 **[btucu.org](https://btucu.org)**
 
@@ -18,9 +18,7 @@ A (lowercase h) harebrained scheme to port (uppercase) Harebrained Schemes' [*BA
 - [Mod packs on UCU](#mod-packs-on-ucu)
 - [For mod authors](#for-mod-authors)
 - [Who I am, and why this project](#who-i-am-and-why-this-project) ([A note on AI](#a-note-on-ai))
-- [Project Status](#project-status)
 - [Known Issues](#known-issues) and [Known Issues (Modders)](#known-issues-modders)
-- [Visuals and lighting](#visuals-and-lighting)
 - [Roadmap](#roadmap)
 - [Rights and Licensing](#rights-and-licensing)
 - [Credits](#credits)
@@ -62,9 +60,9 @@ We are not game designers and we are not here to impose our vision upon BATTLETE
 
 ## Linux and MacOS
 
-Linux (Proton) is supported via Proton. A native Linux release is possible, but waiting for MacOS and other items to be completed. We are collecting feedback on interest in a native Linux release [here](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/23).
+Linux (Proton) is supported via Proton. A native Linux release is in development and targeting our Unity 7 release.
 
-The MacOS build is a full release, published on the same release page as the Windows build. It has had less testing than the Windows build: expect some rough edges, and please tell us how it went through the Issues link.
+The MacOS build supports ARM64/Apple Silicon. Rosetta is supported for now but will be retired in advance of our Unity 7 release.
 
 MacOS Known Issues:
 
@@ -72,18 +70,22 @@ MacOS Known Issues:
 - **Video**: Retail uses Bink as its video engine. Paradox did not supply an Apple silicon version of Bink, so all videos have been converted to a format not requiring Bink. Please let us know if anything looks off.
 - **Starmap / Visual Issues**: Retail used OpenGL shaders. UCU has implemented Metal shaders. Metal shaders support most but not all of the same geometry as DirectX and OpenGL, and the biggest area where a gap exists is on the starmap. We have worked around it, but let us know if (and to what extent) the Starmap seems 'off.'
 
+### Mods on Apple silicon (arm64)
+
+Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.com/BattletechModders/ModTek) 4.5.2 or newer.
+
 ## Headline Features and Bugfixes
 
 - **Campaign/Career multiplayer.** Retail multiplayer is skirmish-only and relied on multiplayer servers long since sunset (without mods). In 2.x, career and campaign mode support the host inviting up to three other players and assigning permissions for each guest (mech bay, store, hiring, barracks, etc). Everyone sees the Argo, and each player controls the 'Mechs assigned to them. On a mission with fewer 'Mechs than players, anyone not assigned to a 'mech is an observer. On Steam and GOG installs the host can invite friends from the game (GOG co-op is new; see Known Issues), and the host's *Speed up combat* setting and the fast-forward key now work for everyone in a co-op contract.
 - **Faster loading.** Saves load between 25 and 50 percent faster.
 - **Retail bugs fixed.** Mechs spawning on non-routable tiles, multiplayer deadlocks, mortar strikes that lost their targets or fired twice on other players' screens, and more.
 - **Modpack Compatibility Adapters.** UCU supports ModTek and adapts existing mods to Unity 6 and co-op MP support on-the-fly, and in some instances, fixes longstanding issues like Battle armor sounds. ModTek and Harmony mods run as they are. BTA, BEX:T, Hyades Rim, and xAI are supported (RogueTech pending)
-- **Direct3D 12 with multicore rendering.** While DirectX 11 is the default, In the launcher's *Settings* tab, *DirectX 12 with multi-core rendering* starts the game on Direct3D 12 and spreads the rendering work across several CPU cores; starting the game with `-force-d3d12` by hand gives Direct3D 12 on one rendering thread. In one measurement, multi-core rendering was faster than DirectX 11 and plain Direct3D 12 was about level with it. The [CHANGELOG](CHANGELOG.md) has the figures.
+- **Direct3D 12 with multicore rendering.** The launcher starts the game on Direct3D 12 with multi-core rendering by default, spreading the rendering work across several CPU cores; its *Settings* tab has a *DirectX 11* choice if you want retail's API. Starting the game with `-force-d3d12` by hand gives Direct3D 12 on one rendering thread. In one measurement, multi-core rendering was faster than DirectX 11 and plain Direct3D 12 was about level with it. The [CHANGELOG](CHANGELOG.md) has the figures.
 - **Paradox Online Services.** Paradox accounts work as in retail. Some analysis telemetry (app launch, hardware info) is sent to Paradox in retail; we disabled the telemetry Paradox was rejecting.
 
 See the [CHANGELOG](CHANGELOG.md) for the full list.
 
-2.0 is backward-compatible with retail saves (unless the save shim is enabled for modded games). Multiplayer doesn't connect to retail 1.9.1 players. 
+UCU is backward-compatible with retail saves (unless the save shim is enabled for modded games). Multiplayer doesn't connect to retail 1.9.1 players. 
 
 ## Installing and Running BattleTech: Unofficial Community Update
 
@@ -185,12 +187,6 @@ AI made this project possible. AI can also ruin it. That's why we count the bugs
 
 Nobody wants new releases with breaking changes or significant alterations to features every couple of days; but we wouldn't be here at all but for AI labor. If you disagree, that's cool, I respect your artisanal cheese-making and butter-churning! But in our house, we had giant robots to blow up and that was only going to happen with some help.
 
-## Project Status
-
-The update is playable and (we hope) most of what's needed now is attention on some of the fiddly bits that a dedicated group of players will find in no time -- especially on career multiplayer. We've tested a lot, and at this point we need to stop and make sure the project has legs: if it does, we'll turn this into a community-driven beta since you all can test a lot better than any harness. What we have done is a lot of comparison and playthroughs to make sure that behavior matches retail and things draw properly.
-
-We've also maintained mod support and loaded BattleTech Advanced and BattleTech Extended: Tactics, but we need the community's help doing playthroughs and testing other mods.
-
 ## Known Issues
 
 Places where UCU means to match retail but doesn't quite yet. Deliberate changes are in [CHANGELOG.md](CHANGELOG.md).
@@ -214,34 +210,14 @@ Things only someone running or writing mods would see.
 
 - **Log lines without ModTek:** With mod support on and no ModTek installed, `Player.log` shows "Error getting types in assembly ... BattleTechPortBootstrap ... Could not load MonoMod.Core" five times at each start. It's harmless: the original game's own scan of loaded code writes it as an information line, and the game runs normally.
 
-## Visuals and lighting
-
-Most of our effort went into making the game look the way it did in 2018, because that is the hardest part to check. Rules can be tested: give UCU and retail the same inputs and the results must match. Pictures, less so. Skirmish weather is picked at random, clouds drift and the camera pans, so two screenshots only compare fairly on the same map, weather, moment and view, and someone still has to judge which differences matter. We've compared several maps closely, but not all of them in every weather.
-
-Why UCU can look different from retail:
-
-- **Shaders** ship only as compiled code. We rebuilt each one from that code and check it against retail's, but a shader that failed to rebuild or load draws wrong.
-- **Bounced light** (realtime GI) had to be baked again. Unity 6 couldn't bake retail's maps with retail's settings, so each map is rebaked from retail's own layout. It comes close to retail but isn't identical. Would you notice if we didn't tell you? Is it an issue? You tell us.
-- **Textures and materials:** Unity 6's importer changed defaults that retail relied on for some textures and materials. UCU now uses the 2018 game's own image data for many textures.
-
-Signs of something we should know about:
-
-- pink, magenta or bright cyan surfaces, which mean a shader failed;
-- black, see-through or missing surfaces, or missing decals such as road markings, dust or snow;
-- a tint retail doesn't have, such as lavender on building fronts;
-- an area much darker or brighter than the scene around it, or than the same spot in retail, most often in shade or under cover;
-- flickering, shimmering, or shadows that pop.
-
-Small shifts of a few percent in brightness or colour are expected and listed below. If you report something, give the map, the weather and time of day, and a screenshot. A retail screenshot of the same spot in the same weather helps most, and the game's `Player.log` helps too. Visual issues get priority.
-
 ## Roadmap
 
 Our priorities:
 
 - **Your feedback.** This has been our pet project for the last seven months; now it's up to you to put the 'UC' in this update.
 - **Career and campaign co-op.** Since this is the flagship feature, we'd like to reduce any further barriers to people playing Battletech together!
-- **Scriptable Render Pipeline.** Now that we have D3D12 and multi-core rendering, the next step is replacing the rendering pipeline with the newer Scriptable Rendering Pipeline.
-- **CoreCLR** (long-term) replacing the Mono runtime with CoreCLR in Unity 7 is a big investment but one with significant dividends. 
+- **Scriptable Render Pipeline.** Now that we have D3D12 and multi-core rendering, the next step is replacing the rendering pipeline with the newer Scriptable Rendering Pipeline. This is underway as we bring the project into Unity 7.
+- **CoreCLR** Replacing the Mono runtime with CoreCLR in Unity 7 is already underway with the first internal builds expected in early December and a public release once the Unity 7 beta is stable enough to support it.
 
 ## Rights and Licensing
 

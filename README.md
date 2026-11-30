@@ -177,9 +177,9 @@ The below is a brief statement about AI usage in this project. For more detail, 
 
 There is an avalanche of AI slop projects. Built into the DNA of our project's mission is that we retain the discipline and focus to avoid that label. On the one hand, this project represents exactly the kind of effort that wasn't viable before AI; there's not enough money or other incentive for any of the commercial entities concerned to have undertaken it. But just because you can doesn't mean you should. 
 
-![Bugs We Shipped: regressions and defects found late, by the release each arrived in, with retail's and mods' own bugs counted apart.](docs/bugs-shipped.svg)
+![Bugs We Shipped: regressions and missing requirements, by the release each arrived in, with retail's and mods' own bugs counted apart.](docs/bugs-shipped.svg)
 
-Bugs We Shipped counts what our changes broke. Every issue players report is traced to its cause and to the release it arrived in. A regression indicates that the release broke something that worked before. 'Found late' means we didn't become aware of it until after the release (e.g. a modpack combination we hadn't tested).
+Bugs We Shipped counts what our changes broke. Every issue players report is traced to its cause and to the release it arrived in. A regression indicates that the release broke something that worked before. 'Missing requirements' are items we didn't see at all until release and incorporated into future releases (e.g. a modpack combination we hadn't tested).
 
 I am a developer with more than two decades of experience, but the folks at Harebrained and Paradox have more understanding of how these things work in their pinky fingers than I do. I'm a generalist but not a Unity developer, and I had to develop a rudimentary enough understanding of the Unity engine to know how to direct the AI and to evaluate whether it could achieve parity with a very mature, battle-tested retail release. Progress was very slow at first, but once we were able to get the UI off the ground, the rest followed.
 

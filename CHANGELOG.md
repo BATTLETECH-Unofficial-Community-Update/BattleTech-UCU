@@ -1,8 +1,43 @@
 # Changelog
 
+The most recent public release is [2.3.11-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.11-4B).
+
+## (Unreleased) 3.0.0 (BT-UCU Beta 5 / Unity 7)
+
+Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. 
+
+The move to Unity 7 has two main pieces:
+
+- Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make
+- Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and should improve the quality and performance of the game's visuals.
+
+Changes:
+
+- **Universal Render Pipeline (URP) Deferred+ & Render Graph migration.** Replaced the retired Built-in Render Pipeline with URP Deferred+ and Render Graph, moved portraits to a dedicated URP Forward renderer, converted Tier 0-2 HBS shaders, added Render Graph features for deferred lights, 3D volumetric fog, decals, bloom, vignette, and final UI compositing, and enabled Surface Cache GI on indoor scenes.
+- **In-game Advanced Video settings updated for URP.** Rewired existing video controls to URP, expanded Antialiasing (`OFF / FXAA / SMAA / TAA`) and Ambient Occlusion (`OFF / LOW / HIGH`), and added Global Illumination (`OFF / LOW / HIGH`) and STP Upscaling (`OFF / STP QUALITY / STP BALANCED / STP PERFORMANCE`) while keeping backwards-compatible defaults for existing settings files.
+- **CoreCLR / .NET 10 runtime preparation.** Retired `BinaryFormatter` and `Ionic.Zip` in shared game code and verified `MetadataDatabase.db` compatibility on .NET 10.
+- **macOS Apple Silicon focus.** Unity 7 builds target Apple Silicon (`arm64`) only; Unity 6 keeps Universal 2 (`x86_64` + `arm64`) but will eventually be retired.
+
+## 2.3.11-4B (BT-UCU Beta 4.11)
+
+Beta 4.11 adds NVIDIA DLAA anti-aliasing on Windows, fixes a melee click bug from the original game and a Mac hang at Deploy, and makes Mac unlock errors clearer.
+
+- **NVIDIA DLAA anti-aliasing on Windows.** A new launcher setting, NVIDIA DLSS (Off / DLAA), smooths edges with NVIDIA DLAA in place of the game's own TAA. It needs an NVIDIA RTX graphics card; without one, the game keeps its own anti-aliasing.
+- **In a melee preview against a target with no evasion, the ATTACK button and approach markers take mouse clicks.** They ignored the mouse; Enter still worked. It was reported on macOS, but the cause is in the original game's code, so the fix applies on every platform. Contributed by @gkirkpatrick.
+- **A `-skip-intro` launch option skips the intro cinematics.** Add it to Extra launch options on the launcher's Settings tab.
+- **macOS: the game finds the original game's audio on a GOG install, so there is sound and Deploy works.** On a GOG install the game did not find the original game's audio, so it played without sound, and the Deploy button on the lance screen never became available, so you could not start a mission. UCU now finds the audio correctly. ([issue #55](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/55))
+- **macOS: when the install tool can't reach the unlock server, it says why.** It used to print only "The SSL connection could not be established" and drop the underlying cause. ([issue #53](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/53))
+
+## 2.3.10-4B (BT-UCU Beta 4.10)
+
+Beta 4.10 is a launcher update: the game itself is the same as in 2.3.9-4B. Update both computers before playing co-op: 2.3.9-4B and 2.3.10-4B don't join each other.
+
+- **The launcher checks a linked mod pack before it starts the game.** If the pack was moved or uninstalled, added or removed mods, or changed its ModTek version since it was linked, or a UCU update left old mod-loader files in place, Play says what changed and offers to link the pack again.
+- **Browse opens the Windows folder picker.** Replaced the 'clicky on each individual folder to find the path to the directory' UI window with a proper click/type/paste navigation UI.
+
 ## 2.3.9-4B (BT-UCU Beta 4.9)
 
-Beta 4.9 fixes a retail routing bug, an issue with GOG DLC mech skins, enhances SVG support, and fixes several issues in our MacOS prerelease in anticipation of a full release.
+Beta 4.9 launches our first proper MacOS release and launcher, fixes a retail routing bug, an issue with GOG DLC mech skins, enhances SVG support, and fixes several issues in our MacOS prerelease in anticipation of a full release.
 
 - **A mech wearing a backer skin no longer stops the lance spawn or loops in the mech bay.** A mech in one of the original game's backer skins, such as the SHD-2H in the UMBRA skin, spawned without its model, which stopped the lance spawn and made the mech bay retry it over and over. The original game's backer skins and emblems are now in the game. ([issue #50](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/50))
 - **AI units following a route walk the planned path to the edge of their reach.** A convoy on a base platform drove into the corner and stuck there; it now drives down the ramp. It is a fix to the original game. Contributed by @wyaeld.
@@ -12,6 +47,9 @@ Beta 4.9 fixes a retail routing bug, an issue with GOG DLC mech skins, enhances 
 - **macOS: cinematics render and keep the original game's brightness.** A cinematic could show a black picture, and what it showed was about a third as bright as the original game's; it now shows the movie as the original game does. ([issue #28](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/28))
 - **macOS: the game finds the original game's audio codebook in any Steam library, and starts without sound instead of stopping when it finds none.** Only the default Steam library was searched, so an install on another drive found none, and with none the game stopped on a black screen after the Unity logo. ([issue #26](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/26))
 - **macOS: mod SVG icons load.** Without the SVG importer's native library, a Mac player showed none of the icons that mods load as SVG.
+- **macOS (rebuild): a launcher window.** The Mac install has *BattleTech UCU Launcher.app*, with the Windows launcher's tabs: Home (version, update check, Play, release notes), Install / Update, Mods, Settings (AI thinking time, extra options) and Tools (verify, repair, folders, shortcuts, bug report). The graphics API, access codes and mod-pack linking are not on a Mac.
+- **macOS (rebuild): the GOG version of the game runs without GOG Galaxy.** DLC ownership is read from the game's own files, saves stay on the computer, and achievements and Galaxy co-op are off.
+- **macOS (rebuild): ModTek mods run in the Mac app.** Turn on mod support from the launcher's Mods tab or with `ucu mods on`, put mods in `BattleTech.app/Contents/Resources/Mods`, and start the game with *BattleTech with mods.command*. A modded game runs as the Intel build, under Rosetta 2 on Apple silicon.
 
 ## 2.3.8-4B (BT-UCU Beta 4.8)
 

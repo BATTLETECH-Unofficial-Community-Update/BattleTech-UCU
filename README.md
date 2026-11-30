@@ -135,6 +135,21 @@ Good to know:
 - Link BTA won't run while UCU is open, if it finds a `Mods` folder it didn't make, if either install isn't on an NTFS drive in this PC (use the copy launcher then), or, when copying, if the drive is too full. It writes nothing until those checks pass.
 - **On Linux or a Steam Deck**, open a terminal in the `ModSupport` folder and run `bash link-bta.sh` instead (add `--copy` to copy). Then add `WINEDLLOVERRIDES="winhttp=n,b" %command%` to UCU's Steam launch options, or Proton won't start the mod loader. BTA ships ModTek 4.4.x, whose MonoMod could break the game's code under Proton; UCU's mod loader now applies MonoMod's own fix. On our Linux test PC, BTA 20.3 on UCU loads and plays a skirmish under Proton. A BTA career and saves haven't been tested under Proton yet.
 
+### BTAU on Apple silicon (experimental native ARM64 setup)
+
+**Native ARM64 mod support needs a compatible loader setup.** In UCU 2.3.11-4B, the bundled `BattleTech with mods.command` and launcher Play route select Intel/Rosetta for mods. Installing the Apple-silicon UCU download alone does not make a modded launch native. The checklist below describes a locally tested BTA 20.3 setup; it is not yet a one-click native installation.
+
+- [ ] **Back up saves, then install retail BATTLETECH for macOS** through Steam or GOG and launch it once. Use macOS 14 or later.
+- [ ] **Install current UCU separately**, using `ucu-macos-arm64` from the [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases). Enable mod support and confirm unmodded UCU reaches the menu.
+- [ ] **Obtain the complete BTAU pack.** One option is to run BTA's installer on a Windows machine and copy its `Mods` folder, as described in the [BTA Mac guide](https://bta3062.com/index.php?title=Mac_Installation_Guide). The Windows linking instructions above do not apply to this copy-based setup.
+- [ ] **Place `Mods` inside `BattleTech.app/Contents/Resources`.** Finder's *Show Package Contents* opens the app. The resulting tree must include `Mods/ModTek`, not `Mods/Mods/ModTek`.
+- [ ] **Use compatible native loader components.** The tested combination used [ModTek 4.5.2](https://github.com/BattletechModders/ModTek/releases/tag/v4.5.2), universal [UnityDoorstop 4.6.0](https://github.com/NeighTools/UnityDoorstop/releases/tag/v4.6.0), and UCU's `BattleTechPortBootstrap.dll` compatibility adapter. Keep BTA's additional injector DLLs and XML files when replacing ModTek; replacing the entire ModTek folder can lose them.
+- [ ] **Configure a separate native launcher** to prefer ARM64 and launch `Contents/MacOS/BattleTechUCU`. Its Doorstop target must be the absolute path to `Contents/Resources/BattleTechPortBootstrap.dll`, with the Mono DLL search override pointing to `Contents/Resources/Mods/ModTek/lib`. Keep this launcher separate from the generated Rosetta launcher, which updates can replace. If you do not have this loader setup, use the bundled Rosetta route or ask through [Support and Contact](#support-and-contact).
+- [ ] **If loading stalls at IRBTModUtils**, try setting `Settings.AsyncLogging` to `false` in `Mods/IRBTModUtils/mod.json`. This resolved a startup hang in local testing; it is not a general fix for every loading stall.
+- [ ] **Launch, allow first-run prewarming to finish, and check the process.** Activity Monitor should show *Apple*, not *Intel*. Confirm ModTek loads, then test a career and mission. Keep the launcher's Terminal window open.
+
+This setup has reached BTA gameplay, but audio underruns and combat mouse-input problems have been observed. Report UCU-specific problems here with `Player.log`, `Contents/Resources/BattleTechPortBootstrap.log`, and the logs under `Contents/Resources/Mods/.modtek/`. Do not assume a completed prewarm or working main menu establishes full compatibility.
+
 ## For mod authors
 
 UCU runs stock ModTek mods, and a few of them need help from UCU's mod loader. [What UCU changes for each mod](docs/mods/README.md) is the place to start. It lists every such change, mod by mod, in a short note for each mod (ModTek, CustomUnits, CustomAmmoCategories, MissionControl, IRTweaks, MechEngineer and others): what broke, what UCU does about it, and what the mod could change so it needs no help. It also covers:

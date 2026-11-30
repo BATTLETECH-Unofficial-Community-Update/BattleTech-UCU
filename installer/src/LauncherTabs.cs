@@ -57,6 +57,7 @@ namespace ReleaseGate
         // Settings
         readonly ComboBox _api = new ComboBox { Name = "GraphicsApi", AccessibleName = "Graphics API", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
         readonly ComboBox _aiThinking = new ComboBox { Name = "AiThinking", AccessibleName = "AI Thinking Time", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+        readonly ComboBox _dlss = new ComboBox { Name = "Dlss", AccessibleName = "NVIDIA DLSS", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
         readonly TextBox _extraArgs = new TextBox { Name = "ExtraArgs", AccessibleName = "Extra launch options", Dock = DockStyle.Fill };
         readonly CheckBox _checkOnStart = new CheckBox { Name = "CheckOnStart", Text = "Check for a new release when the launcher opens", AutoSize = true };
         readonly CheckBox _closeOnPlay = new CheckBox { Name = "CloseOnPlay", Text = "Close the launcher when the game starts", AutoSize = true };
@@ -75,6 +76,7 @@ namespace ReleaseGate
         bool _loadingSettings;
 
         static readonly int[] AiThinkingValues = { 20, 30 };
+        static readonly string[] DlssValues = { LauncherSettings.DlssOff, LauncherSettings.DlssDlaa };
         static readonly string[] ApiValues = { LauncherSettings.Default, LauncherSettings.D3D11, LauncherSettings.D3D12 };
 
         TabControl BuildTabs(TableLayoutPanel install)
@@ -558,6 +560,18 @@ namespace ReleaseGate
                 + "round feels more responsive overall.";
             tip.SetToolTip(aiLabel, aiTip);
             tip.SetToolTip(_aiThinking, aiTip);
+            Label dlssLabel = new Label { Text = "NVIDIA DLSS", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+            Span(t, dlssLabel);
+            _dlss.Items.AddRange(new object[] { "Off (game anti-aliasing)", "DLAA (anti-aliasing, NVIDIA RTX)" });
+            Span(t, _dlss);
+            // Text attribution only, no NVIDIA marks (the maintainer, 2026-11-29, D-20261129-3).
+            Span(t, new Label { Text = "DLAA uses NVIDIA DLSS, a technology of NVIDIA Corporation. NVIDIA and DLSS are trademarks of NVIDIA Corporation.", AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 3, 3, 3) });
+            string dlssTip = "DLAA uses NVIDIA DLSS in place of the game's own temporal anti-aliasing,\r\n"
+                + "at your full resolution (no upscaling).\r\n"
+                + "It needs an NVIDIA RTX graphics card and the game's anti-aliasing option on.\r\n"
+                + "On any other card the game keeps its own anti-aliasing.";
+            tip.SetToolTip(dlssLabel, dlssTip);
+            tip.SetToolTip(_dlss, dlssTip);
             Span(t, new Label { Text = "Extra launch options, passed to BattleTech.exe (for example -screen-fullscreen 0)", AutoSize = true, MaximumSize = new Size(590, 0), Margin = new Padding(3, 8, 3, 3) });
             Span(t, _extraArgs);
             Span(t, _closeOnPlay);
@@ -568,6 +582,7 @@ namespace ReleaseGate
 
             _api.SelectedIndexChanged += (s, e) => SettingsChanged();
             _aiThinking.SelectedIndexChanged += (s, e) => SettingsChanged();
+            _dlss.SelectedIndexChanged += (s, e) => SettingsChanged();
             _extraArgs.TextChanged += (s, e) => SettingsChanged();
             _closeOnPlay.CheckedChanged += (s, e) => SettingsChanged();
             _checkOnStart.CheckedChanged += (s, e) => SettingsChanged();
@@ -578,6 +593,7 @@ namespace ReleaseGate
             if (_loadingSettings) return;
             _settings.GraphicsApi = ApiValues[Math.Max(0, _api.SelectedIndex)];
             _settings.AiThinking = AiThinkingValues[Math.Max(0, _aiThinking.SelectedIndex)];
+            _settings.Dlss = DlssValues[Math.Max(0, _dlss.SelectedIndex)];
             _settings.ExtraArgs = _extraArgs.Text.Trim();
             _settings.CloseOnPlay = _closeOnPlay.Checked;
             _settings.CheckOnStart = _checkOnStart.Checked;
@@ -595,6 +611,7 @@ namespace ReleaseGate
             _loadingSettings = true;
             _api.SelectedIndex = Math.Max(0, Array.IndexOf(ApiValues, _settings.GraphicsApi));
             _aiThinking.SelectedIndex = Math.Max(0, Array.IndexOf(AiThinkingValues, _settings.AiThinking));
+            _dlss.SelectedIndex = Math.Max(0, Array.IndexOf(DlssValues, _settings.Dlss));
             _extraArgs.Text = _settings.ExtraArgs;
             _closeOnPlay.Checked = _settings.CloseOnPlay;
             _checkOnStart.Checked = _settings.CheckOnStart;

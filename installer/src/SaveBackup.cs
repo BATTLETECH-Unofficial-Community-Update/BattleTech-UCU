@@ -39,7 +39,12 @@ namespace ReleaseGate
         static string SteamRoot()
         {
             if (SteamRootOverride != null) return SteamRootOverride;
-#if UCU_MAC
+#if UCU_LINUX
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            foreach (string root in new[] { Path.Combine(home, ".local", "share", "Steam"), Path.Combine(home, ".steam", "steam") })
+                if (Directory.Exists(Path.Combine(root, "userdata"))) return root;
+            return null;
+#elif UCU_MAC
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Steam");
 #endif
             try

@@ -69,6 +69,9 @@ namespace ReleaseGate
         /// </summary>
         public static string PlaceBundle(string dest)
         {
+#if UCU_LINUX
+            return null;   // no launcher bundle on Linux in Phase A: `ucu launcher` is started from the tool's own file
+#endif
             string self = Self, app = BundlePath(dest);
             try
             {
@@ -132,6 +135,16 @@ namespace ReleaseGate
         /// <summary>A BattleTech process whose executable is this install's app (Rosetta included: arch execs the game itself).</summary>
         public static bool GameRunning(string dest)
         {
+#if UCU_LINUX
+            string game = Path.GetFullPath(Path.Combine(dest, "BattleTech"));   // this install's own player, not the tool or another copy
+            foreach (Process p in Process.GetProcesses())
+            {
+                try { if (p.MainModule?.FileName == game) return true; }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is InvalidOperationException || e is NotSupportedException) { }
+                finally { p.Dispose(); }
+            }
+            return false;
+#endif
             string dir = Path.GetFullPath(GameFolder(dest)) + "/";
             foreach (Process p in Process.GetProcesses())
             {
@@ -183,6 +196,15 @@ namespace ReleaseGate
         {
             List<string> args = GameArguments(s);
             ProcessStartInfo p;
+#if UCU_LINUX
+            // The player itself, its output appended to PlayLog by the shell (no pipe the game could block on).
+            Directory.CreateDirectory(Path.GetDirectoryName(PlayLog));
+            p = new ProcessStartInfo("/bin/sh") { WorkingDirectory = dest, UseShellExecute = false };
+            foreach (string x in new[] { "-c", "log=$1; shift; printf '%s\\n' \"--- $(date)\" >> \"$log\"; exec \"$@\" >> \"$log\" 2>&1", "sh", PlayLog, Path.Combine(dest, "BattleTech") })
+                p.ArgumentList.Add(x);
+            foreach (string x in args) p.ArgumentList.Add(x);
+            return Process.Start(p);
+#endif
             if (PlaysModded(dest))
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(PlayLog));
@@ -218,6 +240,9 @@ namespace ReleaseGate
         /// <summary>A link named "BattleTech UCU" to the install's launcher bundle, in a folder (the Desktop, ~/Applications). Null when made.</summary>
         public static string Shortcut(string dest, string folder, bool app)
         {
+#if UCU_LINUX
+            return "Shortcuts come with the Linux player release.";
+#endif
             string target = BundlePath(dest);
             if (!Directory.Exists(target))
             {
@@ -250,6 +275,9 @@ namespace ReleaseGate
         /// <summary>Copies text to the clipboard (pbcopy). False when it couldn't.</summary>
         public static bool Copy(string text)
         {
+#if UCU_LINUX
+            return false;   // no clipboard tool is assumed on Linux; the window shows the path instead
+#endif
             try
             {
                 using (Process p = Process.Start(new ProcessStartInfo("/usr/bin/pbcopy") { RedirectStandardInput = true, UseShellExecute = false }))
@@ -266,6 +294,10 @@ namespace ReleaseGate
         /// <summary>Shows a file in Finder (open -R).</summary>
         public static void Reveal(string path)
         {
+#if UCU_LINUX
+            ReleaseGate.Launcher.Open(Path.GetDirectoryName(path) ?? path);   // the file's folder, through xdg-open
+            return;
+#endif
             try { Process.Start(new ProcessStartInfo("/usr/bin/open") { ArgumentList = { "-R", path }, UseShellExecute = false })?.Dispose(); }
             catch (System.ComponentModel.Win32Exception) { }
         }

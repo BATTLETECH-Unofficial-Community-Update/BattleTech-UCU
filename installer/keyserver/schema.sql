@@ -47,3 +47,19 @@ CREATE TABLE IF NOT EXISTS steam (
   borrowed INTEGER NOT NULL DEFAULT 0,
   blocked INTEGER NOT NULL DEFAULT 0
 );
+
+-- GOG and Mac unlocks, one row per attempt, to tell installs apart (the maintainer, 2026-11-29): those routes carry no account, so
+-- `unlocks` holds only the labels "gog" and "mac". machine = HMAC(MASTER_SECRET, "btucu-machine|" + the installer's SHA-256 of the
+-- PC's own id): one PC across reinstalls, null from an installer that didn't send one. ip_day = HMAC(MASTER_SECRET, "btucu-ip|" +
+-- UTC date + "|" + IP): the salt changes daily, so it counts addresses within one day and links nothing across days. country = the
+-- two-letter code Cloudflare reports. No IP address is stored in the clear.
+CREATE TABLE IF NOT EXISTS file_unlocks (
+  route TEXT NOT NULL,
+  release TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  ok INTEGER NOT NULL,
+  machine TEXT,
+  ip_day TEXT,
+  country TEXT
+);
+CREATE INDEX IF NOT EXISTS file_unlocks_by_machine ON file_unlocks (route, machine);

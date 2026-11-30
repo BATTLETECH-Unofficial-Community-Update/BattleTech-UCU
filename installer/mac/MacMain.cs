@@ -43,7 +43,11 @@ namespace ReleaseGate
             string[] real = a.Where(x => !x.StartsWith("-psn_", StringComparison.Ordinal)).ToArray();
             if (real.Length > 0 && real[0] == "launcher" || real.Length == 0 && MacLauncher.InBundle)
             {
+#if UCU_LINUX
+                Gate.Use(Gate.LinuxPlatform);
+#else
                 Gate.Use(Gate.MacPlatform);
+#endif
                 string dest = null;
                 for (int i = 1; i < real.Length; i++)   // the tests' options apply to every command the window runs (in this process)
                 {
@@ -75,7 +79,12 @@ namespace ReleaseGate
 
         static int Run(string[] a)
         {
+#if UCU_LINUX
+            Gate.Use(Gate.LinuxPlatform);
+            if (a.Length > 0 && a[0] == "check-report") return CheckReport(a);
+#else
             Gate.Use(Gate.MacPlatform);
+#endif
             string cmd = a.Length > 0 ? a[0] : "", dest = null, retail = null, remote = null;
             bool dryRun = false;
             bool? mods = null;
@@ -98,17 +107,25 @@ namespace ReleaseGate
                 else if (a[i] == "--backup-root" && i + 1 < a.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(a[++i]);
                 else return Fail("Unknown option " + a[i] + ".", Usage);
             }
+#if UCU_LINUX
+            if (new[] { "install", "update", "verify", "repair", "mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]], ucu launcher [--dest <folder>], or ucu check-report --retail <folder> --report <file>", Usage);
+#else
             if (new[] { "install", "update", "verify", "repair", "mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods], or ucu mods on|off --dest <folder>", Usage);
+#endif
             if (dest == null) return Fail("Give the folder with --dest <folder>.", Usage);
             dest = Path.GetFullPath(dest);
             switch (cmd)
             {
                 case "mods":
+#if UCU_LINUX
+                    return Fail("Mod support on Linux comes with the Unity 7 release.", (int)InstallResult.Failed);
+#else
                     string m = MacMods.Apply(dest, mods.Value);
                     if (m == null) return Fail("This release has no macOS mod loader in " + Path.Combine(dest, "ModSupport") + ": update UCU, then try again.", (int)InstallResult.Failed);
                     bool changed = !m.StartsWith("Mod support couldn't", StringComparison.Ordinal);
                     (changed ? Console.Out : Console.Error).WriteLine(m);
                     return changed ? 0 : (int)InstallResult.Failed;
+#endif
                 case "verify": return Verify(dest);
                 case "repair":
                     if (!Installer.HasRecord(dest)) return Fail(dest + (Installer.Unfinished(dest) ? " holds an install that stopped before it wrote anything down: run install again." : " holds no install made by this tool: run install."), (int)InstallResult.Failed);
@@ -135,6 +152,36 @@ namespace ReleaseGate
             return r;
         }
 
+#if UCU_LINUX
+        /// <summary>
+        /// ucu check-report --retail &lt;folder&gt; --report &lt;hash-install full report&gt;: compares the Linux depot's fingerprint with the volunteer
+        /// script's report (Layout.CheckReport; ReleasePack --check-report on Windows). Prints "parts n of m, fingerprint equal: yes|no",
+        /// a differing part by its label, never a digest. Exit 0 only when every part and the fingerprint are equal.
+        /// </summary>
+        static int CheckReport(string[] a)
+        {
+            string retail = null, report = null;
+            for (int i = 1; i < a.Length; i++)
+            {
+                if (a[i] == "--retail" && i + 1 < a.Length) retail = a[++i];
+                else if (a[i] == "--report" && i + 1 < a.Length) report = a[++i];
+                else return Fail("Unknown option " + a[i] + ".", Usage);
+            }
+            if (retail == null || report == null) return Fail("Usage: ucu check-report --retail <folder> --report <file>", Usage);
+            retail = Path.GetFullPath(Installer.TidyRetail(retail));
+            if (!Directory.Exists(retail) || Layout.Of(retail) != Layout.Linux) return Fail(retail + " is not a Linux BATTLETECH install (no BattleTech beside BattleTech_Data).", (int)InstallResult.NoRetail);
+            if (!File.Exists(report)) return Fail("The report " + report + " wasn't found.", Usage);
+            try
+            {
+                bool equal;
+                string text = Layout.Linux.CheckReport(retail, report, out equal);
+                (equal ? Console.Out : Console.Error).WriteLine(text);
+                return equal ? 0 : (int)InstallResult.Failed;
+            }
+            catch (FileNotFoundException e) { return Fail("That isn't a complete BATTLETECH install: " + e.FileName + " is missing.", (int)InstallResult.RetailRefused); }
+        }
+
+#endif
         static int Fail(string message, int code)
         {
             Console.Error.WriteLine(message);
@@ -152,7 +199,11 @@ namespace ReleaseGate
         static int Install(string dest, string retail, string remote, bool dryRun)
         {
             retail = retail ?? Gate.FindRetail();
+#if UCU_LINUX
+            if (retail == null) return Fail("The Linux BATTLETECH wasn't found in your Steam libraries. Pass --retail <the folder that holds BattleTech and BattleTech_Data>.", (int)InstallResult.NoRetail);
+#else
             if (retail == null) return Fail("BATTLETECH wasn't found in your Steam libraries or in Applications (GOG). Pass --retail <the folder that holds BattleTech.app>.", (int)InstallResult.NoRetail);
+#endif
             string inside = Installer.InsideRetail(dest, retail) ?? Installer.DestRefusal(dest, new Entry[0]);   // before any server is asked
             if (inside != null) return Fail(inside, (int)InstallResult.Failed);
             if (remote == null && !Installer.HasPackage) remote = Remote.DefaultSource;

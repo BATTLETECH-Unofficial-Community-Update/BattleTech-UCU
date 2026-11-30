@@ -107,7 +107,33 @@ The server is unchanged: it answers for a release id, and never sees a vault.
 
 - `codes(hash, name, created, revoked)`. Holds a SHA-256 of each code, never the code itself, plus the name you gave it.
 - `retired(release)`: releases the server refuses.
-- `unlocks(code_hash, release, at, ok)`: the record. **No IP addresses are stored.**
+- `unlocks(code_hash, release, at, ok)`: the record. A GOG, Mac or Linux unlock is filed under the label `gog`, `mac` or `linux`, since those
+  routes carry no account.
+- `file_unlocks(route, release, at, ok, machine, ip_day, country)`: one row per GOG, Mac or Linux attempt, to tell installs apart
+  (the maintainer, 2026-11-29). See Privacy, below. The Worker writes it best-effort: a server without the table still unlocks.
+
+**Privacy: what a GOG or Mac unlock records (the maintainer, 2026-11-29).** Until then the server stored no IP address and a GOG
+or Mac unlock had no identity, so installs on those routes could only be estimated. Three fields now identify an install, and none is
+stored in the clear:
+
+| Field | What it is | What it can answer |
+|---|---|---|
+| `machine` | `HMAC(MASTER_SECRET, "btucu-machine\|" + h)`, where the installer sends `h` = SHA-256 of `"btucu-machine\|"` + the PC's own id (Windows `HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid`, 64-bit view; Mac `IOPlatformUUID` from `ioreg`; Linux `/etc/machine-id`) | Distinct PCs, across reinstalls and updates. A second PC, or a reset of the OS id, counts as another |
+| `ip_day` | `HMAC(MASTER_SECRET, "btucu-ip\|" + UTC date + "\|" + IP)` | Distinct addresses within one day. The salt changes daily, so it links nothing across days |
+| `country` | Cloudflare's two-letter country for the request | Where installs are, by country |
+
+- The raw machine id never leaves the PC, and the server hashes the installer's value again under the master secret, so a leaked
+  database can't be matched against a known PC's id without that secret. The IP address is read from `CF-Connecting-IP`, hashed and
+  dropped; the per-IP rate limit still lives in memory only.
+- Steam and access-code unlocks are unchanged: no machine id, address or country is sent or stored for them (Steam already has
+  its hashed account, the `steam` table).
+- An installer from before this field sends no `machine`; its rows have `machine` null and count in `admin.ps1 installs` as
+  `no_machine`. An installer that can't read the id leaves the field out, and the unlock still works.
+- Counting: `admin.ps1 installs` gives distinct machines per route and per country, and the busiest days' distinct addresses. A
+  machine hash is a PC, not a person, and the history before this change (239 GOG and 5 Mac unlocks as of 2026-11-29) has no
+  identity to recover.
+- Tested: `test/file-identity.mjs` runs `worker.js` against a stand-in database (what is stored, that the clear values aren't, that
+  a missing field or table still unlocks, and a refused proof is recorded with `ok = 0`).
 
 **Settings:**
 
@@ -254,6 +280,28 @@ like the master secret: only the Worker and the packer's own reads of the GOG in
 checks the GOG route. With a GOG install on that PC, it sends a real proof and expects the release's share, which shows
 the secret holds that fingerprint. Without one, it sends a dummy proof and expects 403 `gog`, which shows only that the
 route is on. A GitHub upload is refused on a problem.
+
+## Linux route (2026-11-29)
+
+**What the installer sends:** for an install of the Linux Steam depot (an ELF `BattleTech` beside `BattleTech_Data/`, no `.exe` or
+`.app`; `Layout.Linux`) with no code, route `linux`: `{ "release": "<id>", "linux": "<64 hex>", "machine": "<64 hex>", "installer":
+"<version>" }`, where `linux` is HMAC-SHA256 keyed with the install's fingerprint over `btucu-linux|` + the release id, and `machine` is
+SHA-256 of `btucu-machine|` + the lower-cased `/etc/machine-id` (else `/var/lib/dbus/machine-id`), left out when neither can be read.
+The fingerprint is the Mac layout's arithmetic over the Linux files: the whole executable (label `battletech`) and three 1 MiB windows
+(start, middle, end) of each of the six sampled files (labels `battletech_data/<file>@<offset>/<length>`), 19 parts, so a Windows or
+Mac fingerprint never opens this route.
+
+**How the server checks it:** the Worker secret `LINUX_FINGERPRINTS` lists the accepted fingerprints (hex, comma or space separated;
+the `[fingerprint]` line of `hash-install.sh -l linux --full-report`, which `ucu check-report` proves equal to the Linux tool's own).
+Then `open`, the `linux` off switch (`admin.ps1 linux-off [<message>]`, `linux-on`; also off while the secret is unset), retired
+releases. The share is HMAC-SHA256(master secret, `btucu-share-linux|` + release id): it opens Linux packages only. Each attempt is
+recorded under the key `linux` (`admin.ps1 linux` counts them) and in `file_unlocks` with route `linux`, the keyed machine hash, the
+day-salted address hash and the country, as for the other file routes. No schema change.
+
+**Limits:** as the GOG and Mac routes: anyone with a copy of the Linux depot's files gets in, there is no per-user daily cap, and
+`linux-off` stops the route without touching the others. Until the secret is set and the Worker deployed, the route answers
+`linux-off`. A Linux package (platform `linux-steam`, the Mac vault format with that platform string) ships with the Unity 7 release;
+until then the Linux tool installs nothing and refuses a Windows or Mac package before it asks any server.
 
 ## Test record (2026-11-13)
 

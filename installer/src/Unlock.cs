@@ -71,7 +71,20 @@ namespace ReleaseGate
         /// <summary>The share for this release, from the server. Throws UnlockException with a message for the player.</summary>
         public static byte[] Get(VaultLock lk)
         {
-#if UCU_MAC
+#if UCU_LINUX
+            // A Linux install unlocks on its own game files, like the Mac and GOG routes: an HMAC of the Linux depot's fingerprint
+            // bound to the release, checked by the server against the Linux fingerprints it holds. Nothing is written to disk.
+            string linuxKey = lk.Id + "|linux";
+            lock (Cache)
+            {
+                byte[] hit;
+                if (Cache.TryGetValue(linuxKey, out hit)) { LastRoute = "linux"; return hit; }
+            }
+            byte[] linuxShare = Ask((UrlOverride ?? lk.Url).TrimEnd('/') + "/v1/unlock", LinuxRequest(lk.Id, Gate.Fingerprint(Retail)));
+            lock (Cache) Cache[linuxKey] = linuxShare;
+            LastRoute = "linux";
+            return linuxShare;
+#elif UCU_MAC
             // A Mac install unlocks on its own game files, as a GOG install does: the proof is an HMAC of the install's
             // fingerprint bound to the release, and the server checks it against the Mac fingerprints it was given. The fingerprint
             // and the share stay in memory: nothing is written, and nothing secret is a command-line argument.
@@ -108,6 +121,21 @@ namespace ReleaseGate
 #endif
         }
 
+        /// <summary>
+        /// An exception's message followed by its inner exceptions' messages. On .NET 10 a failed TLS handshake says only "The SSL
+        /// connection could not be established, see inner exception."; the cause is in the inner exceptions (GitHub issue 53).
+        /// </summary>
+        internal static string Detail(Exception e)
+        {
+            var parts = new List<string>();
+            for (; e != null; e = e.InnerException)
+            {
+                string m = (e.Message ?? "").Trim().TrimEnd('.');
+                if (m.Length > 0 && !parts.Contains(m)) parts.Add(m);
+            }
+            return string.Join(": ", parts);
+        }
+
         static byte[] Ask(string url, Dictionary<string, object> request)
         {
             byte[] body = Encoding.UTF8.GetBytes(Json.Serialize(request));
@@ -116,7 +144,7 @@ namespace ReleaseGate
             try { answer = Post(url, body, out status); }
             catch (WebException e) when (e.Response == null)
             {
-                throw new UnlockException("Couldn't reach the unlock server (" + e.Message + "). Check your internet connection and try again.");
+                throw new UnlockException("Couldn't reach the unlock server (" + Detail(e) + "). Check your internet connection and try again.");
             }
             object v;
             string error = answer != null && answer.TryGetValue("error", out v) ? v as string : null;
@@ -135,7 +163,12 @@ namespace ReleaseGate
             if (error == "steam-blocked") throw new UnlockException("This Steam account can't unlock releases. If you think that's a mistake, ask for an access code.");
             if (error == "steam-off") throw new UnlockException(string.IsNullOrEmpty(message) ? "Unlocking through Steam is switched off for now. Enter an access code instead." : message);
             if (error == "steam-down") throw new UnlockException("Steam couldn't be asked to confirm your copy right now. Try again later.");
-#if UCU_MAC
+#if UCU_LINUX
+            if (error == "linux") throw new UnlockException("The unlock server didn't accept this Linux install of BATTLETECH. It needs the Steam version for Linux, unmodified: verify the game's files in Steam and try again.");
+            if (error == "linux-off") throw new UnlockException(string.IsNullOrEmpty(message) ? "Unlocking is switched off for now. Try again later." : message);
+            // A server from before the Linux route reads the request as a code and says it is badly formed.
+            if (status == 400 && error == "bad-request") throw new UnlockException("The unlock server doesn't unlock Linux installs yet. Try again later, or download this tool again.");
+#elif UCU_MAC
             if (error == "mac") throw new UnlockException("The unlock server didn't accept this Mac install of BATTLETECH. It needs the Steam or GOG version, unmodified: verify the game's files in Steam, or reinstall it from GOG, and try again.");
             if (error == "mac-off") throw new UnlockException(string.IsNullOrEmpty(message) ? "Unlocking is switched off for now. Try again later." : message);
             // A server from before the Mac route reads the request as a code and says it is badly formed.
@@ -160,7 +193,7 @@ namespace ReleaseGate
             int status;
             Dictionary<string, object> answer;
             try { answer = Post(baseUrl.TrimEnd('/') + "/v1/unlock", Encoding.UTF8.GetBytes(Json.Serialize(request)), out status); }
-            catch (WebException e) when (e.Response == null) { return "the server can't be reached (" + e.Message + ")"; }
+            catch (WebException e) when (e.Response == null) { return "the server can't be reached (" + Detail(e) + ")"; }
             object v;
             string error = answer != null && answer.TryGetValue("error", out v) ? v as string : null;
             string message = answer != null && answer.TryGetValue("message", out v) ? v as string : null;
@@ -173,6 +206,41 @@ namespace ReleaseGate
         }
 
         /// <summary>
+        /// Adds field "machine" to a GOG or Mac request (the maintainer, 2026-11-29: an identity for installs the server can't otherwise tell
+        /// apart): SHA-256 of "btucu-machine|" + the machine's own id (Windows MachineGuid, Mac IOPlatformUUID). The raw id never leaves the PC;
+        /// the server hashes the value again under its master secret before storing it. Left out when the id can't be read: the unlock still works.
+        /// </summary>
+        static Dictionary<string, object> WithMachine(Dictionary<string, object> request)
+        {
+            string id = null;
+            try
+            {
+#if UCU_LINUX
+                // systemd's machine id (the dbus copy on systems that only have that one).
+                foreach (string f in new[] { "/etc/machine-id", "/var/lib/dbus/machine-id" })
+                    if (File.Exists(f) && File.ReadAllText(f).Trim().Length > 0) { id = File.ReadAllText(f); break; }
+#elif UCU_MAC
+                var psi = new System.Diagnostics.ProcessStartInfo("/usr/sbin/ioreg", "-rd1 -c IOPlatformExpertDevice") { RedirectStandardOutput = true, UseShellExecute = false };
+                using (var p = System.Diagnostics.Process.Start(psi))
+                {
+                    string text = p.StandardOutput.ReadToEnd();
+                    p.WaitForExit(5000);
+                    var m = System.Text.RegularExpressions.Regex.Match(text, @"""IOPlatformUUID""\s*=\s*""([0-9A-Fa-f-]{16,})""");
+                    if (m.Success) id = m.Groups[1].Value;
+                }
+#else
+                using (var hk = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64))
+                using (var k = hk.OpenSubKey(@"SOFTWARE\Microsoft\Cryptography"))
+                    id = k == null ? null : k.GetValue("MachineGuid") as string;
+#endif
+            }
+            catch { id = null; }
+            if (!string.IsNullOrWhiteSpace(id))
+                using (var h = SHA256.Create()) request["machine"] = Gate.Hex(h.ComputeHash(Encoding.UTF8.GetBytes("btucu-machine|" + id.Trim().ToLowerInvariant())));
+            return request;
+        }
+
+        /// <summary>
         /// The GOG route's request: HMAC-SHA256 keyed with the install's fingerprint over "btucu-gog|" + the release id. The
         /// server holds the accepted fingerprints and recomputes it; the proof opens this release only.
         /// </summary>
@@ -180,10 +248,22 @@ namespace ReleaseGate
         {
             string proof;
             using (var h = new HMACSHA256(fingerprint)) proof = Gate.Hex(h.ComputeHash(Encoding.UTF8.GetBytes("btucu-gog|" + releaseId)));
-            return new Dictionary<string, object> { { "release", releaseId }, { "gog", proof }, { "installer", Version } };
+            return WithMachine(new Dictionary<string, object> { { "release", releaseId }, { "gog", proof }, { "installer", Version } });
         }
 
-#if UCU_MAC
+#if UCU_LINUX
+        /// <summary>
+        /// The Linux route's request: HMAC-SHA256 keyed with the install's fingerprint over "btucu-linux|" + the release id. The server
+        /// holds the accepted Linux fingerprints and recomputes it; the proof opens this release only, and the share it gets is a Linux share.
+        /// </summary>
+        static Dictionary<string, object> LinuxRequest(string releaseId, byte[] fingerprint)
+        {
+            string proof;
+            using (var h = new HMACSHA256(fingerprint)) proof = Gate.Hex(h.ComputeHash(Encoding.UTF8.GetBytes("btucu-linux|" + releaseId)));
+            return WithMachine(new Dictionary<string, object> { { "release", releaseId }, { "linux", proof }, { "installer", Version } });
+        }
+
+#elif UCU_MAC
         /// <summary>
         /// The Mac route's request: HMAC-SHA256 keyed with the install's fingerprint over "btucu-mac|" + the release id. The server
         /// holds the accepted Mac fingerprints and recomputes it; the proof opens this release only, and the share it gets is a Mac share.
@@ -192,7 +272,7 @@ namespace ReleaseGate
         {
             string proof;
             using (var h = new HMACSHA256(fingerprint)) proof = Gate.Hex(h.ComputeHash(Encoding.UTF8.GetBytes("btucu-mac|" + releaseId)));
-            return new Dictionary<string, object> { { "release", releaseId }, { "mac", proof }, { "installer", Version } };
+            return WithMachine(new Dictionary<string, object> { { "release", releaseId }, { "mac", proof }, { "installer", Version } });
         }
 
 #endif
@@ -208,7 +288,7 @@ namespace ReleaseGate
             int status;
             Dictionary<string, object> answer;
             try { answer = Post(baseUrl.TrimEnd('/') + "/v1/unlock", Encoding.UTF8.GetBytes(Json.Serialize(request)), out status); }
-            catch (WebException e) when (e.Response == null) { return "the server can't be reached (" + e.Message + ")"; }
+            catch (WebException e) when (e.Response == null) { return "the server can't be reached (" + Detail(e) + ")"; }
             object v;
             string error = answer != null && answer.TryGetValue("error", out v) ? v as string : null;
             if (fingerprint == null && status == 403 && error == "gog") return null;

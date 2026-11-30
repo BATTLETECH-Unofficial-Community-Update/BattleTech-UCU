@@ -129,7 +129,11 @@ namespace ReleaseGate
 #if UCU_MAC
             // A release of the other platform is refused here, before its manifest or parts are read and before any server is asked.
             try { using (var head = new MemoryStream(p.Vault, false)) Gate.PeekLock(head); }
+#if UCU_LINUX
+            catch (PlatformException e) { throw new RemoteRefusedException("Release " + p.Version + ": " + e.Message + " This tool installs the Linux release only."); }
+#else
             catch (PlatformException e) { throw new RemoteRefusedException("Release " + p.Version + ": " + e.Message + " This tool installs the macOS release only."); }
+#endif
 #endif
             if (manifest != null) p.Manifest = Whole(p, manifest, stop);
             if (gogManifest != null) p.GogManifest = Whole(p, gogManifest, stop);
@@ -233,7 +237,7 @@ namespace ReleaseGate
             catch (WebException e)
             {
                 var resp = e.Response as HttpWebResponse;
-                if (resp == null) throw new IOException("Can't reach " + host + ": " + e.Message, e);
+                if (resp == null) throw new IOException("Can't reach " + host + ": " + Unlock.Detail(e), e);
                 int code = (int)resp.StatusCode;
                 string why = code + " " + resp.StatusDescription;
                 resp.Close();

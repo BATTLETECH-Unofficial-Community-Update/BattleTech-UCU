@@ -16,11 +16,13 @@ namespace ReleaseGate
     public sealed class LauncherSettings
     {
         public const string Default = "default", D3D11 = "d3d11", D3D12 = "d3d12";
+        public const string DlssOff = "off", DlssDlaa = "dlaa";
         public string Install = "";             // the install the launcher last managed
         public bool CheckOnStart = true;        // look for a newer release when the window opens
         public bool CloseOnPlay = true;         // close the launcher once the game has started
         public string GraphicsApi = Default;    // default (the player's own choice, D3D11), d3d11 or d3d12
         public int AiThinking = 20;             // the AI's influence-map think time per frame in ms: 20 (retail) or 30
+        public string Dlss = DlssOff;           // off (retail's TAA) or dlaa (NVIDIA DLAA in its place, RTX GPUs; patch 246)
         public string ExtraArgs = "";           // passed to BattleTech.exe after the launcher's own
         public string PackKind = Launcher.PackBta;
         public string PackFolder = "";
@@ -30,7 +32,10 @@ namespace ReleaseGate
 
         public static string Folder
         {
-#if UCU_MAC
+#if UCU_LINUX
+            // The XDG config folder (the Linux launcher, mac/MacLauncher.cs and MacWindow.cs).
+            get { return Path.Combine(Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is string x && x.StartsWith("/") ? x : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config"), "BattleTechUCU"); }
+#elif UCU_MAC
             // The macOS launcher (mac/MacLauncher.cs): ~/Library/Application Support, where a Mac app keeps its settings.
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "BattleTechUCU"); }
 #else
@@ -58,6 +63,7 @@ namespace ReleaseGate
                         case "CloseOnPlay": s.CloseOnPlay = v != "0"; break;
                         case "GraphicsApi": s.GraphicsApi = v == D3D11 || v == D3D12 ? v : Default; break;
                         case "AiThinking": s.AiThinking = v == "30" ? 30 : 20; break;
+                        case "Dlss": s.Dlss = v == DlssDlaa ? DlssDlaa : DlssOff; break;
                         case "ExtraArgs": s.ExtraArgs = v; break;
                         case "PackKind": s.PackKind = Launcher.PackKinds.Contains(v) ? v : Launcher.PackBta; break;
                         case "PackFolder": s.PackFolder = v; break;
@@ -80,6 +86,7 @@ namespace ReleaseGate
             b.Append("CloseOnPlay=").Append(CloseOnPlay ? "1" : "0").Append("\r\n");
             b.Append("GraphicsApi=").Append(GraphicsApi).Append("\r\n");
             b.Append("AiThinking=").Append(AiThinking).Append("\r\n");
+            b.Append("Dlss=").Append(Dlss == DlssDlaa ? DlssDlaa : DlssOff).Append("\r\n");
             b.Append("ExtraArgs=").Append((ExtraArgs ?? "").Replace("\r", " ").Replace("\n", " ")).Append("\r\n");
             b.Append("PackKind=").Append(PackKind).Append("\r\n");
             b.Append("PackFolder=").Append(PackFolder).Append("\r\n");
@@ -121,7 +128,9 @@ namespace ReleaseGate
         /// <summary>True for a folder this installer filled: BattleTech.exe and the install record.</summary>
         public static bool IsInstall(string dir)
         {
-#if UCU_MAC
+#if UCU_LINUX
+            try { return !string.IsNullOrEmpty(dir) && Directory.Exists(Path.Combine(dir, "BattleTech_Data")) && File.Exists(Path.Combine(dir, Installer.RecordName)); }
+#elif UCU_MAC
             try { return !string.IsNullOrEmpty(dir) && Directory.Exists(Path.Combine(dir, "BattleTech.app")) && File.Exists(Path.Combine(dir, Installer.RecordName)); }
 #else
             try { return !string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, "BattleTech.exe")) && File.Exists(Path.Combine(dir, Installer.RecordName)); }
@@ -144,7 +153,11 @@ namespace ReleaseGate
             // data folder: what the Release Manager's Mac package tab reads (MacTabs.cs).
             try
             {
+#if UCU_LINUX
+                foreach (string f in new[] { Path.Combine(dest, "build-label.txt"), Path.Combine(dest, "BattleTech_Data", "build-label.txt") })
+#else
                 foreach (string f in new[] { Path.Combine(dest, "build-label.txt"), Path.Combine(dest, "BattleTech.app", "Contents", "Resources", "Data", "build-label.txt") })
+#endif
                     if (File.Exists(f))
                     {
                         string v = File.ReadAllText(f).Trim();
@@ -206,6 +219,8 @@ namespace ReleaseGate
             else if (s.GraphicsApi == LauncherSettings.D3D12) l.Add("-force-d3d12 -force-gfx-jobs split");
             // The game reads ai-thinking=20 or 30 (BattleTech-Unity6 patch 226); anything else is 20 there too.
             l.Add("-ai-thinking=" + (s.AiThinking == 30 ? 30 : 20));
+            // The game reads dlss=dlaa (BattleTech-Unity6 patch 246) and falls back to its own TAA wherever DLSS can't run.
+            if (s.Dlss == LauncherSettings.DlssDlaa) l.Add("-dlss=dlaa");
             if (!string.IsNullOrWhiteSpace(s.ExtraArgs)) l.Add(s.ExtraArgs.Trim());
             return string.Join(" ", l);
         }
@@ -520,7 +535,16 @@ namespace ReleaseGate
         /// <summary>Where the player writes Player.log: LocalLow\&lt;company&gt;\&lt;product&gt; (ProjectSettings: BTUCU, BattleTechUCU).</summary>
         public static string LogFolder()
         {
-#if UCU_MAC
+#if UCU_LINUX
+            // Unity on Linux: ~/.config/unity3d/<company>/<product>/Player.log.
+            string conf = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "unity3d");
+            foreach (string sub in new[] { Path.Combine("BTUCU", "BattleTechUCU"), Path.Combine("Harebrained Schemes", "BATTLETECH") })
+            {
+                string p = Path.Combine(conf, sub);
+                if (File.Exists(Path.Combine(p, "Player.log"))) return p;
+            }
+            return Path.Combine(conf, "BTUCU", "BattleTechUCU");
+#elif UCU_MAC
             // Unity on macOS: ~/Library/Logs/<company>/<product>/Player.log.
             string logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Logs");
             foreach (string sub in new[] { Path.Combine("BTUCU", "BattleTechUCU"), Path.Combine("Harebrained Schemes", "BATTLETECH") })
@@ -542,7 +566,10 @@ namespace ReleaseGate
 
         public static void Open(string pathOrUrl)
         {
-#if UCU_MAC
+#if UCU_LINUX
+            try { Process.Start(new ProcessStartInfo("xdg-open") { ArgumentList = { pathOrUrl }, UseShellExecute = false })?.Dispose(); }
+            catch (System.ComponentModel.Win32Exception) { }   // no xdg-open on this system: nothing opens
+#elif UCU_MAC
             Process.Start(new ProcessStartInfo("/usr/bin/open") { ArgumentList = { pathOrUrl }, UseShellExecute = false })?.Dispose();
 #else
             Process.Start(new ProcessStartInfo(pathOrUrl) { UseShellExecute = true });

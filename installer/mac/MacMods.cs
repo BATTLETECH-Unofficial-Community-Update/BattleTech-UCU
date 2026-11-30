@@ -20,6 +20,9 @@ namespace ReleaseGate
         /// <summary>Turns mod support on or off. Null when the install's ModSupport folder lacks the Mac loader.</summary>
         public static string Apply(string dest, bool on)
         {
+#if UCU_LINUX
+            return null;   // no mod loader for Linux until the Unity 7 release; install, update and repair call this and print nothing
+#endif
             string src = Path.Combine(dest, "ModSupport"), res = Path.Combine(dest, Resources);
             if (!new[] { Boot, Dylib, Launcher }.All(f => File.Exists(Path.Combine(src, f))) || !Directory.Exists(res)) return null;
             string off = Path.Combine(dest, Installer.ModsOffName), link = Path.Combine(res, DataLink);

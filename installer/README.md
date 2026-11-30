@@ -9,7 +9,10 @@ The installer never changes that copy.
 1. **Finds your BATTLETECH install** from Steam's library files, or uses a folder you choose.
 2. **Confirms you own the game.** It asks your running Steam client for an ownership ticket for BATTLETECH (app 637090).
    It sends that ticket to the project's unlock server, which asks Valve to confirm it. An access code can be used
-   instead. The server stores no IP addresses (`keyserver/`, `docs/keyserver-design.md`).
+   instead. A GOG or Mac install has no account to confirm, so for those the installer also sends a one-way hash of the
+   PC's own id (Windows `MachineGuid`, Mac `IOPlatformUUID`; the id itself never leaves the PC), and the server notes the
+   country and a keyed hash of the IP address that changes every day. The server stores no IP address in the clear, and no
+   Steam ID in the clear (`keyserver/`, `docs/keyserver-design.md` → Privacy).
 3. **Downloads the release** from this repository's companion data repository, BATTLETECH-Unofficial-Community-Update/BattleTech-UCU-data.
    Only the files your install doesn't already have are downloaded.
 4. **Installs into a separate folder.** It does two things:

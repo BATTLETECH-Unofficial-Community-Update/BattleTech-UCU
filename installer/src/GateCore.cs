@@ -57,8 +57,13 @@ namespace ReleaseGate
     public sealed class PlatformException : Exception
     {
         public readonly string Package;   // the package's platform; null for a Windows package
+#if UCU_LINUX
+        public PlatformException(string package, string reader)
+            : base(package == null ? "This package is for Windows." : package == Gate.MacPlatform ? "This package is for macOS (" + package + ")." : "This package is for Linux (" + package + ").") { Package = package; }
+#else
         public PlatformException(string package, string reader)
             : base(package == null ? "This package is for Windows." : "This package is for macOS (" + package + ").") { Package = package; }
+#endif
     }
 
 #endif
@@ -75,15 +80,25 @@ namespace ReleaseGate
         public static string VaultName = "package.vault";
         /// <summary>The platform string of a macOS Steam package (vault BTU6GAM4). A Windows package has none.</summary>
         public const string MacPlatform = "mac-steam";
+#if UCU_LINUX
+        /// <summary>The platform string of a Linux Steam package (the Mac vault format with this platform; Phase B ships the first one).</summary>
+        public const string LinuxPlatform = "linux-steam";
+#endif
         /// <summary>The platform whose packages this process reads and writes: null for Windows, MacPlatform for macOS.</summary>
         public static string Platform;
         /// <summary>Switches this process to a platform's names (vault, public manifest); the reader and the writer both follow it.</summary>
         public static void Use(string platform)
         {
             Platform = platform;
+#if UCU_LINUX
+            VaultName = platform == null ? "package.vault" : "package-linux.vault";
+            PublicManifest.FileName = platform == null ? "ucu-manifest.tsv" : "ucu-manifest-linux.tsv";
+            PublicManifest.GogFileName = platform == null ? "ucu-manifest-gog.tsv" : "ucu-manifest-linux-gog.tsv";
+#else
             VaultName = platform == null ? "package.vault" : "package-mac.vault";
             PublicManifest.FileName = platform == null ? "ucu-manifest.tsv" : "ucu-manifest-mac.tsv";
             PublicManifest.GogFileName = platform == null ? "ucu-manifest-gog.tsv" : "ucu-manifest-mac-gog.tsv";
+#endif
         }
 
         /// <summary>A package of the other platform is refused here, before anything else is read and before any server is asked.</summary>
@@ -215,7 +230,12 @@ namespace ReleaseGate
             using (var h = new HMACSHA256(masterSecret))
 #if UCU_MAC
                 // A macOS package has its own share label, so what the server hands a Mac install opens Mac packages only.
+#if UCU_LINUX
+                // A Linux package has its own again (btucu-share-linux|): it opens Linux packages only.
+                return h.ComputeHash(Encoding.UTF8.GetBytes((Platform != null ? "btucu-share-linux|" : "btucu-share|") + Hex(releaseId)));
+#else
                 return h.ComputeHash(Encoding.UTF8.GetBytes((Platform != null ? "btucu-share-mac|" : "btucu-share|") + Hex(releaseId)));
+#endif
 #else
                 return h.ComputeHash(Encoding.UTF8.GetBytes("btucu-share|" + Hex(releaseId)));
 #endif
@@ -725,7 +745,10 @@ namespace ReleaseGate
 
         public static string FindGog()
         {
-#if UCU_MAC
+#if UCU_LINUX
+            // No GOG Linux install is in hand yet (design, "Later decisions"): none is found by itself; pass --retail.
+            return null;
+#elif UCU_MAC
             // GOG's macOS installer (and GOG Galaxy) puts the wrapper folder BATTLETECH, holding BattleTech.app and
             // Contents/Resources/goggame-*.info, in /Applications or the user's own Applications folder (mac-gog-s1).
             foreach (string apps in new[] { "/Applications", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Applications") })
@@ -754,7 +777,13 @@ namespace ReleaseGate
         public static string FindSteam()
         {
             string steam = null;
-#if UCU_MAC
+#if UCU_LINUX
+            // Steam's two usual roots on Linux; the second is the legacy link most installs also have.
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            foreach (string root in new[] { Path.Combine(home, ".local", "share", "Steam"), Path.Combine(home, ".steam", "steam") })
+                if (Directory.Exists(root)) { steam = root; break; }
+            if (steam == null) return null;
+#elif UCU_MAC
             steam = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Steam");
             if (!Directory.Exists(steam)) return null;
 #else
@@ -779,7 +808,11 @@ namespace ReleaseGate
                     string v = VdfValue(line, "installdir");
                     if (v == null) continue;
                     string dir = Path.Combine(lib, "steamapps", "common", v);
+#if UCU_LINUX
+                    if (Directory.Exists(dir) && Layout.Of(dir) == Layout.Linux) return dir;   // a Proton (Windows) copy is not a Linux install
+#else
                     if (Directory.Exists(dir)) return dir;
+#endif
                 }
             }
             return null;

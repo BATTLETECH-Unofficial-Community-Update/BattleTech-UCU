@@ -201,6 +201,9 @@ namespace ReleaseGate
             if (string.Equals(Path.GetFileName(p), "BattleTech_Data", StringComparison.OrdinalIgnoreCase)) p = Path.GetDirectoryName(p) ?? p;
 #if UCU_MAC
             if (string.Equals(Path.GetFileName(p), "BattleTech.app", StringComparison.OrdinalIgnoreCase)) p = Path.GetDirectoryName(p) ?? p;
+#if UCU_LINUX
+            if (Path.GetFileName(p) == "BattleTech" && File.Exists(p)) p = Path.GetDirectoryName(p) ?? p;   // the executable itself
+#endif
 #endif
             return p;
         }
@@ -212,7 +215,14 @@ namespace ReleaseGate
             try
             {
                 if (!Directory.Exists(c.Folder)) { c.Problem = "That folder doesn't exist."; return c; }
-#if UCU_MAC
+#if UCU_LINUX
+                // Before anything is read or asked: a Windows (or Mac) install is not what this tool installs from.
+                if (Layout.Of(c.Folder) != Layout.Linux)
+                {
+                    c.Problem = "That is not a Linux BATTLETECH install: it has no BattleTech executable beside BattleTech_Data. Choose the folder of the Linux depot (in Steam: right-click BATTLETECH, Manage, Browse local files; a Proton copy is the Windows version).";
+                    return c;
+                }
+#elif UCU_MAC
                 // Before anything is read or asked: a Windows install is not what this tool installs from.
                 if (Layout.Of(c.Folder) != Layout.Mac)
                 {
@@ -235,7 +245,9 @@ namespace ReleaseGate
                 List<Entry> entries;
                 using (Stream vault = OpenVault())
                 {
-#if UCU_MAC
+#if UCU_LINUX
+                    if (vault == null) { c.Problem = "The game package wasn't found. Put package-linux.vault and its data folder beside ucu, or use --remote."; return c; }
+#elif UCU_MAC
                     if (vault == null) { c.Problem = "The game package wasn't found. Put package-mac.vault and its data folder beside ucu, or use --remote."; return c; }
 #else
                     if (vault == null) { c.Problem = "The game package wasn't found. Keep the downloaded zip, or package.vault, in the same folder as this installer."; return c; }
@@ -252,7 +264,11 @@ namespace ReleaseGate
 #if UCU_MAC
                     catch (PlatformException e)
                     {
+#if UCU_LINUX
+                        c.Problem = e.Message + " This tool installs the Linux release only.";
+#else
                         c.Problem = e.Message + " This tool installs the macOS release only.";
+#endif
                         return c;
                     }
 #endif
@@ -1275,6 +1291,16 @@ namespace ReleaseGate
                         return InstallResult.Failed;
                     }
                 }
+#if UCU_MAC
+                // The player's managed Wwise reads its Vorbis codebook from retail's AkSoundEngine, which this folder doesn't carry. Name the
+                // copy this install came from beside BattleTech.app, outside its seal, so the player finds it wherever retail is (GitHub issue 55).
+                try { WriteWwiseConfig(retail, dest); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    text = "Install failed: the sound settings (" + WwiseConfigName + ") couldn't be written: " + e.Message;
+                    return InstallResult.Failed;
+                }
+#endif
                 // Files an earlier version installed that this one doesn't have. They go even when a file failed its check: one
                 // left beside its replacement can be picked up by the game (a bundle patch is found by its name's start).
                 var keep = new HashSet<string>(c.Entries.Select(e => e.Path), StringComparer.OrdinalIgnoreCase);
@@ -1357,6 +1383,33 @@ namespace ReleaseGate
             var root = System.Text.RegularExpressions.Regex.Match(text, "\"rootGameId\"\\s*:\\s*\"(\\d+)\"");
             return root.Success && root.Groups[1].Value == Gate.GogId ? m.Groups[1].Value : null;
         }
+
+#if UCU_MAC
+        /// <summary>The player's audio settings file, which the host reads from the folder that holds BattleTech.app (UcuWwiseAudioHost.ConfigFileName).</summary>
+        public const string WwiseConfigName = "ucu-wwise-audio.json";
+
+        /// <summary>
+        /// Writes WwiseConfigName beside BattleTech.app with the path of retail's AkSoundEngine, the one retail file the player's managed
+        /// Wwise needs for sound (its Vorbis codebook; Steam's and GOG's both pass the player's check). Without it the player starts silent.
+        /// A retail without the file leaves things as they are (the player still searches the usual places). A file with other keys is
+        /// someone's own and is kept.
+        /// </summary>
+        public static void WriteWwiseConfig(string retail, string dest)
+        {
+            string book = Path.Combine(retail, "BattleTech.app", "Contents", "Plugins", "AkSoundEngine.bundle", "Contents", "MacOS", "AkSoundEngine");
+            string file = Path.Combine(dest, WwiseConfigName);
+            if (!File.Exists(book)) return;
+            string json = "{\"codebook\": \"" + book.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}\n";
+            if (File.Exists(file))
+            {
+                string old = File.ReadAllText(file);
+                if (old == json || old.Split(new[] { "\":" }, StringSplitOptions.None).Length != 2 || !old.Contains("\"codebook\"")) return;
+            }
+            File.WriteAllText(file + ".part", json);
+            if (File.Exists(file)) File.Delete(file);
+            File.Move(file + ".part", file);
+        }
+#endif
 
         /// <summary>
         /// In GOG mode the player owns a DLC when Galaxy's IsDlcInstalled finds goggame-&lt;dlc id&gt;.info beside its exe; GOG's DLC

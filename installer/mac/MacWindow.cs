@@ -57,9 +57,15 @@ namespace ReleaseGate
         readonly Button _homeLauncher = new Button { Content = "Update launcher", IsVisible = false };
 
         // Install / Update
+#if UCU_LINUX
+        readonly TextBox _retail = new TextBox { Watermark = "Found in your Steam library (the Linux depot)" };
+        readonly TextBox _dest = new TextBox();
+        readonly CheckBox _mods = new CheckBox { Content = "Mod support", IsChecked = false, IsVisible = false };   // hidden: mod support comes with the Unity 7 release
+#else
         readonly TextBox _retail = new TextBox { Watermark = "Found in your Steam library, else GOG's in Applications" };
         readonly TextBox _dest = new TextBox();
         readonly CheckBox _mods = new CheckBox { Content = "Mod support: load ModTek mods from BattleTech.app/Contents/Resources/Mods", IsChecked = true };
+#endif
         readonly Button _go = Primary("Install"), _verify = new Button { Content = "Verify install" }, _cancel = new Button { Content = "Cancel", IsEnabled = false };
         readonly ProgressBar _bar = new ProgressBar { Minimum = 0, Maximum = 1000, Height = 8 };
         readonly TextBlock _status = Note();
@@ -256,12 +262,20 @@ namespace ReleaseGate
                 return;
             }
             Show(_homeInstall, dest, Plain);
+#if UCU_LINUX
+            Show(_homeMods, "Mod support on Linux comes with the Unity 7 release.", Plain);
+#else
             Show(_homeMods, "Mod support " + (Installer.ModsWanted(dest) ? "on" : "off") + (MacLauncher.PlaysModded(dest) ? ": Play starts the game with mods (under Rosetta 2 on Apple silicon)." : "."), Plain);
+#endif
             Show(_homeVersion, "Installed version: reading...", Plain);
             Task.Run(() => ReleaseGate.Launcher.InstalledVersion(dest)).ContinueWith(t =>
             {
                 if (id != _homeId) return;
+#if UCU_LINUX
+                if (t.Result == null) Show(_homeVersion, "Installed version: unknown (no build-label.txt beside BattleTech).", Bad);
+#else
                 if (t.Result == null) Show(_homeVersion, "Installed version: unknown (no build-label.txt beside BattleTech.app).", Bad);
+#endif
                 ShowLatest(t.Result);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
@@ -288,6 +302,11 @@ namespace ReleaseGate
         /// <summary>The update check: the newest Mac release's tag (Remote.Peek), then this tool's own newer build, if any.</summary>
         void CheckLatest()
         {
+#if UCU_LINUX
+            _latestProblem = "There is no Linux release yet: it comes with the Unity 7 release.";   // nothing is asked online
+            QueueHome();
+            return;
+#endif
             _homeUpdate.IsEnabled = false;
             Show(_homeLatest, "Looking for the newest release...", Plain);
             Task.Run(() => Remote.Peek(Remote.DefaultSource)).ContinueWith(t =>
@@ -347,6 +366,10 @@ namespace ReleaseGate
                 bool repair = await Ask("The last install or update of this folder didn't finish, so it may mix files of two versions and graphics or saves may go wrong.\n\nRepair it now?", "Repair", "Start anyway");
                 if (repair) { _tabs.SelectedItem = _installTab; Go(); return; }
             }
+#if UCU_LINUX
+            await PlayLinux(dest);
+            return;
+#endif
             bool modded = MacLauncher.PlaysModded(dest);
             Process p;
             try { p = MacLauncher.StartGame(dest, _settings) ?? throw new InvalidOperationException("no process was started."); }
@@ -381,13 +404,40 @@ namespace ReleaseGate
             else Show(_homeStatus, "Game started" + (modded ? " with mods." : "."), Good);
         }
 
+#if UCU_LINUX
+        /// <summary>Play on Linux: the install's own BattleTech player, started by the shell with its output in the play log. Phase A ships no player, so a missing one is said plainly.</summary>
+        async Task PlayLinux(string dest)
+        {
+            if (!File.Exists(Path.Combine(dest, "BattleTech"))) { Show(_homeStatus, "This install has no Linux player yet: it comes with the Unity 7 release.", Bad); return; }
+            Process p;
+            try { p = MacLauncher.StartGame(dest, _settings) ?? throw new InvalidOperationException("no process was started."); }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException || e is UnauthorizedAccessException)
+            {
+                Show(_homeStatus, "The game couldn't be started: " + e.Message, Bad);
+                return;
+            }
+            Remember(dest);
+            _play.IsEnabled = false;
+            Show(_homeStatus, "Starting the game...", Plain);
+            bool stopped = await Task.Run(() => { using (p) return p.WaitForExit(4000) && p.ExitCode != 0; });   // the shell execs the player: an early exit is a fault
+            _play.IsEnabled = ReleaseGate.Launcher.IsInstall(CurrentInstall()) && !_busy;
+            if (stopped) { Show(_homeStatus, "The game didn't start: " + MacLauncher.PlayLogTail() + " (" + MacLauncher.PlayLog + ")", Bad); return; }
+            if (_settings.CloseOnPlay) Close();
+            else Show(_homeStatus, "Game started.", Good);
+        }
+#endif
+
         // ---- Install / Update ----
 
         Control BuildInstall()
         {
             var browseRetail = new Button { Content = "Browse..." };
             var browseDest = new Button { Content = "Browse..." };
+#if UCU_LINUX
+            browseRetail.Click += async (s, e) => { string p = await PickFolder("Choose the folder that holds BattleTech and BattleTech_Data (Steam's Linux BATTLETECH)", _retail.Text); if (p != null) _retail.Text = p; };
+#else
             browseRetail.Click += async (s, e) => { string p = await PickFolder("Choose the folder that holds BattleTech.app (Steam's or GOG's BATTLETECH)", _retail.Text); if (p != null) _retail.Text = p; };
+#endif
             browseDest.Click += async (s, e) => { string p = await PickFolder("Choose where UCU is installed (a folder of its own)", _dest.Text); if (p != null) _dest.Text = p; };
             _go.Click += (s, e) => Go();
             _verify.Click += (s, e) => RunCommand("Verifying", new[] { "verify", "--dest", CurrentInstall() });
@@ -514,7 +564,11 @@ namespace ReleaseGate
             var packs = new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
+#if UCU_LINUX
+                Text = "Mod support on Linux comes with the Unity 7 release; nothing here can be turned on yet.",
+#else
                 Text = "Mod packs (BTA, RogueTech, BEX:T, Hyades Rim and other ModTek v4 packs): put the pack's Mods folder in BattleTech.app/Contents/Resources (Tools, Mods folder). With mod support on, Play starts the game through \"" + MacMods.Launcher + "\": mods run under the game's Intel build, so Apple silicon needs Rosetta 2. Linking a pack from another install is Windows-only.",
+#endif
             };
             return Page(Heading("Mod support"), _modsOn, _modsNote, Heading("Mod packs"), packs, Heading("In-mission saves"), _combatSaves, _combatSavesNote);
         }
@@ -529,8 +583,12 @@ namespace ReleaseGate
             _combatSaves.IsChecked = installed && ReleaseGate.Launcher.CombatSavesEnabled(dest);
             _loading = false;
             if (!installed) Show(_modsNote, "Install UCU first; the choice here is then applied to it. Until then it is the Install tab's setting.", Plain);
+#if UCU_LINUX
+            else Show(_modsNote, "Mod support on Linux comes with the Unity 7 release.", Plain);
+#else
             else if (!hasSupport) Show(_modsNote, "This release has no macOS mod loader in its ModSupport folder, so mod support can't be turned on here.", Bad);
             else Show(_modsNote, "Takes effect the next time the game starts.", Plain);
+#endif
             bool canSaves = installed && hasSupport && Installer.ModsWanted(dest) && !_busy;
             _combatSaves.IsEnabled = canSaves;
             Show(_combatSavesNote, canSaves ? "Takes effect the next time the game starts. Story-mission-start autosaves stay skipped, and the in-combat quit popup keeps IRTweaks' wording."
@@ -550,7 +608,11 @@ namespace ReleaseGate
                 return;
             }
             string m = MacMods.Apply(dest, _modsOn.IsChecked == true);
+#if UCU_LINUX
+            Show(_modsNote, "Mod support on Linux comes with the Unity 7 release.", Bad);
+#else
             Show(_modsNote, m ?? "This release has no macOS mod loader in its ModSupport folder: update UCU, then try again.", m != null && !m.StartsWith("Mod support couldn't", StringComparison.Ordinal) ? Good : Bad);
+#endif
             string keep = _modsNote.Text;
             IBrush colour = _modsNote.Foreground;
             RefreshMods();
@@ -581,7 +643,11 @@ namespace ReleaseGate
             string aiTip = "How long the AI may spend thinking on each frame during combat.\n20ms is retail's default. UCU recommends 30ms: the AI gets more time\nper frame to think, so its thinking finishes sooner and the combat\nround feels more responsive overall.";
             ToolTip.SetTip(aiLabel, aiTip);
             ToolTip.SetTip(_aiThinking, aiTip);
+#if UCU_LINUX
+            Show(_settingsNote, "Settings are kept for this user in " + LauncherSettings.FilePath + ". The game's own options (resolution, sound, controls) stay in its options menu.", Plain);
+#else
             Show(_settingsNote, "Settings are kept for this Mac user in " + LauncherSettings.FilePath + ". The game's own options (resolution, sound, controls) stay in its options menu.", Plain);
+#endif
             _aiThinking.SelectionChanged += (s, e) => SettingsChanged();
             _extraArgs.TextChanged += (s, e) => SettingsChanged();
             _closeOnPlay.IsCheckedChanged += (s, e) => SettingsChanged();
@@ -624,7 +690,11 @@ namespace ReleaseGate
             Button B(string text) { var b = new Button { Content = text }; _toolButtons.Add(b); return b; }
             Button verify = B("Verify files"), repair = B("Repair / update");
             Button folder = B("Install folder"), logs = B("Game logs"), backups = B("Save backups"), mods = B("Mods folder");
+#if UCU_LINUX
+            Button desktop = B("Desktop"), apps = B("Applications menu");
+#else
             Button desktop = B("Desktop"), apps = B("Applications folder");
+#endif
             Button collect = B("Collect bug report"), report = B("Report a problem"), releases = B("All releases");
             verify.Click += (s, e) => { _tabs.SelectedItem = _installTab; RunCommand("Verifying", new[] { "verify", "--dest", CurrentInstall() }); };
             repair.Click += (s, e) => { _tabs.SelectedItem = _installTab; Go(); };
@@ -634,7 +704,11 @@ namespace ReleaseGate
             mods.Click += (s, e) => OpenFolder(MacLauncher.ModsFolder(CurrentInstall()));
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             desktop.Click += (s, e) => MakeShortcut(Path.Combine(home, "Desktop"), false);
+#if UCU_LINUX
+            apps.Click += (s, e) => MakeShortcut(Path.Combine(home, ".local", "share", "applications"), true);
+#else
             apps.Click += (s, e) => MakeShortcut(Path.Combine(home, "Applications"), true);
+#endif
             collect.Click += (s, e) => CollectReport(collect);
             report.Click += (s, e) => ReleaseGate.Launcher.Open(ReleaseGate.Launcher.IssuesPage);
             releases.Click += (s, e) => ReleaseGate.Launcher.Open(ReleaseGate.Launcher.ReleasesPage);

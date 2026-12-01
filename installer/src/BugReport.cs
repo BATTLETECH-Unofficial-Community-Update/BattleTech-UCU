@@ -150,6 +150,9 @@ namespace ReleaseGate
             sys.AppendLine("AI thinking: " + settings.AiThinking + " ms; extra arguments: " + (settings.ExtraArgs ?? ""));
             sys.AppendLine("macOS: " + Environment.OSVersion.VersionString + "; " + System.Runtime.InteropServices.RuntimeInformation.OSArchitecture
                 + " (this tool " + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture + ")");
+#elif UCU_UNITY7
+            sys.AppendLine("Unity 7 Preview (D3D12 split jobs); AI thinking: " + settings.AiThinking + " ms; extra arguments: " + (settings.ExtraArgs ?? ""));
+            sys.AppendLine("Windows: " + Environment.OSVersion.VersionString + (Environment.Is64BitOperatingSystem ? " (64-bit)" : " (32-bit)"));
 #else
             sys.AppendLine("Graphics API setting: " + settings.GraphicsApi + "; AI thinking: " + settings.AiThinking + " ms; extra arguments: " + (settings.ExtraArgs ?? ""));
             sys.AppendLine("Windows: " + Environment.OSVersion.VersionString + (Environment.Is64BitOperatingSystem ? " (64-bit)" : " (32-bit)"));

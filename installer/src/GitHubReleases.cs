@@ -104,27 +104,19 @@ namespace ReleaseGate
             return null;
         }
 
-#if PUBLISH_CLI
-        public Dictionary<string, object> CreateRelease(string tag, string name, string body, bool draft, bool prerelease, bool preventLatest)
+        public Dictionary<string, object> CreateRelease(string tag, string name, string body, bool draft, bool prerelease, bool preventLatest = false)
         {
             var fields = new Dictionary<string, object>
             {
                 { "tag_name", tag }, { "name", name }, { "body", body }, { "draft", draft }, { "prerelease", prerelease },
             };
-            if (preventLatest) fields["make_latest"] = "false";
+            if (preventLatest || prerelease) fields["make_latest"] = "false";
             return (Dictionary<string, object>)Call("POST", "/releases", fields);
         }
-#else
-        public Dictionary<string, object> CreateRelease(string tag, string name, string body, bool draft, bool prerelease)
-        {
-            return (Dictionary<string, object>)Call("POST", "/releases", new Dictionary<string, object>
-            {
-                { "tag_name", tag }, { "name", name }, { "body", body }, { "draft", draft }, { "prerelease", prerelease },
-            });
-        }
-#endif
 
         public void DeleteAsset(object id) { Call("DELETE", "/releases/assets/" + id, null); }
+
+        public void DeleteRelease(object id) { Call("DELETE", "/releases/" + id, null); }
 
         /// <summary>
         /// True when this repository holds a build attestation for a file with this SHA-256 (hex): its CI built those exact
@@ -145,16 +137,17 @@ namespace ReleaseGate
         public Dictionary<string, object> AppendToBody(Dictionary<string, object> release, string paragraph)
         {
             string body = ((release["body"] as string) ?? "").TrimEnd();
-            return (Dictionary<string, object>)Call("PATCH", "/releases/" + release["id"], new Dictionary<string, object>
-            {
-                { "body", (body.Length == 0 ? "" : body + "\n\n") + paragraph },
-            });
+            return SetBody(release, (body.Length == 0 ? "" : body + "\n\n") + paragraph);
         }
 
-        /// <summary>Replaces a release's notes.</summary>
+        /// <summary>Replaces a release's notes. The release's tag goes with them: a body-only PATCH of a draft whose tag
+        /// doesn't exist yet makes GitHub reset its tag to "untagged-…" (the 2.3.11-4B Mac upload onto the Windows draft).</summary>
         public Dictionary<string, object> SetBody(Dictionary<string, object> release, string body)
         {
-            return (Dictionary<string, object>)Call("PATCH", "/releases/" + release["id"], new Dictionary<string, object> { { "body", body } });
+            var change = new Dictionary<string, object> { { "body", body } };
+            string tag = release.ContainsKey("tag_name") ? release["tag_name"] as string : null;
+            if (tag != null) change["tag_name"] = tag;
+            return (Dictionary<string, object>)Call("PATCH", "/releases/" + release["id"], change);
         }
 
         /// <summary>A repository with no commit yet, where GitHub can't make the tag a release needs.</summary>
@@ -173,19 +166,12 @@ namespace ReleaseGate
             });
         }
 
-#if PUBLISH_CLI
         public Dictionary<string, object> Publish(Dictionary<string, object> release, bool preventLatest = false)
         {
             var change = new Dictionary<string, object> { { "draft", false } };
-            if (preventLatest) change["make_latest"] = "false";
+            if (preventLatest || true.Equals(release.ContainsKey("prerelease") ? release["prerelease"] : null)) change["make_latest"] = "false";
             return (Dictionary<string, object>)Call("PATCH", "/releases/" + release["id"], change);
         }
-#else
-        public Dictionary<string, object> Publish(Dictionary<string, object> release)
-        {
-            return (Dictionary<string, object>)Call("PATCH", "/releases/" + release["id"], new Dictionary<string, object> { { "draft", false } });
-        }
-#endif
 
         public void Upload(Dictionary<string, object> release, string file, Action<long> sent, CancellationToken stop)
         {
@@ -236,13 +222,8 @@ namespace ReleaseGate
         /// Finds or creates the release with this tag, then uploads the files in order, skipping any already there at the same
         /// size. Runs in a job; sent counts bytes for the progress bar.
         /// </summary>
-#if PUBLISH_CLI
         internal static Dictionary<string, object> UploadRelease(GitHub gh, string repoName, string tag, string name, string body, bool draft, bool pre,
             List<string> files, long[] sent, Action<string> current, CancellationToken token, ref int uploaded, ref int skipped, string mainName, Action<string> log, bool preventLatest = false)
-#else
-        internal static Dictionary<string, object> UploadRelease(GitHub gh, string repoName, string tag, string name, string body, bool draft, bool pre,
-            List<string> files, long[] sent, Action<string> current, CancellationToken token, ref int uploaded, ref int skipped, string mainName, Action<string> log)
-#endif
         {
             if (gh.IsEmpty())
             {
@@ -252,12 +233,8 @@ namespace ReleaseGate
             var rel = gh.FindRelease(tag);
             if (rel == null)
             {
-#if PUBLISH_CLI
-                rel = gh.CreateRelease(tag, name, body, draft, pre, preventLatest);
-#else
-                rel = gh.CreateRelease(tag, name, body, draft, pre);
-#endif
-                log("Created release " + tag + " in " + repoName + (draft ? " (draft)" : ""));
+                rel = gh.CreateRelease(tag, name, body, draft, pre, preventLatest || pre);
+                log("Created release " + tag + " in " + repoName + (draft ? " (draft)" : "") + (pre ? " (pre-release)" : ""));
             }
             else log("Adding to the existing release " + tag + " in " + repoName + (true.Equals(rel["draft"]) ? " (draft)" : " (published)"));
             var have = GitHub.Assets(rel).ToDictionary(a => (string)a["name"], StringComparer.OrdinalIgnoreCase);
@@ -307,9 +284,16 @@ namespace ReleaseGate
         /// not a limit. Nothing here depends on older parts: the installer reads only the newest published release.
         /// </summary>
         internal const int KeepDataReleases = 6;
+        internal const int KeepPrereleases = 2;
         const string PrunedNote = "Data parts of this release were removed by housekeeping";
 
         static bool IsDataPart(string name) { return Regex.IsMatch(name ?? "", @"-data-\d+\.zip$", RegexOptions.IgnoreCase); }
+
+        static bool IsPrerelease(Dictionary<string, object> r)
+        {
+            object v;
+            return r != null && r.TryGetValue("prerelease", out v) && true.Equals(v);
+        }
 
         static DateTimeOffset PublishedAt(Dictionary<string, object> r)
         {
@@ -318,14 +302,15 @@ namespace ReleaseGate
         }
 
         /// <summary>
-        /// Deletes the data parts (never package.vault, the manifest, the installer copy or the release itself) of every published
-        /// release past the newest <paramref name="keep"/>, and says so in that release's notes. Drafts are never touched. Refuses
-        /// to run when the newest published release has no data parts: something is wrong there and nothing should be deleted.
+        /// Deletes the data parts (never package.vault, the manifest, the installer copy or the release itself) of every regular
+        /// (non-prerelease) published release past the newest <paramref name="keep"/>, and says so in that release's notes.
+        /// Drafts and pre-releases are never counted or touched here (pre-releases have their own cap in PrunePrereleases).
+        /// Refuses to run when the newest regular published release has no data parts: something is wrong there and nothing should be deleted.
         /// </summary>
         internal static string PruneData(GitHub data, string dataName, int keep, bool dryRun, Action<string> log)
         {
             if (keep < 3) throw new ArgumentException("Keep at least 3 releases.");
-            var pub = data.Releases().Where(r => !true.Equals(r["draft"])).Select((r, i) => new { r, i })
+            var pub = data.Releases().Where(r => !true.Equals(r["draft"]) && !IsPrerelease(r)).Select((r, i) => new { r, i })
                 .OrderByDescending(x => PublishedAt(x.r)).ThenBy(x => x.i).Select(x => x.r).ToList();
             if (pub.Count <= keep) return string.Format("Nothing to prune: {0} has {1} published releases and keeps {2}.", dataName, pub.Count, keep);
             if (!GitHub.Assets(pub[0]).Any(a => IsDataPart(a["name"] as string)))
@@ -349,6 +334,38 @@ namespace ReleaseGate
             return string.Format("{0} {1} data parts ({2}) from {3} older releases in {4}.", dryRun ? "Would remove" : "Removed", files, Checks.Gib(bytes), releases, dataName);
         }
 
+        /// <summary>
+        /// Deletes published pre-releases past the newest <paramref name="keep"/> (default 2) in the data repository and, when
+        /// given, the main repository. Drafts and regular (non-prerelease) releases are never touched.
+        /// </summary>
+        internal static string PrunePrereleases(GitHub main, GitHub data, string mainName, string dataName, int keep, bool dryRun, Action<string> log)
+        {
+            if (keep < 1) throw new ArgumentException("Keep at least 1 pre-release.");
+            int removedData = PrunePrereleasesRepo(data, dataName, keep, dryRun, log);
+            int removedMain = main != null ? PrunePrereleasesRepo(main, mainName, keep, dryRun, log) : 0;
+            if (removedData == 0 && removedMain == 0)
+                return string.Format("No pre-releases to delete (keeping newest {0}).", keep);
+            return string.Format("{0} {1} pre-release(s) in {2}{3}.",
+                dryRun ? "Would delete" : "Deleted", removedData, dataName,
+                main != null ? string.Format(" and {0} in {1}", removedMain, mainName) : "");
+        }
+
+        static int PrunePrereleasesRepo(GitHub gh, string repoName, int keep, bool dryRun, Action<string> log)
+        {
+            var pre = gh.Releases().Where(r => !true.Equals(r["draft"]) && IsPrerelease(r)).Select((r, i) => new { r, i })
+                .OrderByDescending(x => PublishedAt(x.r)).ThenBy(x => x.i).Select(x => x.r).ToList();
+            if (pre.Count <= keep) return 0;
+            int removed = 0;
+            foreach (var r in pre.Skip(keep))
+            {
+                string tag = (string)r["tag_name"];
+                log(string.Format("{0} pre-release {1} in {2}", dryRun ? "Would delete" : "Deleting", tag, repoName));
+                if (!dryRun) gh.DeleteRelease(r["id"]);
+                removed++;
+            }
+            return removed;
+        }
+
 #if PUBLISH_CLI
         internal static string PublishBoth(GitHub main, GitHub data, string mainName, string dataName, string tag, Action<string> log, bool prune = true, bool mac = false)
 #else
@@ -370,26 +387,33 @@ namespace ReleaseGate
                 throw new IOException("There's no release " + tag + " in " + (d == null ? dataName : mainName) + " to publish. Press Upload to GitHub first: it creates " +
                     "both releases and the tag (as drafts while Draft is ticked), then Publish makes them public. Nothing was published.");
 #if PUBLISH_CLI
-            string vaultName = mac ? "package-mac.vault" : Gate.VaultName;
-            if (!GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, vaultName, StringComparison.OrdinalIgnoreCase)))
-                throw new IOException("The data release has no " + vaultName + " yet: its upload didn't finish. Upload again; nothing was published.");
+            bool hasVault = mac
+                ? GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, "package-mac.vault", StringComparison.OrdinalIgnoreCase))
+                : GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, Gate.VaultName, StringComparison.OrdinalIgnoreCase)
+                    || (IsPrerelease(d) && string.Equals(a["name"] as string, Gate.U7VaultName, StringComparison.OrdinalIgnoreCase)));
+            if (!hasVault)
+                throw new IOException("The data release has no " + (mac ? "package-mac.vault" : (IsPrerelease(d) ? Gate.U7VaultName + " or " + Gate.VaultName : Gate.VaultName)) + " yet: its upload didn't finish. Upload again; nothing was published.");
 #else
-            if (!GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, Gate.VaultName, StringComparison.OrdinalIgnoreCase)))
-                throw new IOException("The data release has no " + Gate.VaultName + " yet: its upload didn't finish. Upload again; nothing was published.");
+            bool hasVault = GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, Gate.VaultName, StringComparison.OrdinalIgnoreCase)
+                || (IsPrerelease(d) && string.Equals(a["name"] as string, Gate.U7VaultName, StringComparison.OrdinalIgnoreCase)));
+            if (!hasVault)
+                throw new IOException("The data release has no " + (IsPrerelease(d) ? Gate.U7VaultName + " or " + Gate.VaultName : Gate.VaultName) + " yet: its upload didn't finish. Upload again; nothing was published.");
 #endif
             // Data first: the installer reads the data release, and a player who opens the main release should find it ready.
-            if (true.Equals(d["draft"])) { d = data.Publish(d); log("Published " + tag + " in " + dataName); }
+            if (true.Equals(d["draft"])) { d = data.Publish(d, IsPrerelease(d)); log("Published " + tag + " in " + dataName); }
 #if PUBLISH_CLI
-            if (true.Equals(m["draft"])) { m = main.Publish(m, mac); log("Published " + tag + " in " + mainName); }
+            if (true.Equals(m["draft"])) { m = main.Publish(m, mac || IsPrerelease(m)); log("Published " + tag + " in " + mainName); }
 #else
-            if (true.Equals(m["draft"])) { m = main.Publish(m); log("Published " + tag + " in " + mainName); }
+            if (true.Equals(m["draft"])) { m = main.Publish(m, IsPrerelease(m)); log("Published " + tag + " in " + mainName); }
 #endif
             string housekeeping = "";
             if (prune)
             {
                 // The release is already public: a failure here must not turn into a failed publish.
-                try { housekeeping = " " + PruneData(data, dataName, KeepDataReleases, false, log); }
-                catch (Exception e) { log("Pruning skipped: " + e.Message); housekeeping = " Pruning skipped: " + e.Message; }
+                try { housekeeping += " " + PruneData(data, dataName, KeepDataReleases, false, log); }
+                catch (Exception e) { log("Pruning skipped: " + e.Message); housekeeping += " Pruning skipped: " + e.Message; }
+                try { housekeeping += " " + PrunePrereleases(main, data, mainName, dataName, KeepPrereleases, false, log); }
+                catch (Exception e) { log("Pre-release pruning skipped: " + e.Message); housekeeping += " Pre-release pruning skipped: " + e.Message; }
             }
             return "Release " + tag + " is public. " + m["html_url"] + housekeeping;
         }

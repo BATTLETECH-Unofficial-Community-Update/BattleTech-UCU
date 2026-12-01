@@ -35,7 +35,11 @@ namespace ReleaseGate
         readonly Button _homeLauncher = new UcuButton { Name = "UpdateLauncher", Text = "Update launcher", Visible = false };
 
         // Mods
+#if UCU_UNITY7
+        readonly CheckBox _modsOn = new CheckBox { Name = "ModsOn", Text = "Mod support: install universal ModTek (CoreCLR) and load mods from the install's Mods folder", AutoSize = true, Margin = new Padding(3, 0, 3, 8) };
+#else
         readonly CheckBox _modsOn = new CheckBox { Name = "ModsOn", Text = "Mod support: load ModTek mods from the install's Mods folder", AutoSize = true, Margin = new Padding(3, 0, 3, 8) };
+#endif
         readonly Label _modsNote = Note("ModsNote");
         readonly RadioButton _packBta = new RadioButton { Name = "PackBta", Text = "BTA (BattleTech Advanced 3062)", AutoSize = true };
         readonly RadioButton _packRt = new RadioButton { Name = "PackRogueTech", Text = "RogueTech", AutoSize = true };
@@ -75,9 +79,9 @@ namespace ReleaseGate
         int _homeId;
         bool _loadingSettings;
 
-        static readonly int[] AiThinkingValues = { 20, 30 };
+        static readonly int[] AiThinkingValues = { 30, 20 };
         static readonly string[] DlssValues = { LauncherSettings.DlssOff, LauncherSettings.DlssDlaa };
-        static readonly string[] ApiValues = { LauncherSettings.Default, LauncherSettings.D3D11, LauncherSettings.D3D12 };
+        static readonly string[] ApiValues = { LauncherSettings.D3D12, LauncherSettings.D3D11 };
 
         TabControl BuildTabs(TableLayoutPanel install)
         {
@@ -314,7 +318,11 @@ namespace ReleaseGate
                 if (r == DialogResult.Yes) Relink(dest);
                 if (r != DialogResult.No) return;
             }
+#if UCU_UNITY7
+            string loader = Installer.CheckD3D12Loader(dest);
+#else
             string loader = _settings.GraphicsApi == LauncherSettings.D3D12 ? Installer.CheckD3D12Loader(dest) : null;
+#endif
             try { Launcher.StartGame(dest, _settings); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException)
             {
@@ -410,7 +418,8 @@ namespace ReleaseGate
         {
             string dest = CurrentInstall();
             bool installed = Launcher.IsInstall(dest);
-            bool hasSupport = installed && File.Exists(Path.Combine(dest, "ModSupport", "BattleTechPortBootstrap.dll"));
+            bool hasSupport = installed && (File.Exists(Path.Combine(dest, "ModSupport", "BattleTechPortBootstrap.dll"))
+                || File.Exists(Path.Combine(dest, "ModSupport", "ModTek", "lib", "ModTek.Preloader.dll")));
             _loadingSettings = true;
             _modsOn.Checked = installed ? Installer.ModsWanted(dest) : _mods.Checked;
             bool combatSavesEnabled = installed && Launcher.CombatSavesEnabled(dest);
@@ -545,21 +554,24 @@ namespace ReleaseGate
         {
             TableLayoutPanel t = Page(_settingsTab);
             Span(t, Heading("Starting the game"));
+#if !UCU_UNITY7
             Span(t, new Label { Text = "Graphics API", AutoSize = true, Margin = new Padding(3, 0, 3, 3) });
-            _api.Items.AddRange(new object[] { "Game default (DirectX 11)", "DirectX 11", "DirectX 12 with multi-core rendering" });
+            _api.Items.AddRange(new object[] { "DirectX 12 with multi-core rendering (default)", "DirectX 11" });
             Span(t, _api);
+#endif
             Label aiLabel = new Label { Text = "AI Thinking Time", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
             Span(t, aiLabel);
-            _aiThinking.Items.AddRange(new object[] { "20ms", "30ms" });
+            _aiThinking.Items.AddRange(new object[] { "30ms (default)", "20ms" });
             Span(t, _aiThinking);
             // A ToolTip doesn't wrap its text, so the lines are broken here.
             ToolTip tip = new ToolTip { AutoPopDelay = 30000, InitialDelay = 300, ReshowDelay = 100 };
             string aiTip = "How long the AI may spend thinking on each frame during combat.\r\n"
-                + "20ms is retail's default. UCU recommends 30ms: the AI gets more time\r\n"
+                + "30ms is UCU's default (retail's is 20ms): the AI gets more time\r\n"
                 + "per frame to think, so its thinking finishes sooner and the combat\r\n"
                 + "round feels more responsive overall.";
             tip.SetToolTip(aiLabel, aiTip);
             tip.SetToolTip(_aiThinking, aiTip);
+#if !UCU_UNITY7
             Label dlssLabel = new Label { Text = "NVIDIA DLSS", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
             Span(t, dlssLabel);
             _dlss.Items.AddRange(new object[] { "Off (game anti-aliasing)", "DLAA (anti-aliasing, NVIDIA RTX)" });
@@ -572,6 +584,7 @@ namespace ReleaseGate
                 + "On any other card the game keeps its own anti-aliasing.";
             tip.SetToolTip(dlssLabel, dlssTip);
             tip.SetToolTip(_dlss, dlssTip);
+#endif
             Span(t, new Label { Text = "Extra launch options, passed to BattleTech.exe (for example -screen-fullscreen 0)", AutoSize = true, MaximumSize = new Size(590, 0), Margin = new Padding(3, 8, 3, 3) });
             Span(t, _extraArgs);
             Span(t, _closeOnPlay);
@@ -580,9 +593,11 @@ namespace ReleaseGate
             Span(t, _settingsNote);
             Show(_settingsNote, "Settings are kept for this Windows user in " + LauncherSettings.FilePath + ". The game's own options (resolution, sound, controls) stay in its options menu.", SystemColors.ControlText);
 
+#if !UCU_UNITY7
             _api.SelectedIndexChanged += (s, e) => SettingsChanged();
-            _aiThinking.SelectedIndexChanged += (s, e) => SettingsChanged();
             _dlss.SelectedIndexChanged += (s, e) => SettingsChanged();
+#endif
+            _aiThinking.SelectedIndexChanged += (s, e) => SettingsChanged();
             _extraArgs.TextChanged += (s, e) => SettingsChanged();
             _closeOnPlay.CheckedChanged += (s, e) => SettingsChanged();
             _checkOnStart.CheckedChanged += (s, e) => SettingsChanged();
@@ -591,9 +606,11 @@ namespace ReleaseGate
         void SettingsChanged()
         {
             if (_loadingSettings) return;
+#if !UCU_UNITY7
             _settings.GraphicsApi = ApiValues[Math.Max(0, _api.SelectedIndex)];
-            _settings.AiThinking = AiThinkingValues[Math.Max(0, _aiThinking.SelectedIndex)];
             _settings.Dlss = DlssValues[Math.Max(0, _dlss.SelectedIndex)];
+#endif
+            _settings.AiThinking = AiThinkingValues[Math.Max(0, _aiThinking.SelectedIndex)];
             _settings.ExtraArgs = _extraArgs.Text.Trim();
             _settings.CloseOnPlay = _closeOnPlay.Checked;
             _settings.CheckOnStart = _checkOnStart.Checked;
@@ -609,9 +626,11 @@ namespace ReleaseGate
         void LoadSettingsIntoTabs()
         {
             _loadingSettings = true;
+#if !UCU_UNITY7
             _api.SelectedIndex = Math.Max(0, Array.IndexOf(ApiValues, _settings.GraphicsApi));
-            _aiThinking.SelectedIndex = Math.Max(0, Array.IndexOf(AiThinkingValues, _settings.AiThinking));
             _dlss.SelectedIndex = Math.Max(0, Array.IndexOf(DlssValues, _settings.Dlss));
+#endif
+            _aiThinking.SelectedIndex = Math.Max(0, Array.IndexOf(AiThinkingValues, _settings.AiThinking));
             _extraArgs.Text = _settings.ExtraArgs;
             _closeOnPlay.Checked = _settings.CloseOnPlay;
             _checkOnStart.Checked = _settings.CheckOnStart;
@@ -721,9 +740,14 @@ namespace ReleaseGate
             string dest = CurrentInstall();
             if (!Launcher.IsInstall(dest)) { Show(_toolsStatus, "Install UCU first.", Bad); return; }
             string problem = Launcher.PlaceCopy(dest);
+#if UCU_UNITY7
+            const string lnkName = "BattleTech UCU (Unity 7).lnk", desc = "BattleTech: Unofficial Community Update (UCU) Unity 7 Preview launcher", shown = "BattleTech UCU (Unity 7)";
+#else
+            const string lnkName = "BattleTech UCU.lnk", desc = "BattleTech: Unofficial Community Update (UCU) launcher", shown = "BattleTech UCU";
+#endif
             if (problem == null)
-                problem = Launcher.Shortcut(Path.Combine(folder, "BattleTech UCU.lnk"), Launcher.CopyPath(dest), "", dest, "BattleTech: Unofficial Community Update (UCU) launcher");
-            Show(_toolsStatus, problem ?? "Shortcut \"BattleTech UCU\" made in " + folder + ".", problem == null ? Good : Bad);
+                problem = Launcher.Shortcut(Path.Combine(folder, lnkName), Launcher.CopyPath(dest), "", dest, desc);
+            Show(_toolsStatus, problem ?? "Shortcut \"" + shown + "\" made in " + folder + ".", problem == null ? Good : Bad);
         }
 
         // ---- shared ----

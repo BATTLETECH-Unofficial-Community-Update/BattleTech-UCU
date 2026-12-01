@@ -36,6 +36,7 @@ jobs:
         with:
           subject-path: |
             installer/bin/BattleTechUCUSetup.exe
+            installer/bin/BattleTechUCUSetup-u7.exe
             installer/bin/ReleaseManager.exe
             installer/bin/ReleasePack.exe
       - uses: actions/upload-artifact@v7

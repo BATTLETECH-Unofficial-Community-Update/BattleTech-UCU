@@ -15,13 +15,13 @@ namespace ReleaseGate
     /// <summary>The launcher's own settings, per Windows user: %APPDATA%\BattleTechUCU\launcher.ini, key=value lines.</summary>
     public sealed class LauncherSettings
     {
-        public const string Default = "default", D3D11 = "d3d11", D3D12 = "d3d12";
+        public const string D3D11 = "d3d11", D3D12 = "d3d12";
         public const string DlssOff = "off", DlssDlaa = "dlaa";
         public string Install = "";             // the install the launcher last managed
         public bool CheckOnStart = true;        // look for a newer release when the window opens
         public bool CloseOnPlay = true;         // close the launcher once the game has started
-        public string GraphicsApi = Default;    // default (the player's own choice, D3D11), d3d11 or d3d12
-        public int AiThinking = 20;             // the AI's influence-map think time per frame in ms: 20 (retail) or 30
+        public string GraphicsApi = D3D12;      // d3d12 (DirectX 12 with split graphics jobs, the default) or d3d11; a saved "default" reads as d3d12
+        public int AiThinking = 30;             // the AI's influence-map think time per frame in ms: 30 (the default) or 20 (retail)
         public string Dlss = DlssOff;           // off (retail's TAA) or dlaa (NVIDIA DLAA in its place, RTX GPUs; patch 246)
         public string ExtraArgs = "";           // passed to BattleTech.exe after the launcher's own
         public string PackKind = Launcher.PackBta;
@@ -38,6 +38,8 @@ namespace ReleaseGate
 #elif UCU_MAC
             // The macOS launcher (mac/MacLauncher.cs): ~/Library/Application Support, where a Mac app keeps its settings.
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "BattleTechUCU"); }
+#elif UCU_UNITY7
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BattleTechUCU-U7"); }
 #else
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BattleTechUCU"); }
 #endif
@@ -61,8 +63,8 @@ namespace ReleaseGate
                         case "Install": s.Install = v; break;
                         case "CheckOnStart": s.CheckOnStart = v != "0"; break;
                         case "CloseOnPlay": s.CloseOnPlay = v != "0"; break;
-                        case "GraphicsApi": s.GraphicsApi = v == D3D11 || v == D3D12 ? v : Default; break;
-                        case "AiThinking": s.AiThinking = v == "30" ? 30 : 20; break;
+                        case "GraphicsApi": s.GraphicsApi = v == D3D11 ? D3D11 : D3D12; break;
+                        case "AiThinking": s.AiThinking = v == "20" ? 20 : 30; break;
                         case "Dlss": s.Dlss = v == DlssDlaa ? DlssDlaa : DlssOff; break;
                         case "ExtraArgs": s.ExtraArgs = v; break;
                         case "PackKind": s.PackKind = Launcher.PackKinds.Contains(v) ? v : Launcher.PackBta; break;
@@ -84,9 +86,13 @@ namespace ReleaseGate
             b.Append("Install=").Append(Install).Append("\r\n");
             b.Append("CheckOnStart=").Append(CheckOnStart ? "1" : "0").Append("\r\n");
             b.Append("CloseOnPlay=").Append(CloseOnPlay ? "1" : "0").Append("\r\n");
+#if !UCU_UNITY7
             b.Append("GraphicsApi=").Append(GraphicsApi).Append("\r\n");
+#endif
             b.Append("AiThinking=").Append(AiThinking).Append("\r\n");
+#if !UCU_UNITY7
             b.Append("Dlss=").Append(Dlss == DlssDlaa ? DlssDlaa : DlssOff).Append("\r\n");
+#endif
             b.Append("ExtraArgs=").Append((ExtraArgs ?? "").Replace("\r", " ").Replace("\n", " ")).Append("\r\n");
             b.Append("PackKind=").Append(PackKind).Append("\r\n");
             b.Append("PackFolder=").Append(PackFolder).Append("\r\n");
@@ -117,7 +123,11 @@ namespace ReleaseGate
     public static class Launcher
     {
         /// <summary>The name the launcher keeps in an install folder: a copy of this exe, outside the install record.</summary>
+#if UCU_UNITY7
+        public const string FileName = "BattleTech UCU Unity 7 Launcher.exe";
+#else
         public const string FileName = "BattleTech UCU Launcher.exe";
+#endif
         public const string LinkMarker = ".bta-link.json";
         public const string LinkScript = "Link-BTA.ps1";
         public const string PackBta = "bta", PackRogueTech = "roguetech", PackBex = "bex", PackHyades = "hyadesrim", PackOther = "other";
@@ -214,14 +224,23 @@ namespace ReleaseGate
         public static string GameArguments(LauncherSettings s)
         {
             var l = new List<string>();
-            if (s.GraphicsApi == LauncherSettings.D3D11) l.Add("-force-d3d11");
-            // The build ships with graphics jobs off, so the default and D3D11 run as before; only this setting turns on split jobs (the maintainer, 2026-11-20).
-            else if (s.GraphicsApi == LauncherSettings.D3D12) l.Add("-force-d3d12 -force-gfx-jobs split");
-            // The game reads ai-thinking=20 or 30 (BattleTech-Unity6 patch 226); anything else is 20 there too.
-            l.Add("-ai-thinking=" + (s.AiThinking == 30 ? 30 : 20));
+#if UCU_UNITY7
+            // Unity 7 URP targets DirectX 12 with split graphics jobs; leave -force-d3d11 usable via Extra launch options if needed.
+            string extra = (s.ExtraArgs ?? "").Trim();
+            if (extra.IndexOf("-force-d3d11", StringComparison.OrdinalIgnoreCase) < 0)
+                l.Add("-force-d3d12 -force-gfx-jobs split");
+            // The game reads ai-thinking=20 or 30 (patch 226); anything else is 20 there.
+            l.Add("-ai-thinking=" + (s.AiThinking == 20 ? 20 : 30));
+            if (extra.Length > 0) l.Add(extra);
+#else
+            // The build itself ships on D3D11 with graphics jobs off; the launcher's default starts D3D12 with split jobs (the maintainer, 2026-11-30).
+            l.Add(s.GraphicsApi == LauncherSettings.D3D11 ? "-force-d3d11" : "-force-d3d12 -force-gfx-jobs split");
+            // The game reads ai-thinking=20 or 30 (BattleTech-Unity6 patch 226); anything else is 20 there.
+            l.Add("-ai-thinking=" + (s.AiThinking == 20 ? 20 : 30));
             // The game reads dlss=dlaa (BattleTech-Unity6 patch 246) and falls back to its own TAA wherever DLSS can't run.
             if (s.Dlss == LauncherSettings.DlssDlaa) l.Add("-dlss=dlaa");
             if (!string.IsNullOrWhiteSpace(s.ExtraArgs)) l.Add(s.ExtraArgs.Trim());
+#endif
             return string.Join(" ", l);
         }
 

@@ -80,7 +80,13 @@ namespace ReleaseGate
 #else
         public const string DefaultSource = "github:BATTLETECH-Unofficial-Community-Update/BattleTech-UCU-data";
 #endif
+#if UCU_UNITY7
+        public const string InstallerName = "BattleTechUCUSetup-u7.exe";
+#else
         public const string InstallerName = "BattleTechUCUSetup.exe";
+#endif
+        public const string U7InstallerName = "BattleTechUCUSetup-u7.exe";
+        public static string InstallerNameFor(bool unity7) { return unity7 ? U7InstallerName : InstallerName; }
         const string Agent = "BattleTechUCU-Setup";
         const long Coalesce = 1 << 20;  // read through a gap this size rather than start another request
         const int Retries = 5;
@@ -94,8 +100,8 @@ namespace ReleaseGate
         }
 
         /// <summary>
-        /// Reads the release, downloads its vault and indexes its data parts. github:owner/repo is the newest published
-        /// release that has a vault, pre-releases included; github:owner/repo@tag a given published one; an http(s) URL is
+        /// Reads the release, downloads its vault and indexes its data parts. github:owner/repo is the newest non-prerelease
+        /// published release that has a vault; github:owner/repo@tag a given published one (including pre-releases); an http(s) URL is
         /// read as JSON in the shape of GitHub's release API. Failures are IOExceptions whose message is meant for the user.
         /// </summary>
         public static RemotePackage Open(string source, CancellationToken stop)
@@ -186,7 +192,8 @@ namespace ReleaseGate
             return newest;
         }
 
-        /// <summary>The most recently published release in GitHub's release list that isn't a draft and has a vault, or null.</summary>
+#if UCU_UNITY7
+        /// <summary>The most recently published release in GitHub's release list that isn't a draft and has a Unity 7 vault (including pre-releases), or null.</summary>
         internal static Dictionary<string, object> Newest(object[] list)
         {
             Dictionary<string, object> newest = null;
@@ -198,6 +205,20 @@ namespace ReleaseGate
             }
             return newest;
         }
+#else
+        /// <summary>The most recently published release in GitHub's release list that isn't a draft or pre-release and has a vault, or null.</summary>
+        internal static Dictionary<string, object> Newest(object[] list)
+        {
+            Dictionary<string, object> newest = null;
+            foreach (object o in list ?? new object[0])
+            {
+                var r = o as Dictionary<string, object>;
+                if (r == null || true.Equals(r.ContainsKey("draft") ? r["draft"] : null) || true.Equals(r.ContainsKey("prerelease") ? r["prerelease"] : null) || !HasVault(r)) continue;
+                if (newest == null || string.CompareOrdinal(Text(r, "published_at"), Text(newest, "published_at")) > 0) newest = r;
+            }
+            return newest;
+        }
+#endif
 
         static string Text(Dictionary<string, object> d, string key)
         {

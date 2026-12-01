@@ -66,8 +66,9 @@ namespace ReleaseGate
         public static PreviousPack Load(string dir, byte[] key, bool newKey, byte[] steamFingerprint, byte[] gogFingerprint, byte[] master)
         {
             dir = Path.GetFullPath(dir);
-            string vault = Path.Combine(dir, Gate.VaultName);
-            if (!File.Exists(vault)) throw new FileNotFoundException("The previous package has no " + Gate.VaultName + ": " + dir, vault);
+            string vaultName = Gate.IsU7Package(dir) ? Gate.U7VaultName : Gate.VaultName;
+            string vault = Path.Combine(dir, vaultName);
+            if (!File.Exists(vault)) throw new FileNotFoundException("The previous package has no " + vaultName + ": " + dir, vault);
             var head = new byte[8];
             using (var f = new FileStream(vault, FileMode.Open, FileAccess.Read, FileShare.Read))
                 if (f.Read(head, 0, head.Length) < head.Length) head = null;
@@ -575,31 +576,40 @@ namespace ReleaseGate
                 List<Entry> section = GogSection(player, gog, key, entries, rows, sealOnce, stop, gogRanged, previous, gogReuse, out gogRows, out gogSummary);
                 stores = new Dictionary<string, List<Entry>> { { Gate.Gog, section } };
             }
-            string vault = Path.Combine(output, Gate.VaultName);
+#if UCU_MAC
+            bool u7 = false;
+#else
+            bool u7 = Directory.Exists(Path.Combine(player, "CoreCLR"));
+#endif
+            string vaultName = Gate.VaultNameFor(u7);
+            string manifestName = PublicManifest.FileNameForUnity7(u7);
+            string gogManifestName = PublicManifest.GogFileNameForUnity7(u7);
+            string setupName = u7 ? "BattleTechUCUSetup-u7.exe" : "BattleTechUCUSetup.exe";
+            string vault = Path.Combine(output, vaultName);
             byte[] share = lk == null ? null : Gate.Share(masterSecret, lk.ReleaseId);
             Gate.WriteVault(vault, key, slots, entries.ToList(), lk, share, stores);
             CheckVault(vault, key, slots, entries, lk, share, stores);
 #if UCU_MAC
-            string setup = lay.Platform != null ? null : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "BattleTechUCUSetup.exe");
-            if (setup != null && !File.Exists(setup)) throw new FileNotFoundException("Keep BattleTechUCUSetup.exe beside ReleasePack.exe", setup);
+            string setup = lay.Platform != null ? null : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, setupName);
+            if (setup != null && !File.Exists(setup)) throw new FileNotFoundException("Keep " + setupName + " beside ReleasePack.exe", setup);
             byte[] manifest = PublicManifest.Write(Listed(rows));
 #else
-            string setup = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "BattleTechUCUSetup.exe");
-            if (!File.Exists(setup)) throw new FileNotFoundException("Keep BattleTechUCUSetup.exe beside ReleasePack.exe", setup);
+            string setup = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, setupName);
+            if (!File.Exists(setup)) throw new FileNotFoundException("Keep " + setupName + " beside ReleasePack.exe", setup);
             byte[] manifest = PublicManifest.Write(rows);
 #endif
-            File.WriteAllBytes(Path.Combine(output, PublicManifest.FileName), manifest);
+            File.WriteAllBytes(Path.Combine(output, manifestName), manifest);
 #if UCU_MAC
             byte[] gogManifest = gogRows == null ? null : PublicManifest.Write(Listed(gogRows));   // the GOG manifest hides CodeResources too
 #else
             byte[] gogManifest = gogRows == null ? null : PublicManifest.Write(gogRows);
 #endif
-            if (gogManifest != null) File.WriteAllBytes(Path.Combine(output, PublicManifest.GogFileName), gogManifest);
+            if (gogManifest != null) File.WriteAllBytes(Path.Combine(output, gogManifestName), gogManifest);
 #if UCU_MAC
             if (setup != null)
             {
 #endif
-            File.Copy(setup, Path.Combine(output, "BattleTechUCUSetup.exe"));
+            File.Copy(setup, Path.Combine(output, setupName));
 #if UCU_MAC
             }
 #endif
@@ -636,7 +646,7 @@ namespace ReleaseGate
                 + (lk == null ? "; no unlock server" : "; unlock server release " + lk.Id)
                 + "; public manifest " + origins + (unity == null ? " (the player's Unity Editor wasn't found and no --unity was given: stock Unity files count as built or data)" : " (Unity files from " + unity + ")")
                 + ", SHA-256 " + result.ManifestSha256
-                + (gogManifest == null ? "; Steam installs only" : "; GOG: " + gogSummary + ", " + PublicManifest.GogFileName + " SHA-256 " + result.GogManifestSha256);
+                + (gogManifest == null ? "; Steam installs only" : "; GOG: " + gogSummary + ", " + gogManifestName + " SHA-256 " + result.GogManifestSha256);
             return result;
         }
 

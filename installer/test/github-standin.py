@@ -103,6 +103,11 @@ class H(BaseHTTPRequestHandler):
                 rels.insert(0, r)
                 return self.send(201, r)
             mm = re.fullmatch(r"/releases/(\d+)", rest)
+            if mm and method == "DELETE":
+                rid = int(mm.group(1))
+                before = len(rels)
+                rels[:] = [r for r in rels if r["id"] != rid]
+                return self.send(204) if len(rels) < before else self.send(404, {"message": "no release"})
             if mm and method == "PATCH":
                 d = json.loads(self.body())
                 for r in rels:

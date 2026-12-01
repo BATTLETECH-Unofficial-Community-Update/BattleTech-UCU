@@ -48,6 +48,8 @@ namespace ReleaseGate
             return be == 0xFEEDFACEu || be == 0xFEEDFACFu || be == 0xCEFAEDFEu || be == 0xCFFAEDFEu
                 || be == 0xCAFEBABEu || be == 0xCAFEBABFu || be == 0xBEBAFECAu || be == 0xBFBAFECAu;
         }
+#elif UCU_UNITY7
+        public const string FileName = "ucu-manifest-u7.tsv";
 #else
         public const string FileName = "ucu-manifest.tsv";
 #endif
@@ -55,9 +57,15 @@ namespace ReleaseGate
 #if UCU_MAC
         /// <remarks>Gate.Use switches it to the macOS one (ucu-manifest-mac-gog.tsv).</remarks>
         public static string GogFileName = "ucu-manifest-gog.tsv";
+#elif UCU_UNITY7
+        public const string GogFileName = "ucu-manifest-u7-gog.tsv";
 #else
         public const string GogFileName = "ucu-manifest-gog.tsv";
 #endif
+        public const string U7FileName = "ucu-manifest-u7.tsv";
+        public const string U7GogFileName = "ucu-manifest-u7-gog.tsv";
+        public static string FileNameForUnity7(bool unity7) { return unity7 ? U7FileName : FileName; }
+        public static string GogFileNameForUnity7(bool unity7) { return unity7 ? U7GogFileName : GogFileName; }
 
         /// <summary>The package's manifest for an install from this store; an install keeps it as FileName.</summary>
         public static string FileNameFor(string store) { return store == Gate.Gog ? GogFileName : FileName; }
@@ -198,12 +206,15 @@ namespace ReleaseGate
         }
 
 #if PACK || MANAGER
-        // Where a Unity Editor keeps the files its Windows Mono player build copies in.
+        // Where a Unity Editor keeps the files its Windows player build copies in (Unity 6 Mono and Unity 7 CoreCLR).
         static readonly string[] UnityPlayerDirs =
         {
             @"Editor\Data\PlaybackEngines\windowsstandalonesupport\Variations\win64_player_nondevelopment_mono",
             @"Editor\Data\PlaybackEngines\windowsstandalonesupport\Variations\mono",
             @"Editor\Data\MonoBleedingEdge",
+            @"Editor\Data\PlaybackEngines\windowsstandalonesupport\Variations\win64_player_nondevelopment_coreclr",
+            @"Editor\Data\PlaybackEngines\windowsstandalonesupport\Variations\coreclr",
+            @"Editor\Data\PlaybackEngines\windowsstandalonesupport\Variations\CoreCLRShared",
 #if UCU_MAC
             // The macOS module's player; Unity signs its files again when it builds, so a stock file may still read as built.
             @"Editor\Data\PlaybackEngines\MacStandaloneSupport\Variations\macos_x64arm64_player_nondevelopment_mono\UnityPlayer.app\Contents",

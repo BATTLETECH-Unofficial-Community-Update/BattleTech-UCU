@@ -25,6 +25,8 @@ if ($LASTEXITCODE -ne 0) { throw 'csc failed for ReleasePack' }
 if ($LASTEXITCODE -ne 0) { throw 'csc failed for ReleasePackMac' }
 & dotnet $csc @common -target:winexe "-win32manifest:$src\app.manifest" "-win32icon:$src\ucu.ico" "-resource:$src\banner.jpg,banner.jpg" "-out:$bin\BattleTechUCUSetup.exe" -define:SETUP @refs "-r:$fx\System.Web.Extensions.dll" "$src\AssemblyInfo.cs" "$src\GateCore.cs" "$src\PublicManifest.cs" "$src\Volumes.cs" "$src\Remote.cs" "$src\Unlock.cs" "$src\SteamTicket.cs" "$src\Installer.cs" "$src\SaveBackup.cs" "$src\PlayerVersion.cs" "$src\Launcher.cs" "$src\PathPicker.cs" "$src\SetupForm.cs" "$src\UcuButton.cs" "$src\LauncherTabs.cs" "$src\BugReport.cs" "-r:$fx\System.IO.Compression.dll" "$src\Setup.cs"
 if ($LASTEXITCODE -ne 0) { throw 'csc failed for BattleTechUCUSetup' }
+& dotnet $csc @common -target:winexe "-win32manifest:$src\app.manifest" "-win32icon:$src\ucu.ico" "-resource:$src\banner.jpg,banner.jpg" "-out:$bin\BattleTechUCUSetup-u7.exe" '-define:SETUP;UCU_UNITY7' @refs "-r:$fx\System.Web.Extensions.dll" "$src\AssemblyInfo.cs" "$src\GateCore.cs" "$src\PublicManifest.cs" "$src\Volumes.cs" "$src\Remote.cs" "$src\Unlock.cs" "$src\SteamTicket.cs" "$src\Installer.cs" "$src\SaveBackup.cs" "$src\PlayerVersion.cs" "$src\Launcher.cs" "$src\PathPicker.cs" "$src\SetupForm.cs" "$src\UcuButton.cs" "$src\LauncherTabs.cs" "$src\BugReport.cs" "-r:$fx\System.IO.Compression.dll" "$src\Setup.cs"
+if ($LASTEXITCODE -ne 0) { throw 'csc failed for BattleTechUCUSetup-u7' }
 & dotnet $csc @common -target:winexe "-win32manifest:$src\app.manifest" '-main:ReleaseGate.ManagerProgram' "-resource:$src\gog-accept.tsv,gog-accept.tsv" "-out:$bin\ReleaseManager.exe" -define:MANAGER,PUBLISH_CLI @refs "-r:$fx\System.Web.Extensions.dll" "$src\AssemblyInfo.cs" "$src\GateCore.cs" "$src\PublicManifest.cs" "$src\RetailRanges.cs" "$src\Pack.cs" "$src\Volumes.cs" "$src\Remote.cs" "$src\Unlock.cs" "$src\SteamTicket.cs" "$src\Installer.cs" "$src\GitHubReleases.cs" "$src\PlayerVersion.cs" "$src\ReleaseManager.cs" "$src\PathPicker.cs" "$src\BuildTab.cs" "$src\MacTabs.cs" "$src\PublishCli.cs"
 if ($LASTEXITCODE -ne 0) { throw 'csc failed for ReleaseManager' }
 # ReleasePublish.exe: the manager's GitHub steps from a command line (src/PublishCli.cs). Not deployed by -Deploy;
@@ -34,7 +36,7 @@ if ($LASTEXITCODE -ne 0) { throw 'csc failed for ReleasePublish' }
 Get-ChildItem $bin -Filter *.exe | ForEach-Object { "$($_.Name) $($_.Length)" }
 if ($Deploy) {
     New-Item -ItemType Directory -Force $Deploy | Out-Null
-    Copy-Item "$bin\ReleasePack.exe", "$bin\ReleasePackMac.exe", "$bin\BattleTechUCUSetup.exe", "$bin\ReleaseManager.exe", "$here\verify.ps1" $Deploy -Force
+    Copy-Item "$bin\ReleasePack.exe", "$bin\ReleasePackMac.exe", "$bin\BattleTechUCUSetup.exe", "$bin\BattleTechUCUSetup-u7.exe", "$bin\ReleaseManager.exe", "$here\verify.ps1" $Deploy -Force
     # The unlock server's files (keyserver/README.md). wrangler can't run under tools/ here, so it runs from this copy, which
     # keeps its own wrangler.toml: that one holds the database id.
     $ks = Join-Path $Deploy 'keyserver'

@@ -7,7 +7,12 @@ param(
     [string]$Manifest
 )
 $ErrorActionPreference = 'Stop'
-if (-not $Manifest) { $Manifest = Join-Path $Install 'ucu-manifest.tsv' }
+if (-not $Manifest) {
+    $Manifest = Join-Path $Install 'ucu-manifest.tsv'
+    if (-not (Test-Path -LiteralPath $Manifest -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $Install 'ucu-manifest-u7.tsv') -PathType Leaf)) {
+        $Manifest = Join-Path $Install 'ucu-manifest-u7.tsv'
+    }
+}
 if ($Manifest -match '^https://') {
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ucu-manifest-' + [guid]::NewGuid() + '.tsv')
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12

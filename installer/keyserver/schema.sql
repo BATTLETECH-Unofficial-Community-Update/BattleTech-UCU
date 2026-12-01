@@ -13,6 +13,13 @@ CREATE TABLE IF NOT EXISTS retired (
   at INTEGER NOT NULL
 );
 
+-- Releases restricted to developer access codes only (32 hex release id, lower case).
+-- Steam, GOG, Mac, Linux, and non-developer access codes are refused with 403 dev-only.
+CREATE TABLE IF NOT EXISTS dev_only (
+  release TEXT PRIMARY KEY,
+  at INTEGER NOT NULL
+);
+
 -- open = 'false' switches installing off; closed_message is shown to players.
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,

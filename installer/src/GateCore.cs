@@ -112,9 +112,19 @@ namespace ReleaseGate
         {
             return platform == null ? RetailOk : RetailOk + "|" + platform;
         }
+#elif UCU_UNITY7
+        public const string VaultName = "package-u7.vault";
 #else
         public const string VaultName = "package.vault";
 #endif
+        /// <summary>Unity 7 CoreCLR Windows preview packages keep their own vault name so already-shipped Unity 6 launchers never see them.</summary>
+        public const string U7VaultName = "package-u7.vault";
+        public static string VaultNameFor(bool unity7) { return unity7 ? U7VaultName : VaultName; }
+        public static bool IsU7Package(string dir)
+        {
+            try { return !string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, U7VaultName)); }
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException) { return false; }
+        }
 
         /// <summary>GOG's product id for BATTLETECH; its install holds goggame-&lt;id&gt;.info and a registry key of that id.</summary>
         public const string GogId = "1482783682";
@@ -148,7 +158,9 @@ namespace ReleaseGate
 #if UCU_MAC
             string dll = Path.Combine(player, Layout.Of(player).Data + "Managed/Assembly-CSharp.dll");
 #else
-            string dll = Path.Combine(player, "BattleTech_Data", "Managed", "Assembly-CSharp.dll");
+            // Unity 7 CoreCLR places Managed/ beside BattleTech.exe; Unity 6 Mono places it under BattleTech_Data/Managed/.
+            string dll = Path.Combine(player, "Managed", "Assembly-CSharp.dll");
+            if (!File.Exists(dll)) dll = Path.Combine(player, "BattleTech_Data", "Managed", "Assembly-CSharp.dll");
 #endif
             if (!File.Exists(dll)) return false;
             byte[] b = File.ReadAllBytes(dll), w = Encoding.Unicode.GetBytes("SteamGameId");

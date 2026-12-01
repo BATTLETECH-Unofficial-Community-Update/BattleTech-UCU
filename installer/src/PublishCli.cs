@@ -83,7 +83,13 @@ namespace ReleaseGate
                         break;
                     case "prune":
                         string pd = opt("--data-repo", dataDefault);
-                        Console.WriteLine(GitHubReleases.PruneData(new GitHub(pd, need("--token")), pd, int.Parse(opt("--keep", GitHubReleases.KeepDataReleases.ToString())), flags.Contains("--dry-run"), log));
+                        string pm = opt("--main-repo", null);
+                        string tok = need("--token");
+                        bool dry = flags.Contains("--dry-run");
+                        var ghData = new GitHub(pd, tok);
+                        var ghMain = pm != null ? new GitHub(pm, tok) : null;
+                        Console.WriteLine(GitHubReleases.PruneData(ghData, pd, int.Parse(opt("--keep", GitHubReleases.KeepDataReleases.ToString())), dry, log));
+                        Console.WriteLine(GitHubReleases.PrunePrereleases(ghMain, ghData, pm, pd, int.Parse(opt("--keep-pre", GitHubReleases.KeepPrereleases.ToString())), dry, log));
                         break;
                     default: throw new ArgumentException("Unknown command " + a[0]);
                 }
@@ -157,10 +163,15 @@ namespace ReleaseGate
             if (Directory.Exists(outDir) && Directory.EnumerateFileSystemEntries(outDir).Any()) throw new IOException("The assets folder is not empty: " + outDir);
             if (!File.Exists(setup)) throw new IOException("No installer at " + setup);
             if (!File.Exists(verify)) throw new IOException("No verify script at " + verify);
+            bool u7 = Gate.IsU7Package(package);
+            string setupName = Remote.InstallerNameFor(u7);
+            string vaultName = Gate.VaultNameFor(u7);
+            string manifestName = PublicManifest.FileNameForUnity7(u7);
+            string gogManifestName = PublicManifest.GogFileNameForUnity7(u7);
             Directory.CreateDirectory(outDir);
-            File.Copy(setup, Path.Combine(outDir, Remote.InstallerName));
-            File.Copy(Path.Combine(package, Gate.VaultName), Path.Combine(outDir, Gate.VaultName));
-            foreach (string m in new[] { PublicManifest.FileName, PublicManifest.GogFileName })
+            File.Copy(setup, Path.Combine(outDir, setupName));
+            File.Copy(Path.Combine(package, vaultName), Path.Combine(outDir, vaultName));
+            foreach (string m in new[] { manifestName, gogManifestName })
                 if (File.Exists(Path.Combine(package, m))) File.Copy(Path.Combine(package, m), Path.Combine(outDir, m));
             File.Copy(verify, Path.Combine(outDir, ManagerForm.VerifyScript));
             List<string> parts = Volumes.WriteParts(package, outDir, label, partBytes, n => { }, CancellationToken.None);
@@ -190,8 +201,9 @@ namespace ReleaseGate
             {
                 ValidateMacPackage(assets, true);
             }
+            bool u7 = !mac && Gate.IsU7Package(assets);
             List<string> files = mac ? MacAssetFiles(assets) : ManagerForm.AssetFiles(assets);
-            var exeOnly = MainAssets(files, mac);
+            var exeOnly = MainAssets(files, mac, u7);
             var dataFiles = DataAssets(files, mac);
             if (mac) RequireMacAssets(files);
             int bad = 0, ok = 0;
@@ -254,11 +266,11 @@ namespace ReleaseGate
         }
 
         // ManagerForm.GitHubUpload without its dialogs: a package that isn't a locked v4 one, or has no public manifest, is refused.
-        static List<string> MainAssets(List<string> files, bool mac)
+        static List<string> MainAssets(List<string> files, bool mac, bool u7 = false)
         {
             return files.Where(f => (mac
                 ? MacMainNames
-                : new[] { Remote.InstallerName, PublicManifest.FileName, PublicManifest.GogFileName, ManagerForm.VerifyScript })
+                : new[] { Remote.InstallerNameFor(u7), PublicManifest.FileNameForUnity7(u7), PublicManifest.GogFileNameForUnity7(u7), ManagerForm.VerifyScript })
                 .Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)).ToList();
         }
 
@@ -349,11 +361,15 @@ namespace ReleaseGate
                 string problem = ManagerForm.PublishProblem(assets);
                 if (problem != null) throw new IOException(problem + " Nothing was uploaded.");
             }
+            bool u7 = !mac && Gate.IsU7Package(assets);
+            if (u7 && !prerelease)
+                throw new IOException("Unity 7 packages (" + Gate.U7VaultName + ") must be uploaded with --prerelease so regular launchers never see them. Nothing was uploaded.");
             List<string> files = mac ? MacAssetFiles(assets) : ManagerForm.AssetFiles(assets);
-            var exeOnly = MainAssets(files, mac);
+            var exeOnly = MainAssets(files, mac, u7);
             var dataFiles = DataAssets(files, mac);
             if (mac) RequireMacAssets(files);
-            string manifestName = mac ? MacManifestName : PublicManifest.FileName;
+            string setupName = Remote.InstallerNameFor(u7);
+            string manifestName = mac ? MacManifestName : PublicManifest.FileNameForUnity7(u7);
             string manifestFile = Path.Combine(assets, manifestName);
             if (!File.Exists(manifestFile)) throw new IOException("This package has no public manifest (" + manifestName + "). Pack it again.");
             string manifestLine = "Public manifest: " + manifestName + ", SHA-256 " + PublicManifest.Sha256Of(File.ReadAllBytes(manifestFile)) +
@@ -363,7 +379,7 @@ namespace ReleaseGate
             if (!body.Contains(manifestLine)) body = (body.TrimEnd() + "\n\n" + manifestLine).TrimStart();
             string dataBody = mac
                 ? "Encrypted macOS package data for " + name + ". Download the ucu-macos-arm64 or ucu-macos-intel tool from https://github.com/" + mainName + "/releases."
-                : "Package data for " + name + ". Players: download BattleTechUCUSetup.exe from https://github.com/" + mainName + "/releases instead; it downloads these files itself.";
+                : "Package data for " + name + ". Players: download " + setupName + " from https://github.com/" + mainName + "/releases instead; it downloads these files itself.";
             string mainTag = MainTag(tag, mac);
             Dictionary<string, object> windows = null;
             if (mac)
@@ -376,7 +392,7 @@ namespace ReleaseGate
             else
             {
                 ManagerForm.CheckServer(assets, masterFile, log, true);
-                string setupFile = Path.Combine(assets, Remote.InstallerName);
+                string setupFile = Path.Combine(assets, setupName);
                 string setupSha;
                 using (var h = Gate.NewSha()) using (var f = File.OpenRead(setupFile)) setupSha = Gate.Hex(h.ComputeHash(f));
                 if (!main.HasAttestation(setupSha))
@@ -386,8 +402,8 @@ namespace ReleaseGate
             var sent = progress ?? new long[1];
             Action<string> current = onFile ?? (fn => { });
             int uploaded = 0, skipped = 0;
-            var d = GitHubReleases.UploadRelease(data, dataName, tag, name, dataBody, draft, false, dataFiles, sent, current, token, ref uploaded, ref skipped, mainName, log);
-            var m = GitHubReleases.UploadRelease(main, mainName, mainTag, name, body, draft, prerelease, exeOnly, sent, current, token, ref uploaded, ref skipped, mainName, log, mac);
+            var d = GitHubReleases.UploadRelease(data, dataName, tag, name, dataBody, draft, prerelease, dataFiles, sent, current, token, ref uploaded, ref skipped, mainName, log, prerelease);
+            var m = GitHubReleases.UploadRelease(main, mainName, mainTag, name, body, draft, prerelease, exeOnly, sent, current, token, ref uploaded, ref skipped, mainName, log, mac || prerelease);
             if (mac)
             {
                 string merged = WithMacSection(m["body"] as string, body);

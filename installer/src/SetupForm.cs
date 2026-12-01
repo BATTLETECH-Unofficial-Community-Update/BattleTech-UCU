@@ -57,7 +57,11 @@ namespace ReleaseGate
 
     sealed partial class SetupForm : Form
     {
+#if UCU_UNITY7
+        public const string Title = "BattleTech: Unofficial Community Update (UCU) — Unity 7 Preview";
+#else
         public const string Title = "BattleTech: Unofficial Community Update (UCU) Launcher";
+#endif
         static readonly Color Good = Color.FromArgb(0, 110, 50), Bad = Color.FromArgb(170, 30, 30);
 
         readonly TextBox _retail = new TextBox { Name = "RetailPath", AccessibleName = "BATTLETECH folder", Dock = DockStyle.Fill };
@@ -67,7 +71,11 @@ namespace ReleaseGate
         readonly Label _codeCaption = new Label { Text = "Access code (only if you were given one: a Steam or GOG copy unlocks without one)", AutoSize = true, Margin = new Padding(3, 0, 3, 3) };
         readonly Label _codeNote = Note("CodeNote");
         readonly Label _destNote = Note("DestNote");
+#if UCU_UNITY7
+        readonly CheckBox _mods = new CheckBox { Name = "ModSupport", Text = "Mod support: install universal ModTek (CoreCLR) and load mods from the Mods folder", AutoSize = true, Checked = true, Margin = new Padding(3, 0, 3, 8) };
+#else
         readonly CheckBox _mods = new CheckBox { Name = "ModSupport", Text = "Mod support: load ModTek mods from the Mods folder", AutoSize = true, Checked = true, Margin = new Padding(3, 0, 3, 8) };
+#endif
         readonly ProgressBar _bar = new ProgressBar { Name = "Progress", Dock = DockStyle.Fill, Maximum = 1000 };
         readonly Label _status = Note("Status");
         readonly Button _go = new UcuButton(UcuButton.Look.Primary) { Name = "Install", Text = "Install", Enabled = false };
@@ -102,6 +110,9 @@ namespace ReleaseGate
         public static string DefaultDest(string retail)
         {
             string parent = Path.GetDirectoryName(retail.TrimEnd('\\', '/')) ?? retail;
+#if UCU_UNITY7
+            return Path.Combine(parent, "BATTLETECH-UCU-U7");
+#else
             string dest = Path.Combine(parent, "BATTLETECH-UCU"), old = Path.Combine(parent, "BATTLETECH-Unity6");
             try
             {
@@ -109,6 +120,7 @@ namespace ReleaseGate
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { }
             return dest;
+#endif
         }
 
         /// <summary>

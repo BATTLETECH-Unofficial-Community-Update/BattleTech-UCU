@@ -78,7 +78,7 @@ namespace ReleaseGate
         readonly TextBlock _combatSavesNote = Note();
 
         // Settings
-        readonly ComboBox _aiThinking = new ComboBox { ItemsSource = new[] { "20ms", "30ms" }, Width = 260 };
+        readonly ComboBox _aiThinking = new ComboBox { ItemsSource = new[] { "30ms (default)", "20ms" }, Width = 260 };
         readonly TextBox _extraArgs = new TextBox();
         readonly CheckBox _closeOnPlay = new CheckBox { Content = "Close the launcher when the game starts" };
         readonly CheckBox _checkOnStart = new CheckBox { Content = "Check for a new release when the launcher opens" };
@@ -98,7 +98,7 @@ namespace ReleaseGate
         bool _busy, _loading;
         int _homeId;
 
-        static readonly int[] AiThinkingValues = { 20, 30 };
+        static readonly int[] AiThinkingValues = { 30, 20 };
 
         public MacWindow(string start)
         {
@@ -640,7 +640,7 @@ namespace ReleaseGate
         Control BuildSettings()
         {
             var aiLabel = new TextBlock { Text = "AI Thinking Time", Margin = new Thickness(0, 0, 0, 3) };
-            string aiTip = "How long the AI may spend thinking on each frame during combat.\n20ms is retail's default. UCU recommends 30ms: the AI gets more time\nper frame to think, so its thinking finishes sooner and the combat\nround feels more responsive overall.";
+            string aiTip = "How long the AI may spend thinking on each frame during combat.\n30ms is UCU's default (retail's is 20ms): the AI gets more time\nper frame to think, so its thinking finishes sooner and the combat\nround feels more responsive overall.";
             ToolTip.SetTip(aiLabel, aiTip);
             ToolTip.SetTip(_aiThinking, aiTip);
 #if UCU_LINUX

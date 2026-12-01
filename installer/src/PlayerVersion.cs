@@ -79,7 +79,8 @@ namespace ReleaseGate
         static string FileLabel(string player)
         {
             string file = Path.Combine(player, "BattleTech_Data", "build-label.txt");
-            string dll = Path.Combine(player, "BattleTech_Data", "Managed", "Assembly-CSharp.dll");
+            string dll = Path.Combine(player, "Managed", "Assembly-CSharp.dll");
+            if (!File.Exists(dll)) dll = Path.Combine(player, "BattleTech_Data", "Managed", "Assembly-CSharp.dll");
             try
             {
                 if (!File.Exists(file) || !File.Exists(dll)) return null;

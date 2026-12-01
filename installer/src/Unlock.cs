@@ -178,6 +178,7 @@ namespace ReleaseGate
             if (error == "gog-off") throw new UnlockException(string.IsNullOrEmpty(message) ? "Unlocking GOG installs is switched off for now. Enter an access code instead." : message);
 #endif
             if (error == "release") throw new UnlockException("This release has been withdrawn. Look for a newer one.");
+            if (error == "dev-only") throw new UnlockException(string.IsNullOrEmpty(message) ? "This preview release requires a developer access code." : message);
             if (error == "closed") throw new UnlockException(string.IsNullOrEmpty(message) ? "Installing is switched off for now." : message);
             if (error == "slow-down") throw new UnlockException("Too many tries. Wait a while and try again.");
             throw new UnlockException("The unlock server answered " + status + (message != null ? ": " + message : "") + ". Try again later.");

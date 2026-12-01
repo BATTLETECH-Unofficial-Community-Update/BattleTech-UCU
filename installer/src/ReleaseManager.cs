@@ -99,6 +99,7 @@ namespace ReleaseGate
         public string Problem;
         public string Version;
         public bool NeedsAppId;
+        public bool IsCoreClr;
         public int Files;
         public long Bytes;
         public List<string> Unexpected = new List<string>();
@@ -106,9 +107,12 @@ namespace ReleaseGate
 
     static class Checks
     {
-        // Loose files and folders a release player has beside BattleTech.exe. Anything else that ships gets a warning.
+        // Loose files and folders a release player has beside BattleTech.exe (Unity 6 Mono and Unity 7 CoreCLR). Anything else that ships gets a warning.
         static readonly string[] KnownTop = { "BattleTech.exe", "UnityPlayer.dll", "UnityCrashHandler64.exe", "steam_appid.txt", "dstorage.dll",
-            "dstoragecore.dll", "D3D12", "MonoBleedingEdge", "BattleTech_Data", "ModSupport", "NVUnityPlugin.dll", "nvngx_dlss.dll" };
+            "dstoragecore.dll", "D3D12", "MonoBleedingEdge", "CoreCLR", "Managed", "UnityClrProfiler.dll",
+            "concrt140.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll", "msvcp140_codecvt_ids.dll",
+            "vcruntime140.dll", "vcruntime140_1.dll", "vcruntime140_threads.dll",
+            "BattleTech_Data", "ModSupport", "NVUnityPlugin.dll", "nvngx_dlss.dll" };
 
         public static PlayerInfo Player(string dir)
         {
@@ -118,6 +122,7 @@ namespace ReleaseGate
             if (!File.Exists(Path.Combine(dir, "BattleTech.exe"))) { p.Problem = "No BattleTech.exe here. Build the player with that exe name (README, Package a release)."; return p; }
             if (!Directory.Exists(Path.Combine(dir, "BattleTech_Data"))) { p.Problem = "No BattleTech_Data folder beside BattleTech.exe."; return p; }
             p.NeedsAppId = !Gate.HasAppId(dir);
+            p.IsCoreClr = Directory.Exists(Path.Combine(dir, "CoreCLR"));
             string root = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
             foreach (string f in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
             {
@@ -399,7 +404,7 @@ namespace ReleaseGate
             _fingerprint.Click += (s, e) => AddFingerprint();
             _pack.Click += (s, e) => DoPack();
             _testInstall.Click += (s, e) => TestInstall(_package.Text.Trim(), _testDest.Text.Trim());
-            _openSetup.Click += (s, e) => Launch(Path.Combine(_package.Text.Trim(), "BattleTechUCUSetup.exe"), "");
+            _openSetup.Click += (s, e) => { string p = _package.Text.Trim(); Launch(Path.Combine(p, Remote.InstallerNameFor(Gate.IsU7Package(p))), ""); };
             _startGame.Click += (s, e) => { if (LeaseAllowsBoot()) Launch(Path.Combine(_testDest.Text.Trim(), "BattleTech.exe"), ""); };
             return page;
         }
@@ -563,9 +568,9 @@ namespace ReleaseGate
         // Notes open with what a player needs, then carry the selected release's CHANGELOG.md section.
         internal static string DefaultNotes(string version, string changelogPath = null)
         {
-            string text = "You need two things: the BattleTech UCU launcher (download BattleTechUCUSetup.exe below) and BATTLETECH itself, installed through Steam or GOG. " +
-                "The launcher finds your copy, installs UCU to a new folder beside it and starts the game; your own BATTLETECH isn't changed. " +
-                "To update, run the launcher again: it keeps a copy of itself in your install folder as BattleTech UCU Launcher.exe. (The \"Source code\" archives aren't needed. Windows SmartScreen may warn because the launcher isn't signed yet.)";
+            string text = "You need two things: the BattleTech UCU launcher (download BattleTechUCUSetup.exe below) and a Steam or GOG install of BATTLETECH. " +
+                "The launcher finds your copy and uses it to install UCU to a new folder. No changes are made to your existing BATTLETECH installation. " +
+                "To update, run the launcher again: it keeps a copy of itself in your install folder as BattleTech UCU Launcher.exe.";
             string section = ChangelogSection(PublicChangelog(changelogPath), version);
             text = section.Length == 0 ? text : text + "\r\n\r\n" + section;
             // GitHub's Contributors list on a release page is the accounts @mentioned in its notes, so a release that credits
@@ -710,6 +715,11 @@ namespace ReleaseGate
                 if (c == Good) c = Warn;
             }
             if (p.Version != null) s.Append(" Build version " + p.Version + ".");
+            if (p.IsCoreClr)
+            {
+                s.Append(" Unity 7 CoreCLR player (Pre-release ticked; uses " + Gate.U7VaultName + " and " + Remote.U7InstallerName + ").");
+                _pre.Checked = true;
+            }
             Show(_playerNote, s.ToString(), c);
             if (p.Version != null && (!_versionEdited || _version.Text.Trim().Length == 0))
             {
@@ -729,7 +739,12 @@ namespace ReleaseGate
 
         static bool HasPackage(string dir)
         {
-            try { return dir.Length > 0 && File.Exists(Path.Combine(dir, Gate.VaultName)) && File.Exists(Path.Combine(dir, "BattleTechUCUSetup.exe")); }
+            try
+            {
+                if (dir.Length == 0) return false;
+                bool u7 = Gate.IsU7Package(dir);
+                return File.Exists(Path.Combine(dir, Gate.VaultNameFor(u7))) && File.Exists(Path.Combine(dir, Remote.InstallerNameFor(u7)));
+            }
             catch (ArgumentException) { return false; }
         }
 
@@ -850,20 +865,22 @@ namespace ReleaseGate
         /// <summary>The release-notes sentence for the GOG manifest, or "" when the package takes no GOG installs.</summary>
         internal static string GogManifestLine(string assets)
         {
-            string f = Path.Combine(assets, PublicManifest.GogFileName);
-            return File.Exists(f) ? " GOG installs: " + PublicManifest.GogFileName + ", SHA-256 " + PublicManifest.Sha256Of(File.ReadAllBytes(f)) + "." : "";
+            string name = PublicManifest.GogFileNameForUnity7(Gate.IsU7Package(assets));
+            string f = Path.Combine(assets, name);
+            return File.Exists(f) ? " GOG installs: " + name + ", SHA-256 " + PublicManifest.Sha256Of(File.ReadAllBytes(f)) + "." : "";
         }
 
         internal static List<string> AssetFiles(string dir)
         {
-            // Upload order. The installer only takes a release that has package.vault, so it goes last: a release whose
+            // Upload order. The installer only takes a release that has its vault, so it goes last: a release whose
             // upload stopped part way is passed over rather than installed with parts missing.
+            bool u7 = Gate.IsU7Package(dir);
             var l = AssetParts(dir);
-            l.Add(Path.Combine(dir, Remote.InstallerName));
-            l.Add(Path.Combine(dir, PublicManifest.FileName));
-            l.Add(Path.Combine(dir, PublicManifest.GogFileName));
+            l.Add(Path.Combine(dir, Remote.InstallerNameFor(u7)));
+            l.Add(Path.Combine(dir, PublicManifest.FileNameForUnity7(u7)));
+            l.Add(Path.Combine(dir, PublicManifest.GogFileNameForUnity7(u7)));
             l.Add(Path.Combine(dir, VerifyScript));
-            l.Add(Path.Combine(dir, Gate.VaultName));
+            l.Add(Path.Combine(dir, Gate.VaultNameFor(u7)));
             return l.Where(File.Exists).ToList();
         }
 
@@ -974,7 +991,7 @@ namespace ReleaseGate
             string masterFile = _master.Text.Trim(), unlockUrl = _unlockUrl.Text.Trim();
             // An earlier package to reuse. A folder that has gone is skipped with a note, so deleting the old package never blocks a pack.
             string previous = _previous.Text.Trim();
-            if (previous.Length > 0 && !File.Exists(Path.Combine(previous, Gate.VaultName)))
+            if (previous.Length > 0 && !File.Exists(Path.Combine(previous, Gate.VaultName)) && !Gate.IsU7Package(previous))
             {
                 Log("Previous package not found at " + previous + ": packing everything.");
                 previous = "";
@@ -1006,7 +1023,7 @@ namespace ReleaseGate
 
         void TestInstall(string source, string dest)
         {
-            string setup = Path.Combine(source, "BattleTechUCUSetup.exe"), retail = Installer.TidyRetail(_retail.Text);
+            string setup = Path.Combine(source, Remote.InstallerNameFor(Gate.IsU7Package(source))), retail = Installer.TidyRetail(_retail.Text);
             dest = Path.GetFullPath(dest);
             // A package that needs the unlock server is unlocked here with its share, so a test install needs no server.
             VaultLock lk = LockOf(source);
@@ -1071,7 +1088,7 @@ namespace ReleaseGate
 
         internal static VaultLock LockOf(string dir)
         {
-            string v = Path.Combine(dir ?? "", Gate.VaultName);
+            string v = Path.Combine(dir ?? "", Gate.VaultNameFor(Gate.IsU7Package(dir)));
             try
             {
                 if (!File.Exists(v)) return null;
@@ -1083,12 +1100,13 @@ namespace ReleaseGate
         /// <summary>Why this folder's package must not go to a public release, or null. Only a locked v4 vault may (key separation).</summary>
         internal static string PublishProblem(string dir)
         {
+            string vaultName = Gate.VaultNameFor(Gate.IsU7Package(dir));
             var head = new byte[8];
             try
             {
-                using (var f = new FileStream(Path.Combine(dir ?? "", Gate.VaultName), FileMode.Open, FileAccess.Read, FileShare.Read)) f.Read(head, 0, head.Length);
+                using (var f = new FileStream(Path.Combine(dir ?? "", vaultName), FileMode.Open, FileAccess.Read, FileShare.Read)) f.Read(head, 0, head.Length);
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { return "The package's " + Gate.VaultName + " can't be read: " + e.Message; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { return "The package's " + vaultName + " can't be read: " + e.Message; }
             if (!Gate.IsV4Vault(head)) return "This package's vault isn't the current format (v4). Pack it again with the tools of this build.";
             if (LockOf(dir) == null) return "This package needs no access code, and GitHub releases are public. Pack it with the unlock server.";
             return null;
@@ -1320,20 +1338,25 @@ namespace ReleaseGate
                 foreach (string f in ours) File.Delete(f);
             }
             long total = Directory.EnumerateFiles(Path.Combine(package, "data"), "*.pak").Sum(f => new FileInfo(f).Length), done = 0;
+            bool u7 = Gate.IsU7Package(package);
+            string setupName = Remote.InstallerNameFor(u7);
+            string vaultName = Gate.VaultNameFor(u7);
+            string manifestName = PublicManifest.FileNameForUnity7(u7);
+            string gogManifestName = PublicManifest.GogFileNameForUnity7(u7);
             // This tool's own installer reads data parts; one in a package packed before parts existed doesn't. The vault format is the same.
-            string setup = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "BattleTechUCUSetup.exe");
+            string setup = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, setupName);
             if (!File.Exists(setup))
             {
-                MessageBox.Show(this, "BattleTechUCUSetup.exe must sit beside this tool. Run build.ps1 -Deploy <folder>.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, setupName + " must sit beside this tool. Run build.ps1 -Deploy <folder>.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             RunJob("Preparing GitHub assets", token =>
             {
                 Directory.CreateDirectory(outDir);
-                File.Copy(setup, Path.Combine(outDir, "BattleTechUCUSetup.exe"));
-                File.Copy(Path.Combine(package, Gate.VaultName), Path.Combine(outDir, Gate.VaultName));
+                File.Copy(setup, Path.Combine(outDir, setupName));
+                File.Copy(Path.Combine(package, vaultName), Path.Combine(outDir, vaultName));
                 // The public manifest, and the script that checks an install against it, go up in the clear.
-                foreach (string m in new[] { PublicManifest.FileName, PublicManifest.GogFileName })
+                foreach (string m in new[] { manifestName, gogManifestName })
                     if (File.Exists(Path.Combine(package, m))) File.Copy(Path.Combine(package, m), Path.Combine(outDir, m));
                 string verify = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, VerifyScript);
                 if (File.Exists(verify)) File.Copy(verify, Path.Combine(outDir, VerifyScript));
@@ -1410,18 +1433,27 @@ namespace ReleaseGate
                 MessageBox.Show(this, problem + " Then prepare assets again.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            // Data release: the parts, the installer (for an older installer that must hand on) and package.vault, last.
+            bool u7 = Gate.IsU7Package(assets);
+            if (u7 && !pre)
+            {
+                MessageBox.Show(this, "Unity 7 packages (" + Gate.U7VaultName + ") must be uploaded as Pre-release so regular launchers never offer them as updates. Tick Pre-release first.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            string setupName = Remote.InstallerNameFor(u7);
+            string manifestName = PublicManifest.FileNameForUnity7(u7);
+            string gogManifestName = PublicManifest.GogFileNameForUnity7(u7);
+            // Data release: the parts, the installer (for an older installer that must hand on) and the vault, last.
             // Main release: the installer only, so its page shows players the one file they need.
             List<string> files = AssetFiles(assets);
             // Main release: the installer, plus the public manifest and verify.ps1 so anyone can see what the release installs.
-            var exeOnly = files.Where(f => new[] { Remote.InstallerName, PublicManifest.FileName, PublicManifest.GogFileName, VerifyScript }
+            var exeOnly = files.Where(f => new[] { setupName, manifestName, gogManifestName, VerifyScript }
                 .Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)).ToList();
-            string manifestFile = Path.Combine(assets, PublicManifest.FileName);
+            string manifestFile = Path.Combine(assets, manifestName);
             string manifestLine = null;
             if (File.Exists(manifestFile))
-                manifestLine = "Public manifest: " + PublicManifest.FileName + ", SHA-256 " + PublicManifest.Sha256Of(File.ReadAllBytes(manifestFile)) +
+                manifestLine = "Public manifest: " + manifestName + ", SHA-256 " + PublicManifest.Sha256Of(File.ReadAllBytes(manifestFile)) +
                     ". It lists every file this release installs, with SHA-512 and origin; check an install with " + VerifyScript + " or the installer's Verify install.";
-            else if (MessageBox.Show(this, "This package has no public manifest (" + PublicManifest.FileName + "): it was packed before manifests existed. " +
+            else if (MessageBox.Show(this, "This package has no public manifest (" + manifestName + "): it was packed before manifests existed. " +
                     "Pack it again to publish one. Upload without it?", Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
             if (manifestLine != null) manifestLine += GogManifestLine(assets);
@@ -1433,7 +1465,7 @@ namespace ReleaseGate
             var sent = new long[1];
             string current = "";
             string masterFile = _master.Text.Trim();
-            string dataBody = "Package data for " + name + ". Players: download BattleTechUCUSetup.exe from https://github.com/" + mainName + "/releases instead; " +
+            string dataBody = "Package data for " + name + ". Players: download " + setupName + " from https://github.com/" + mainName + "/releases instead; " +
                 "it downloads these files itself.";
             RunJob("Uploading to GitHub " + tag, token =>
             {
@@ -1441,7 +1473,7 @@ namespace ReleaseGate
                 // Players run only the installer, so it must be the one the public repository's CI built and attested
                 // (SCOPE.md extension 8, ci/installer.yml). The build is reproducible, so this tool's own build of the
                 // published commit passes; anything else is refused.
-                string setupFile = Path.Combine(assets, Remote.InstallerName);
+                string setupFile = Path.Combine(assets, setupName);
                 string setupSha;
                 using (var h = Gate.NewSha()) using (var f = File.OpenRead(setupFile)) setupSha = Gate.Hex(h.ComputeHash(f));
                 if (!main.HasAttestation(setupSha))
@@ -1450,8 +1482,8 @@ namespace ReleaseGate
                         "and prepare assets again. Nothing was uploaded.");
                 Log("Installer SHA-256 " + setupSha + " is attested by " + mainName + "'s CI.");
                 int uploaded = 0, skipped = 0;
-                var d = GitHubReleases.UploadRelease(data, dataName, tag, name, dataBody, draft, pre, files, sent, fn => current = fn, token, ref uploaded, ref skipped, mainName, Log);
-                var m = GitHubReleases.UploadRelease(main, mainName, tag, name, body, draft, pre, exeOnly, sent, fn => current = fn, token, ref uploaded, ref skipped, mainName, Log);
+                var d = GitHubReleases.UploadRelease(data, dataName, tag, name, dataBody, draft, pre, files, sent, fn => current = fn, token, ref uploaded, ref skipped, mainName, Log, pre);
+                var m = GitHubReleases.UploadRelease(main, mainName, tag, name, body, draft, pre, exeOnly, sent, fn => current = fn, token, ref uploaded, ref skipped, mainName, Log, pre);
                 // A release made earlier keeps its notes; it still gets this package's manifest line.
                 if (manifestLine != null && !((m["body"] as string) ?? "").Contains(manifestLine))
                 {

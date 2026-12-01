@@ -278,7 +278,7 @@ namespace ReleaseGate
 #if UCU_MAC
                         c.Problem = "This package can't be read. It may need a newer version of this tool, or be damaged: download the tool or the package again.";
 #else
-                        c.Problem = "This package can't be read. It may need a newer installer: run the BattleTechUCUSetup.exe that came with it, or download the package again.";
+                        c.Problem = "This package can't be read. It may need a newer installer: run the " + global::ReleaseGate.Remote.InstallerName + " that came with it, or download the package again.";
 #endif
                         return c;
                     }
@@ -1056,26 +1056,37 @@ namespace ReleaseGate
 
         /// <summary>
         /// Turns mod support on or off after an install. On copies the loader beside the exe, replacing any other copy (BTA's
-        /// installer leaves ModTek's Doorstop there, which crashes on D3D12). Off removes only files identical to ModSupport's,
-        /// and remembers the choice. Null when the release has no ModSupport folder.
+        /// installer leaves ModTek's Doorstop there, which crashes on D3D12), and when the release bundles universal ModTek
+        /// (ModSupport\ModTek, e.g. Unity 7 CoreCLR) installs it into Mods\ModTek as a real folder. Off removes only loader
+        /// files identical to ModSupport's, and remembers the choice. Null when the release has no ModSupport files.
         /// </summary>
         public static string ApplyMods(string dest, bool on)
         {
             string src = Path.Combine(dest, "ModSupport");
-            if (!ModLoaderFiles.All(f => File.Exists(Path.Combine(src, f)))) return null;
+            bool hasLoader = ModLoaderFiles.All(f => File.Exists(Path.Combine(src, f)));
+            string bundledModTek = Path.Combine(src, "ModTek");
+            bool hasBundledModTek = File.Exists(Path.Combine(bundledModTek, "lib", "ModTek.Preloader.dll"));
+            if (!hasLoader && !hasBundledModTek) return null;
             string off = Path.Combine(dest, ModsOffName);
             try
             {
                 if (on)
                 {
-                    foreach (string f in ModLoaderFiles) File.Copy(Path.Combine(src, f), Path.Combine(dest, f), true);
+                    foreach (string f in ModLoaderFiles)
+                    {
+                        string from = Path.Combine(src, f);
+                        if (File.Exists(from)) File.Copy(from, Path.Combine(dest, f), true);
+                    }
+                    if (hasBundledModTek) InstallBundledModTek(bundledModTek, Path.Combine(dest, "Mods", "ModTek"));
                     if (File.Exists(off)) File.Delete(off);
-                    return "Mod support is on: ModTek mods in the Mods folder load when the game starts.";
+                    return hasBundledModTek
+                        ? "Mod support is on: universal ModTek (CoreCLR) is installed in Mods\\ModTek."
+                        : "Mod support is on: ModTek mods in the Mods folder load when the game starts.";
                 }
                 foreach (string f in ModLoaderFiles)
                 {
-                    string target = Path.Combine(dest, f);
-                    if (File.Exists(target) && File.ReadAllBytes(target).SequenceEqual(File.ReadAllBytes(Path.Combine(src, f)))) File.Delete(target);
+                    string from = Path.Combine(src, f), target = Path.Combine(dest, f);
+                    if (File.Exists(from) && File.Exists(target) && File.ReadAllBytes(target).SequenceEqual(File.ReadAllBytes(from))) File.Delete(target);
                 }
                 File.WriteAllText(off, "Mod support was turned off in the installer. Run the installer with it ticked to turn it on.\r\n");
                 return "Mod support is off.";
@@ -1083,6 +1094,22 @@ namespace ReleaseGate
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 return "Mod support couldn't be changed: " + e.Message;
+            }
+        }
+
+        static void InstallBundledModTek(string srcDir, string dstDir)
+        {
+            if (Directory.Exists(dstDir) && (File.GetAttributes(dstDir) & FileAttributes.ReparsePoint) != 0)
+                Directory.Delete(dstDir);
+            string root = Path.GetFullPath(srcDir).TrimEnd('\\') + "\\";
+            foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+            {
+                string rel = file.Substring(root.Length);
+                string dst = Path.Combine(dstDir, rel);
+                // Keep a player's own ModTek config.json when updating.
+                if (string.Equals(rel, "config.json", StringComparison.OrdinalIgnoreCase) && File.Exists(dst)) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                File.Copy(file, dst, true);
             }
         }
 

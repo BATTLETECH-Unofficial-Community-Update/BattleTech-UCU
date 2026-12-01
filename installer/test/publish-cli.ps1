@@ -150,6 +150,113 @@ try {
     Case 'Mac publish makes the data public and leaves the Windows page as it was' ($r.Code -eq 0 -and -not $macD.draft -and -not $macM.draft -and -not $macM.prerelease -and $macM.assets.Count -eq 6) $r.Out
     Case 'Mac publish prunes only mac-data at keep 6' ($r.Code -eq 0 -and $macOld.assets.Count -eq 2 -and $winOld.assets.Count -eq 6 -and $macD.assets.Count -eq 3) $r.Out
 
+    # Prerelease cap: 6 regular published releases + 4 published prereleases + 1 draft prerelease.
+    # Prereleases never count against the 6 regular limit, and older prereleases beyond 2 are deleted.
+    function SeedPrerelease($repo, $tag, [string[]]$names, [bool]$draft = $false) {
+        $r = Invoke-RestMethod "$api/repos/$repo/releases" -Method Post -Headers $h -ContentType 'application/json' -Body (@{ tag_name = $tag; name = $tag; body = 'pre'; draft = $draft; prerelease = $true } | ConvertTo-Json)
+        $up = $r.upload_url -replace '\{.*\}$', ''
+        foreach ($n in $names) { Invoke-RestMethod "$up`?name=$n" -Method Post -Headers $h -ContentType 'application/octet-stream' -InFile (Join-Path $assets $n) | Out-Null }
+    }
+    foreach ($i in 1..6) { SeedPublished 'T/pre-data' ("r{0:D2}" -f $i) $all }
+    foreach ($i in 1..4) { SeedPrerelease 'T/pre-data' ("u7-p{0:D2}" -f $i) $all $false; SeedPrerelease 'T/pre-main' ("u7-p{0:D2}" -f $i) $main $false }
+    SeedPrerelease 'T/pre-data' 'u7-draft' $all $true
+    $r = Run @('prune', '--data-repo', 'T/pre-data', '--main-repo', 'T/pre-main', '--token', $token)
+    $pdList = Invoke-RestMethod "$api/repos/T/pre-data/releases?page=1" -Headers $h
+    $pmList = Invoke-RestMethod "$api/repos/T/pre-main/releases?page=1" -Headers $h
+    $pdTags = @($pdList | ForEach-Object { $_.tag_name })
+    $pmTags = @($pmList | ForEach-Object { $_.tag_name })
+    $regUntouched = @($pdList | Where-Object { $_.tag_name -like 'r*' -and $_.assets.Count -eq 6 }).Count -eq 6
+    Case 'prereleases do not count against the 6 regular limit and delete past 2' ($r.Code -eq 0 -and $regUntouched -and
+        ($pdTags -contains 'u7-p03') -and ($pdTags -contains 'u7-p04') -and ($pdTags -notcontains 'u7-p01') -and ($pdTags -notcontains 'u7-p02') -and
+        ($pdTags -contains 'u7-draft') -and
+        ($pmTags -contains 'u7-p03') -and ($pmTags -contains 'u7-p04') -and ($pmTags -notcontains 'u7-p01') -and ($pmTags -notcontains 'u7-p02')) ("code=$($r.Code) reg=$regUntouched pd=[$($pdTags -join ',')] pm=[$($pmTags -join ',')] out=$($r.Out)")
+
+    # Regular launcher update check (Remote.Newest) ignores prereleases even when newer and carrying package.vault or package-u7.vault.
+    Add-Type -AssemblyName System.Web.Extensions
+    $binDir = Split-Path -Parent $Exe
+    $asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $binDir 'BattleTechUCUSetup.exe')))
+    $newest = $asm.GetType('ReleaseGate.Remote').GetMethod('Newest', [Reflection.BindingFlags]'NonPublic,Static')
+    $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $feed = '[
+        {"tag_name":"v2.3.11-4B","draft":false,"prerelease":false,"published_at":"2026-11-29T00:00:00Z","assets":[{"name":"package.vault"}]},
+        {"tag_name":"v3.0.0-1A-u7","draft":false,"prerelease":true,"published_at":"2026-11-30T12:00:00Z","assets":[{"name":"package.vault"}]},
+        {"tag_name":"v3.0.0-2A-u7","draft":false,"prerelease":true,"published_at":"2026-11-30T14:00:00Z","assets":[{"name":"package-u7.vault"}]}
+    ]'
+    $picked = $newest.Invoke($null, @(, $ser.DeserializeObject($feed)))
+    Case 'Remote.Newest skips prereleases with package.vault or package-u7.vault' ($picked -ne $null -and $picked['tag_name'] -eq 'v2.3.11-4B') ($picked | ConvertTo-Json)
+
+    # Unity 7 launcher (BattleTechUCUSetup-u7.exe): picks newest package-u7.vault prerelease, ignores regular Unity 6 releases,
+    # removes Graphics API / DLSS / Mods, defaults to D3D12 split jobs, and isolates install/settings paths.
+    $u7Asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $binDir 'BattleTechUCUSetup-u7.exe')))
+    $u7Newest = $u7Asm.GetType('ReleaseGate.Remote').GetMethod('Newest', [Reflection.BindingFlags]'NonPublic,Static')
+    $u7Picked = $u7Newest.Invoke($null, @(, $ser.DeserializeObject($feed)))
+    Case 'U7 launcher Remote.Newest picks newest package-u7.vault prerelease and ignores U6' ($u7Picked -ne $null -and $u7Picked['tag_name'] -eq 'v3.0.0-2A-u7') ($u7Picked | ConvertTo-Json)
+
+    $u7SettingsT = $u7Asm.GetType('ReleaseGate.LauncherSettings')
+    $u7LauncherT = $u7Asm.GetType('ReleaseGate.Launcher')
+    $u7FormT = $u7Asm.GetType('ReleaseGate.SetupForm')
+    $sDef = [Activator]::CreateInstance($u7SettingsT)
+    $sDef.GraphicsApi = 'd3d11'; $sDef.Dlss = 'dlaa'; $sDef.AiThinking = 30; $sDef.ExtraArgs = ''
+    $argsDef = $u7LauncherT.GetMethod('GameArguments').Invoke($null, @($sDef))
+    $sOvr = [Activator]::CreateInstance($u7SettingsT)
+    $sOvr.AiThinking = 20; $sOvr.ExtraArgs = '-force-d3d11 -screen-fullscreen 0'
+    $argsOvr = $u7LauncherT.GetMethod('GameArguments').Invoke($null, @($sOvr))
+    Case 'U7 launcher GameArguments defaults to D3D12 split jobs, drops DLSS/API selector, keeps ai-thinking' ($argsDef -eq '-force-d3d12 -force-gfx-jobs split -ai-thinking=30' -and $argsOvr -eq '-ai-thinking=20 -force-d3d11 -screen-fullscreen 0') "def='$argsDef' ovr='$argsOvr'"
+
+    $u7RetailMock = Join-Path $work 'BATTLETECH'
+    $u7Dest = $u7FormT.GetMethod('DefaultDest').Invoke($null, @($u7RetailMock))
+    $u7Folder = $u7SettingsT.GetProperty('Folder').GetValue($null)
+    $u7ExeName = $u7LauncherT.GetField('FileName').GetValue($null)
+    Case 'U7 launcher isolates DefaultDest, settings folder, and launcher exe name' ($u7Dest -eq (Join-Path $work 'BATTLETECH-UCU-U7') -and $u7Folder.EndsWith('\BattleTechUCU-U7') -and $u7ExeName -eq 'BattleTech UCU Unity 7 Launcher.exe') "dest='$u7Dest' folder='$u7Folder' exe='$u7ExeName'"
+
+    # U7 launcher Mod support installs bundled universal CoreCLR ModTek from ModSupport\ModTek into Mods\ModTek.
+    $u7InstT = $u7Asm.GetType('ReleaseGate.Installer')
+    $u7ModDir = Join-Path $work 'u7-mod-install'
+    New-Item -ItemType Directory -Force (Join-Path $u7ModDir 'ModSupport\ModTek\lib\net10') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $u7ModDir 'ModSupport\winhttp.dll'), 'doorstop-stub')
+    [IO.File]::WriteAllText((Join-Path $u7ModDir 'ModSupport\doorstop_config.ini'), "target_assembly=Mods\ModTek\lib\ModTek.Preloader.dll`r`n")
+    [IO.File]::WriteAllText((Join-Path $u7ModDir 'ModSupport\ModTek\lib\ModTek.Preloader.dll'), 'preloader-stub')
+    [IO.File]::WriteAllText((Join-Path $u7ModDir 'ModSupport\ModTek\lib\net10\ModTek.Preloader.Platform.CoreCLR.dll'), 'coreclr-stub')
+    $applyOn = $u7InstT.GetMethod('ApplyMods').Invoke($null, [object[]]@([string]$u7ModDir, [bool]$true))
+    $applyOff = $u7InstT.GetMethod('ApplyMods').Invoke($null, [object[]]@([string]$u7ModDir, [bool]$false))
+    Case 'U7 ApplyMods installs universal CoreCLR ModTek from ModSupport\ModTek and toggles loader cleanly' (
+        $applyOn -match 'universal ModTek \(CoreCLR\)' -and
+        (Test-Path (Join-Path $u7ModDir 'Mods\ModTek\lib\ModTek.Preloader.dll')) -and
+        (Test-Path (Join-Path $u7ModDir 'Mods\ModTek\lib\net10\ModTek.Preloader.Platform.CoreCLR.dll')) -and
+        $applyOff -eq 'Mod support is off.' -and
+        -not (Test-Path (Join-Path $u7ModDir 'winhttp.dll')) -and
+        (Test-Path (Join-Path $u7ModDir '.ucu-mods-off'))) "on='$applyOn' off='$applyOff'"
+
+    # Unity 7 package-u7.vault release guard: upload refuses without --prerelease, publishes with make_latest=false when prerelease.
+    $u7Assets = Join-Path $work 'u7-assets'
+    New-Item -ItemType Directory -Force $u7Assets | Out-Null
+    $u7VaultStream = New-Object IO.MemoryStream; $u7VaultWriter = New-Object IO.BinaryWriter($u7VaultStream)
+    $u7VaultWriter.Write([Text.Encoding]::ASCII.GetBytes('BTU6GAR4')); $u7VaultWriter.Write($true); $u7VaultWriter.Write((New-Object byte[] 16))
+    $u7VaultWriter.Write('http://127.0.0.1:1'); $u7VaultWriter.Flush()
+    [IO.File]::WriteAllBytes((Join-Path $u7Assets 'package-u7.vault'), $u7VaultStream.ToArray())
+    $u7VaultWriter.Dispose(); $u7VaultStream.Dispose()
+    [IO.File]::WriteAllText((Join-Path $u7Assets 'ucu-manifest-u7.tsv'), "# synthetic u7 manifest`n")
+    Copy-Item (Join-Path $binDir 'BattleTechUCUSetup-u7.exe') (Join-Path $u7Assets 'BattleTechUCUSetup-u7.exe')
+    Copy-Item (Join-Path $assets 'verify.ps1') (Join-Path $u7Assets 'verify.ps1')
+    Copy-Item (Join-Path $assets 'BattleTechUCU-T-data-01.zip') (Join-Path $u7Assets 'BattleTechUCU-u7-data-01.zip')
+    $r = Run @('upload', '--assets', $u7Assets, '--repo', 'T/u7main', '--data-repo', 'T/u7data', '--token', $token, '--master-secret', $master, '--tag', 'v3.0.0-u7', '--name', 'U7', '--label', 'u7')
+    Case 'U7 upload refuses package-u7.vault without --prerelease' ($r.Code -eq 1 -and $r.Out -match 'must be uploaded with --prerelease') $r.Out
+
+    # Publish a seeded U7 prerelease (package-u7.vault only, no package.vault) and confirm it publishes with make_latest=false.
+    function SeedU7($repo, $tag, [string[]]$names) {
+        $r = Invoke-RestMethod "$api/repos/$repo/releases" -Method Post -Headers $h -ContentType 'application/json' -Body (@{ tag_name = $tag; name = $tag; body = 'u7'; draft = $true; prerelease = $true; make_latest = 'false' } | ConvertTo-Json)
+        $up = $r.upload_url -replace '\{.*\}$', ''
+        foreach ($n in $names) { Invoke-RestMethod "$up`?name=$n" -Method Post -Headers $h -ContentType 'application/octet-stream' -InFile (Join-Path $u7Assets $n) | Out-Null }
+    }
+    SeedU7 'T/u7data' 'v3.0.0-u7' @('BattleTechUCU-u7-data-01.zip', 'BattleTechUCUSetup-u7.exe', 'ucu-manifest-u7.tsv', 'verify.ps1', 'package-u7.vault')
+    SeedU7 'T/u7main' 'v3.0.0-u7' @('BattleTechUCUSetup-u7.exe', 'ucu-manifest-u7.tsv', 'verify.ps1')
+    $r = Run @('verify', '--assets', $u7Assets, '--repo', 'T/u7main', '--data-repo', 'T/u7data', '--token', $token, '--tag', 'v3.0.0-u7')
+    Case 'U7 verify checks package-u7.vault and BattleTechUCUSetup-u7.exe' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 8 assets') $r.Out
+    $r = Run @('publish', '--repo', 'T/u7main', '--data-repo', 'T/u7data', '--token', $token, '--tag', 'v3.0.0-u7')
+    $u7d = (Invoke-RestMethod "$api/repos/T/u7data/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7' }
+    $u7m = (Invoke-RestMethod "$api/repos/T/u7main/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7' }
+    Case 'U7 publish accepts package-u7.vault prerelease and keeps make_latest=false' ($r.Code -eq 0 -and -not $u7d.draft -and -not $u7m.draft -and $u7d.prerelease -and $u7m.prerelease -and $u7m.make_latest -eq 'false' -and -not ($u7d.assets.name -contains 'package.vault')) $r.Out
+
     $env:BTUCU_GITHUB_API = 'https://example.invalid/repos/'
     $r = Run (@('check') + $common + @('--tag', 'vT'))
     Case 'refuses a non-local API override' ($r.Code -eq 1 -and $r.Out -match 'must be a local stand-in') $r.Out

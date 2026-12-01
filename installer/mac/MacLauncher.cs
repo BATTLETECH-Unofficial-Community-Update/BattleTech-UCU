@@ -162,7 +162,7 @@ namespace ReleaseGate
         /// <summary>The game's arguments: the AI's think time (patch 226) and the player's extra options. No graphics API: Metal only.</summary>
         public static List<string> GameArguments(LauncherSettings s)
         {
-            var l = new List<string> { "-ai-thinking=" + (s.AiThinking == 30 ? 30 : 20) };
+            var l = new List<string> { "-ai-thinking=" + (s.AiThinking == 20 ? 20 : 30) };
             l.AddRange(Split(s.ExtraArgs));
             return l;
         }

@@ -42,11 +42,11 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 ## Current Release
 
 <!-- release-version -->
-**Version 2.3.11-4B** (more simply: UCU Beta 4.11). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
+**Version 2.3.12-4B** (more simply: UCU Beta 4.12). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
 
 - **2**: Major release: 2.0 is defined as Unity 6-built feature parity with retail and its DLC along with bugfixes, optimizations, and the multiplayer changes below. When a Unity 7 build is released, it will be 3.0.
 - **3**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
-- **11**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
+- **12**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
 - **4B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 4' in this example)
 <!-- /release-version -->
 
@@ -76,12 +76,11 @@ Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.c
 
 ## Headline Features and Bugfixes
 
-- **Campaign/Career multiplayer.** Retail multiplayer is skirmish-only and relied on multiplayer servers long since sunset (without mods). In 2.x, career and campaign mode support the host inviting up to three other players and assigning permissions for each guest (mech bay, store, hiring, barracks, etc). Everyone sees the Argo, and each player controls the 'Mechs assigned to them. On a mission with fewer 'Mechs than players, anyone not assigned to a 'mech is an observer. On Steam and GOG installs the host can invite friends from the game (GOG co-op is new; see Known Issues), and the host's *Speed up combat* setting and the fast-forward key now work for everyone in a co-op contract.
-- **Faster loading.** Saves load between 25 and 50 percent faster.
-- **Retail bugs fixed.** Mechs spawning on non-routable tiles, multiplayer deadlocks, mortar strikes that lost their targets or fired twice on other players' screens, and more.
+- **Campaign/Career multiplayer.** Career and campaign mode support the host inviting up to three other players and assigning permissions for each guest (mech bay, store, hiring, barracks, etc). Everyone sees the Argo, and each player controls the 'Mechs assigned to them. On a mission with fewer 'Mechs than players, anyone not assigned to a 'mech is an observer. 
+- **Faster loading and turn processing.** Saves load between 25 and 50 percent faster. AI thinking time is improved.
+- **Retail bugs fixed.** Mechs spawning on non-routable tiles, loud Battlearmor sounds on modpacks, multiplayer deadlocks, mortar strikes that lost their targets or fired twice on other players' screens, and more.
 - **Modpack Compatibility Adapters.** UCU supports ModTek and adapts existing mods to Unity 6 and co-op MP support on-the-fly, and in some instances, fixes longstanding issues like Battle armor sounds. ModTek and Harmony mods run as they are. BTA, BEX:T, Hyades Rim, and xAI are supported (RogueTech pending)
-- **Direct3D 12 with multicore rendering.** The launcher starts the game on Direct3D 12 with multi-core rendering by default, spreading the rendering work across several CPU cores; its *Settings* tab has a *DirectX 11* choice if you want retail's API. Starting the game with `-force-d3d12` by hand gives Direct3D 12 on one rendering thread. In one measurement, multi-core rendering was faster than DirectX 11 and plain Direct3D 12 was about level with it. The [CHANGELOG](CHANGELOG.md) has the figures.
-- **Paradox Online Services.** Paradox accounts work as in retail. Some analysis telemetry (app launch, hardware info) is sent to Paradox in retail; we disabled the telemetry Paradox was rejecting.
+- **Direct3D 12 with multicore rendering.** The launcher starts the game on Direct3D 12 with multi-core rendering by default, spreading the rendering work across several CPU cores.
 
 See the [CHANGELOG](CHANGELOG.md) for the full list.
 
@@ -103,18 +102,19 @@ Updates to BT-UCU will update the installed folder in place. To uninstall, simpl
 
 From 2.1.0-2B, UCU runs mods through ModTek. The big mod packs have their own installers, which need retail BATTLETECH 1.9.1 and won't install onto UCU, so you install a pack on retail as usual and then link it across from UCU's launcher.
 
-![Mod packs: BTAU, BEX:T and Hyades Rim are supported with a check mark; RogueTech is pending.](docs/mod-packs.svg)
+![Mod packs: BTAU, BEX:T, Hyades Rim and XAI are supported with a check mark; RogueTech is pending.](docs/mod-packs.svg)
 
-UCU supports BattleTech Advanced (BTAU), BattleTech Extended: Tactics (BEX:T), Hyades Rim, and xAI. RogueTech support is pending: it loads part of the way on UCU, but its own launcher is required to run it (see the table). If you encounter an issue with any of the modpacks, report it here rather than to the modpack maintainers, unless you can reproduce the same issue without UCU.
+UCU supports BattleTech Advanced (BTAU), BattleTech Extended: Tactics (BEX:T), Hyades Rim, and XAI. RogueTech support is pending: it loads part of the way on UCU, but its own launcher is required to run it (see the table). If you encounter an issue with any of the modpacks, report it here rather than to the modpack maintainers, unless you can reproduce the same issue without UCU.
 
 Here is where each pack stands today (to the best of our knowledge -- please report an issue if you find otherwise!)
 
 | Pack | Known compatibility level | What we have seen |
 |---|---|---|
-| [BattleTech Advanced (BTA, also called BTAU)](https://www.bta3062.com/index.php?title=Main_Page) 20.3 | **Good** | On Windows and Proton under Linux, it loads, and users have played a career through a contract, salvage and a save and reload.  |
-| [BattleTech Extended (BEX:T)](https://battletech-extended-3025.fandom.com/wiki/Getting_Started) | **Good** | It loads and starts a battle, as of 2.2.0-3B.
+| [<img src="docs/mod-logos/bta.png" alt="BTA Universe" height="56">](https://www.bta3062.com/)<br>[BattleTech Advanced (BTA, also called BTAU)](https://www.bta3062.com/) 20.3 | **Good** | On Windows and Proton under Linux, it loads, and users have played a career through a contract, salvage and a save and reload.  |
+| [<img src="docs/mod-logos/bext.jpg" alt="BattleTech: Extended Tactics" height="48">](https://battletech-extended-3025.fandom.com/wiki/Getting_Started)<br>[BattleTech: Extended Tactics (BEX:T)](https://battletech-extended-3025.fandom.com/wiki/Getting_Started) | **Good** | It loads and starts a battle, as of 2.2.0-3B.
 | [Hyades Rim](https://www.nexusmods.com/battletech/mods/473) 9.8.4 | **Good** | It loads, starts a new career in the Hyades Rim with the pack's own backgrounds, and starts a battle. |
-| [RogueTech](https://roguetech.fandom.com/wiki/Roguetech_Wiki) | **Pending** | One of its mods, CustomUnitSpawn, failed to start and, as of 2.2.0-3B, now does. However, RogueTech's core then refuses to run, because RogueTech must be started through its own launcher, and that launcher needs the retail `BattleTech.exe`. The RogueTech team is reviewing options. |
+| [<img src="docs/mod-logos/xai.png" alt="XAI BattleTech 3025" height="32">](https://www.nexusmods.com/battletech/mods/391)<br>[XAI BattleTech 3025 (XAI)](https://www.nexusmods.com/battletech/mods/391) | **Good** | UCU supports it. Its Barracks skill upgrades work, as of 2.3.1-4B. |
+| [<img src="docs/mod-logos/roguetech.jpg" alt="RogueTech" height="56">](https://roguetech.fandom.com/wiki/Roguetech_Wiki)<br>[RogueTech](https://roguetech.fandom.com/wiki/Roguetech_Wiki) | **Pending** | One of its mods, CustomUnitSpawn, failed to start and, as of 2.2.0-3B, now does. However, RogueTech's core then refuses to run, because RogueTech must be started through its own launcher, and that launcher needs the retail `BattleTech.exe`. The RogueTech team is reviewing options. |
 
 Any ModTek pack should work the same way. If you try one, please tell us how it went through the Issues link, whether it worked or not.
 
@@ -191,17 +191,15 @@ Nobody wants new releases with breaking changes or significant alterations to fe
 
 Places where UCU means to match retail but doesn't quite yet. Deliberate changes are in [CHANGELOG.md](CHANGELOG.md).
 
-- **Ground around large rocks** is about 5% darker than retail's, because the rocks block bounced light without bouncing any of their own.
-- **Urban maps:** Metro Green's light probes come out 7-8% brighter than retail's, and the bounce near its highway is warmer.
-- **Martian maps** look less red and less saturated than retail's, and their rocks show more contrast. This was measured at different times of day and isn't confirmed yet.
-- **Most maps** haven't been compared with retail side by side under the same weather, and decals have been measured only on Central Mountain and Still Valley.
 - **Portraits** read slightly darker than retail, mostly on the shaded side of the face, and one preset's hair tips look cyan.
-- **Co-op on GOG** is new and has not been tried between two GOG accounts. A GOG host gets a friends-only GOG Galaxy lobby with INVITE FRIENDS, and friends join with JOIN from their GOG Galaxy friends list; LAN and Direct Address work as before. If you try it, please tell us what happened and attach both players' `Player.log`. For the log to help, open `BattleTech_Data/StreamingAssets/data/debug/settings.json` in your install and add `{ "k": "Network.Core", "v": "Log" }` to the `loggerLevels` list.
+- **Co-op on GOG** has not been tried between two GOG accounts. A GOG host gets a friends-only GOG Galaxy lobby with INVITE FRIENDS, and friends join with JOIN from their GOG Galaxy friends list; LAN and Direct Address work as before. If you try it, please tell us what happened and attach both players' `Player.log`. For the log to help, open `BattleTech_Data/StreamingAssets/data/debug/settings.json` in your install and add `{ "k": "Network.Core", "v": "Log" }` to the `loggerLevels` list.
 - **Co-op weapon modes with three or more players:** a third player's weapon-mode click (CustomAmmoCategories) made while another player's game is loading is dropped, and the next check resyncs that player.
 - **BEX:T co-op, 'Mech parts:** after a reload, a 'Mech whose parts BEX:T swapped can list them in a different order on each player, so critical hits on it may differ.
 - **BEX:T co-op, destroyed 'Mechs:** after a resync, a destroyed 'Mech can cause one further resynchronization.
 - **BEX:T co-op, MASC sprints:** a sprint with MASC can make the session resynchronize.
 - **BEX:T co-op:** after a resynchronization, a guest may fail to play an enemy melee and resynchronize again (seen only in test runs).
+- **BEX:T co-op:** a later round can need one resynchronization (a map-state check differs between players).
+- **BTA co-op:** a battle with turrets can resynchronize over and over until the session ends, and in the first round MissionControl can place extra units (APCs) differently on each player.
 - **Memory in long sessions** ([issue #22](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/22)): Memory use grows during a long session, about 1.5 GB above the original game after three missions and then about 200 MB per mission (around 9 GB after twelve). The original game also grows as you play. Restarting the game returns the memory. We are still working on it.
 
 ## Known Issues (Modders)

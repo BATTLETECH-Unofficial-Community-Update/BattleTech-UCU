@@ -1,22 +1,47 @@
 # Changelog
 
-The most recent public release is [2.3.11-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.11-4B).
+The most recent public release is [2.3.12-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.12-4B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 5 / Unity 7)
 
-Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. 
+Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-1A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-1A), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
 
 The move to Unity 7 has two main pieces:
 
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make
-- Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and should improve the quality and performance of the game's visuals.
+- Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
 
 Changes:
 
 - **Universal Render Pipeline (URP) Deferred+ & Render Graph migration.** Replaced the retired Built-in Render Pipeline with URP Deferred+ and Render Graph, moved portraits to a dedicated URP Forward renderer, converted Tier 0-2 HBS shaders, added Render Graph features for deferred lights, 3D volumetric fog, decals, bloom, vignette, and final UI compositing, and enabled Surface Cache GI on indoor scenes.
 - **In-game Advanced Video settings updated for URP.** Rewired existing video controls to URP, expanded Antialiasing (`OFF / FXAA / SMAA / TAA`) and Ambient Occlusion (`OFF / LOW / HIGH`), and added Global Illumination (`OFF / LOW / HIGH`) and STP Upscaling (`OFF / STP QUALITY / STP BALANCED / STP PERFORMANCE`) while keeping backwards-compatible defaults for existing settings files.
 - **CoreCLR / .NET 10 runtime preparation.** Retired `BinaryFormatter` and `Ionic.Zip` in shared game code and verified `MetadataDatabase.db` compatibility on .NET 10.
-- **macOS Apple Silicon focus.** Unity 7 builds target Apple Silicon (`arm64`) only; Unity 6 keeps Universal 2 (`x86_64` + `arm64`) but will eventually be retired.
+- **Combat screens draw correctly under URP.** The in-world combat layer (health bars, movement markers, targeting) and the HUD now render into the final image, with no leftover ghost copies of the YOUR TURN banner, shield or unit plates. The pre-mission Briefing shows the whole dropship scene in place of a white screen.
+- **Terrain lighting uses retail's own baked ambient light.** The original game's baked terrain radiance is carried over for 533 maps, so ambient light on the ground follows retail instead of being estimated. The 7 urban high-tech maps have no baked terrain and are unchanged.
+- **Unity 7 developer preview installer.** `BattleTechUCUSetup-u7.exe` keeps Unity 7 builds apart from UCU 2.x, always starts the game on DirectX 12, and hides the Graphics API and NVIDIA DLSS options, which do not apply as Unity7 handles upscaling natively and this functionality is now in the in-game graphics settings.
+- **ModTek runs on CoreCLR.** A UCU-written loader starts ModTek inside the Unity 7 CoreCLR player, using a universal ModTek build. A fresh install and a warm start both reach the main menu with two Harmony 1.2 mods loaded, and turning mods off starts normally.
+- **Retail's volumetric fog is ported to URP.** The fog's scattering and light-integration stages follow the original game's own recovered shaders, in place of the earlier approximation. Measured against the Unity 6 build, fog on desert and crater maps moved much closer; it is held out of the next preview until fog on transparent effects and the riverCrossing haze are settled.
+- **macOS: Apple Silicon only.** Unity 7 builds target Apple Silicon (`arm64`) only; Unity 6 keeps Universal 2 (`x86_64` + `arm64`) is retired for 3.0.
+
+Known issues in the Unity 7 preview:
+
+- 'Mechs and the movement and sprint ground overlays are not drawn in 3.0.0-1A: it shipped with the Unity 6 shader bundle by mistake. It is fixed in the source and arrives with the next preview.
+- Mod packs (BTAU, RogueTech, BEX:T) have not been verified on Unity 7 yet; only ModTek itself and two small mods have.
+- Fog and sky differ from retail: haze and dust fog are missing in places, and a black band shows under the horizon.
+- The Briefing's planet is lit on the day side; retail shows the night side with a sunrise rim.
+- Rendering parity with retail is still in progress. The next preview, 3.0.0-2A, waits until the visual work is complete.
+
+## 2.3.12-4B (BT-UCU Beta 4.12)
+
+Beta 4.12 makes DirectX 12 with multi-core rendering and 30ms AI thinking the launcher defaults, fixes mod functionality on Apple silicon Macs, and fixes the ('totally unplayable') layout of the privacy notice's bullet points.
+
+- **The launcher starts the game on DirectX 12 with multi-core rendering, and the AI gets 30ms per frame to think, unless you pick otherwise.** Both used to need a choice on the launcher's Settings tab, with DirectX 11 and 20ms as the defaults. Choose *DirectX 11* or *20ms* there to go back; a setting you saved earlier as the game's default now reads as DirectX 12. The macOS launcher uses the same 30ms default.
+- **macOS (Apple silicon): Mod loading is fixed.** The mod loader was missing the Apple silicon fixes it needs, so a modded start stopped inside ModTek before the game loaded. They are now in the mod loader UCU installs. ([issue #57](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/57))
+- **macOS: sound is now produced ahead of time on its own thread.** Before, the game's sound was produced inside Unity's audio callback, so a stall in the game could starve it and make sounds tick or repeat. The callback now only copies audio that is already finished, and a failure of the producing thread is logged. Contributed by @gkirkpatrick.
+- **BEX:T co-op: the host's AUTO/MANUAL deploy choice reaches the guest, and a MANUAL deploy places the lance for every player.** Before, the guest was given an extra deploy director the host didn't have, so AUTO desynchronized in the first round and MANUAL never got past it.
+- **BEX:T co-op: the guest no longer crashes when it reloads the battle after a resynchronization.** A BEX:T patch that rewrites a mod's code left a jump pointing at the wrong place, so a mech the game had already loaded once made the guest's game crash on the reload. The loader now puts the jump back, and the reload completes and the session carries on in step.
+- **BEX:T co-op: enemy AI units that use Careful Maneuvers or Motive Repair, and AI walk and run moves, no longer desynchronize the guest.** The abilities were applied only on the host and the move was recorded as a walk on one player and a run on the other, so the session resynchronized from the first round.
+- **The privacy notice's bullet points line up.** Each bullet's first line began far into the panel instead of at the margin, because a tab in the text was drawn ten times too wide. It is now as wide as in the original game.
 
 ## 2.3.11-4B (BT-UCU Beta 4.11)
 

@@ -18,7 +18,7 @@ A (lowercase h) harebrained scheme to port (uppercase) Harebrained Schemes' [*BA
 - [Mod packs on UCU](#mod-packs-on-ucu)
 - [For mod authors](#for-mod-authors)
 - [Who I am, and why this project](#who-i-am-and-why-this-project) ([A note on AI](#a-note-on-ai))
-- [Known Issues](#known-issues) and [Known Issues (Modders)](#known-issues-modders)
+- [Known Issues (Modders)](#known-issues-modders)
 - [Roadmap](#roadmap)
 - [Rights and Licensing](#rights-and-licensing)
 - [Supporting the Project](#supporting-the-project)
@@ -179,14 +179,6 @@ We work to avoid the 'vibe-coded' label by enforcing discipline in how we employ
 ![Bugs We Shipped: regressions and missing requirements, by the release each arrived in, with retail's and mods' own bugs counted apart.](docs/bugs-shipped.svg?v=20261130b)
 
 Bugs We Shipped counts what our changes broke. Every issue players report is traced to its cause and to the release it arrived in. A regression indicates that the release broke something that worked before. 'Missing requirements' are items we didn't see at all until release and incorporated into future releases (e.g. a modpack combination we hadn't tested).
-
-## Known Issues
-
-Places where UCU means to match retail but doesn't quite yet. Deliberate changes are in [CHANGELOG.md](CHANGELOG.md).
-
-- **Portraits** read slightly darker than retail, mostly on the shaded side of the face, and one preset's hair tips look cyan.
-- **Co-op on GOG** has not been tried between two GOG accounts. A GOG host gets a friends-only GOG Galaxy lobby with INVITE FRIENDS, and friends join with JOIN from their GOG Galaxy friends list; LAN and Direct Address work as before. If you try it, please tell us what happened and attach both players' `Player.log`. For the log to help, open `BattleTech_Data/StreamingAssets/data/debug/settings.json` in your install and add `{ "k": "Network.Core", "v": "Log" }` to the `loggerLevels` list.
-- **Memory in long sessions** ([issue #22](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/22)): Memory use grows during a long session, about 1.5 GB above the original game after three missions and then about 200 MB per mission (around 9 GB after twelve). The original game also grows as you play. Restarting the game returns the memory. We are still working on it.
 
 ## Roadmap
 

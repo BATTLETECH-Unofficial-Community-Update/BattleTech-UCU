@@ -21,6 +21,7 @@ A (lowercase h) harebrained scheme to port (uppercase) Harebrained Schemes' [*BA
 - [Known Issues](#known-issues) and [Known Issues (Modders)](#known-issues-modders)
 - [Roadmap](#roadmap)
 - [Rights and Licensing](#rights-and-licensing)
+- [Supporting the Project](#supporting-the-project)
 - [Credits](#credits)
 
 ## Disclaimers
@@ -217,6 +218,18 @@ Our priorities:
 The source code for the installer and unlock server is licensed under the MIT License; see [installer/LICENSE](installer/LICENSE). This license does not cover BATTLETECH artwork, trademarks, game content, or the UCU game update.
 
 BATTLETECH and its associated content belong to their respective rights holders. UCU is a non-commercial community project operated under Paradox Interactive’s User Generated Content policy and requires a retail copy of BATTLETECH. See Paradox’s [User Agreement](https://legal.paradoxplaza.com/eula?locale=en) for applicable terms.
+
+## Supporting the Project
+
+BattleTech: Unofficial Community Update is and will always remain completely free. If you enjoy UCU and want to help cover hosting, build, and maintenance costs, voluntary donations are appreciated. Supporters do not receive goods or services; there are no perks, gated features, or early access attached. You are really just helping us make BTUCU better, faster. 
+
+Some of the expenses your donations will help offset:
+
+- **Compute** BTUCU requires a significant amount of computing resources, both for infrastructure (database, build-capable machines) and AI inference.
+- **Security Validation** We would like to be able to sign all of our application builds so that we are not occasionally flagged by Antivirus programs. This is about $120/yr for Windows and $100/yr for Apple.
+- **Assets and Tooling** We do not currently require any paid licenses or subscriptions for our workflow, but the Unity ecosystem offers a number of options that we'd like to explore down the road.
+
+<a href="https://buymeacoffee.com/btucu"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="45"></a>
 
 ## The BTUCU Team
 

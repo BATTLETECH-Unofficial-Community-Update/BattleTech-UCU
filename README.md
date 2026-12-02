@@ -42,11 +42,11 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 ## Current Release
 
 <!-- release-version -->
-**Version 2.3.12-4B** (more simply: UCU Beta 4.12). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
+**Version 2.3.13-4B** (more simply: UCU Beta 4.13). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
 
 - **2**: Major release: 2.0 is defined as Unity 6-built feature parity with retail and its DLC along with bugfixes, optimizations, and the multiplayer changes below. When a Unity 7 build is released, it will be 3.0.
 - **3**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
-- **12**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
+- **13**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
 - **4B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 4' in this example)
 <!-- /release-version -->
 
@@ -193,13 +193,8 @@ Places where UCU means to match retail but doesn't quite yet. Deliberate changes
 
 - **Portraits** read slightly darker than retail, mostly on the shaded side of the face, and one preset's hair tips look cyan.
 - **Co-op on GOG** has not been tried between two GOG accounts. A GOG host gets a friends-only GOG Galaxy lobby with INVITE FRIENDS, and friends join with JOIN from their GOG Galaxy friends list; LAN and Direct Address work as before. If you try it, please tell us what happened and attach both players' `Player.log`. For the log to help, open `BattleTech_Data/StreamingAssets/data/debug/settings.json` in your install and add `{ "k": "Network.Core", "v": "Log" }` to the `loggerLevels` list.
-- **Co-op weapon modes with three or more players:** a third player's weapon-mode click (CustomAmmoCategories) made while another player's game is loading is dropped, and the next check resyncs that player.
-- **BEX:T co-op, 'Mech parts:** after a reload, a 'Mech whose parts BEX:T swapped can list them in a different order on each player, so critical hits on it may differ.
-- **BEX:T co-op, destroyed 'Mechs:** after a resync, a destroyed 'Mech can cause one further resynchronization.
 - **BEX:T co-op, MASC sprints:** a sprint with MASC can make the session resynchronize.
-- **BEX:T co-op:** after a resynchronization, a guest may fail to play an enemy melee and resynchronize again (seen only in test runs).
-- **BEX:T co-op:** a later round can need one resynchronization (a map-state check differs between players).
-- **BTA co-op:** a battle with turrets can resynchronize over and over until the session ends, and in the first round MissionControl can place extra units (APCs) differently on each player.
+- **BTA co-op:** a battle can still need a resynchronization now and then (for example after an ECM aura or a turret's state differs between players), and a second resynchronization in one battle can stall it.
 - **Memory in long sessions** ([issue #22](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/22)): Memory use grows during a long session, about 1.5 GB above the original game after three missions and then about 200 MB per mission (around 9 GB after twelve). The original game also grows as you play. Restarting the game returns the memory. We are still working on it.
 
 ## Known Issues (Modders)

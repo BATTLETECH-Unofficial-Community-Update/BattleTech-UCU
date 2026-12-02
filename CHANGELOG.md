@@ -1,6 +1,6 @@
 # Changelog
 
-The most recent public release is [2.3.12-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.12-4B).
+The most recent public release is [2.3.13-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.13-4B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 5 / Unity 7)
 
@@ -30,6 +30,21 @@ Known issues in the Unity 7 preview:
 - Fog and sky differ from retail: haze and dust fog are missing in places, and a black band shows under the horizon.
 - The Briefing's planet is lit on the day side; retail shows the night side with a sunrise rim.
 - Rendering parity with retail is still in progress. The next preview, 3.0.0-2A, waits until the visual work is complete.
+
+## 2.3.13-4B (BT-UCU Beta 4.13)
+
+Beta 4.13 fixes a long list of co-op desynchronizations and crashes with BEX:T and BTA, and brings native audio output and an ambient-sound fix to Apple silicon Macs.
+
+- **Co-op with mods: a unit destroyed before a resync no longer gains its mod effects again on the guest (Extended_CE roles, MechAffinity quirks), which had forced another resync.**
+- **BEX:T co-op: a 'Mech whose parts BEX:T swapped keeps the same part order on every player after a reload, so critical hits land on the same part.**
+- **BEX:T co-op: objective buildings are no longer made sturdier again each time the guest reloads after a resynchronization, which had led to repeated resyncs and the battle ending.**
+- **BEX:T co-op: an enemy unit's move no longer ends its activation twice on the guest.** The second end made the players' records of the move differ (a walk on one player, a run on the other) and spent the resynchronizations a session is allowed.
+- **BEX:T co-op: a guest no longer fails to apply the host's campaign when BEX:T gives Achernar's or Ashkum's faction shops an item collection it doesn't ship.** The apply used to stop at that shop and leave star systems unloaded, so launching a contract failed on the guest. The guest now skips that one shop, as single player does.
+- **Co-op: turrets and vehicles keep their tags through a save or resync reload, so BTA no longer treats a guest's light turret as heavy and resyncs over and over (a bug in the base game's save).** The players' list of 'Mechs is also compared in the same order after a reload.
+- **BTA co-op: MissionControl places extra units (APCs) at the same spots on every player.**
+- **Co-op with three or more players: a weapon-mode click made while another player's game is loading is no longer dropped, so it no longer causes a resync.**
+- **macOS (Apple silicon): native audio output is on by default.** Sound is rendered and resampled on a dedicated native worker instead of the game's own thread, to avoid playback underruns during stalls. No launcher setting or opt-in is needed; Intel Macs keep the existing output. Contributed by @gkirkpatrick.
+- **macOS: ambient sounds keep their volume and distance when their sound bank loads later.** A muted or far-away ambient sound set before its bank loaded was forgotten and played at full volume. Contributed by @gkirkpatrick.
 
 ## 2.3.12-4B (BT-UCU Beta 4.12)
 

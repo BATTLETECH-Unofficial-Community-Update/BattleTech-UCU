@@ -18,7 +18,6 @@ A (lowercase h) harebrained scheme to port (uppercase) Harebrained Schemes' [*BA
 - [Mod packs on UCU](#mod-packs-on-ucu)
 - [For mod authors](#for-mod-authors)
 - [Who I am, and why this project](#who-i-am-and-why-this-project) ([A note on AI](#a-note-on-ai))
-- [Known Issues (Modders)](#known-issues-modders)
 - [Roadmap](#roadmap)
 - [Rights and Licensing](#rights-and-licensing)
 - [Supporting the Project](#supporting-the-project)

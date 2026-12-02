@@ -72,8 +72,8 @@ In `<workspace>\ReleaseManager\keyserver`, in PowerShell:
    ```
 
    For more than one GOG build, put their fingerprints in one value, separated by commas. `wrangler secret put` replaces the whole
-   value and a secret can't be read back, so adding another fingerprint (a Mac install's, `../README.md` "macOS") means putting
-   every one again in one value.
+   value and a secret can't be read back, so adding another fingerprint means putting every one again in one value.
+   Mac fingerprints belong to the Mac route's separate secret; see [ModTek-compatible Mac validation](mac-modtek-validation.md).
 
 7. Deploy. Note the `https://btucu-unlock.<your-subdomain>.workers.dev` address it prints.
 

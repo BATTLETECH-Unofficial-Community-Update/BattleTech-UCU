@@ -1,0 +1,27 @@
+# Lets an issue's author reopen it with a /reopen comment. GitHub hides Reopen from the author once a maintainer has
+# closed the issue, and has no setting to change that (Sam, 2026-11-23). Published as .github/workflows/reopen-own-issue.yml
+# in the public repository (public-docs.tsv, standing set).
+name: Reopen own issue
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+
+jobs:
+  reopen:
+    if: >-
+      github.event.issue.state == 'closed' &&
+      github.event.issue.pull_request == null &&
+      github.event.comment.user.login == github.event.issue.user.login &&
+      startsWith(github.event.comment.body, '/reopen')
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          AUTHOR: ${{ github.event.comment.user.login }}
+        run: gh issue reopen "$ISSUE" --comment "Reopened at the request of the author, @$AUTHOR."

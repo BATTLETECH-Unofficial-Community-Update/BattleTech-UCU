@@ -6,6 +6,9 @@ body:
     attributes:
       value: |
         Thanks for testing. Short answers are fine; leave out anything you don't know.
+
+        If we close your issue and it still happens, comment `/reopen` on it and it reopens. This works only for the
+        person who opened the issue.
   - type: input
     id: version
     attributes:

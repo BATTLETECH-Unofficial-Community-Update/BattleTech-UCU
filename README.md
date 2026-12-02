@@ -38,6 +38,8 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 
 **BUGS**: [issues.btucu.org](https://issues.btucu.org) (the Issues tab on our GitHub repository). Create an issue and select the 'Bug report' template, which will tell you where to find your logs. The launcher's *Tools* tab also has a *Collect bug report* button that zips the game's and your mods' logs into one file, ready to attach. For very large logs, use a Google Drive link.
 
+**DONATE**: [donate.btucu.org](https://donate.btucu.org): See [Supporting the Project](#supporting-the-project)
+
 **CONTACT**: info@btucu.org
 
 ## Current Release
@@ -65,15 +67,9 @@ Linux (Proton) is supported via Proton. A native Linux release is in development
 
 The MacOS build supports ARM64/Apple Silicon. Rosetta is supported for now but will be retired in advance of our Unity 7 release.
 
-MacOS Known Issues:
-
-- **Audio**: Retail uses WWise as its audio engine. Paradox did not supply an Apple silicon version of WWise, so the game's audio engine was rewritten from scratch for the Mac release. It likely needs some rough edges smoothed out.
-- **Video**: Retail uses Bink as its video engine. Paradox did not supply an Apple silicon version of Bink, so all videos have been converted to a format not requiring Bink. Please let us know if anything looks off.
-- **Starmap / Visual Issues**: Retail used OpenGL shaders. UCU has implemented Metal shaders. Metal shaders support most but not all of the same geometry as DirectX and OpenGL, and the biggest area where a gap exists is on the starmap. We have worked around it, but let us know if (and to what extent) the Starmap seems 'off.'
-
 ### Mods on Apple silicon (arm64)
 
-Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.com/BattletechModders/ModTek) 4.5.2 or newer.
+Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.com/BattletechModders/ModTek) 4.5.2 or newer. 
 
 ## Headline Features and Bugfixes
 
@@ -85,7 +81,7 @@ Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.c
 
 See the [CHANGELOG](CHANGELOG.md) for the full list.
 
-UCU is backward-compatible with retail saves (unless the save shim is enabled for modded games). Multiplayer doesn't connect to retail 1.9.1 players. 
+UCU is backward-compatible with retail saves (unless the save shim is enabled for modded games). 
 
 ## Installing and Running BattleTech: Unofficial Community Update
 
@@ -95,13 +91,13 @@ Releases are packaged into a launcher which has several layers of validation (so
 - Running the installed game validates that you own it on Steam (and multiplayer requires separate copies -- you can run the game from a shared family library, but only one player in any session can use that copy). The GOG version runs through GOG Galaxy.
 - GOG installs support GOG Galaxy and GOG achievements. If you add DLC after installing, run the installer again.
 
-The downside to all this validation is that you end up with larger install sizes, although not as large as the first few releases; we use hard links to pull in the retail files that UCU needs whenever possible, but there is no way around some copy bloat unless Paradox wants to adopt us, and we're not holding our breath!
+The downside to all this validation is that you end up with larger install sizes, although not as large as it may seem: we use hard links to pull in the retail files that UCU needs whenever possible, but there is no way around some copy bloat unless Paradox wants to adopt us!
 
 Updates to BT-UCU will update the installed folder in place. To uninstall, simply delete the folder. 
 
 ## Mod packs on UCU
 
-From 2.1.0-2B, UCU runs mods through ModTek. The big mod packs have their own installers, which need retail BATTLETECH 1.9.1 and won't install onto UCU, so you install a pack on retail as usual and then link it across from UCU's launcher.
+UCU supports ModTek. The big mod packs have their own installers, which often need retail BATTLETECH 1.9.1 and won't install onto UCU, so you install a pack on retail as usual and then link it across from UCU's launcher.
 
 ![Mod packs: BTAU, BEX:T, Hyades Rim and XAI are supported with a check mark; RogueTech is pending.](docs/mod-packs.svg)
 
@@ -172,21 +168,17 @@ At the same time, my son was getting into the 2018 Battletech game, and he wante
 
 ### A note on AI
 
-The below is a brief statement about AI usage in this project. For more detail, see our [Note on AI](NOTE-ON-AI.md) and if you have specific questions, we will address them there in future revisions.
+The below is a brief statement about AI usage in this project. 
 
 ![AI involvement: Code only. Art assets, creative writing, music and audio, and video are not marked.](docs/ai-involvement.svg)
 
-There is an avalanche of AI slop projects. Built into the DNA of our project's mission is that we retain the discipline and focus to avoid that label. On the one hand, this project represents exactly the kind of effort that wasn't viable before AI; there's not enough money or other incentive for any of the commercial entities concerned to have undertaken it. But just because you can doesn't mean you should. 
+There is an avalanche of AI slop projects. Built into the DNA of our project's mission is that we retain the discipline and focus to avoid that label. This project represents exactly the kind of effort that wasn't viable before AI; there's not enough money or other incentive for any of the commercial entities concerned to have undertaken it. 
+
+We work to avoid the 'vibe-coded' label by enforcing discipline in how we employ AI and in the fact that everyone on the team has a professional background in software or technology development. We believe that users should expect a stable experience that does not break their saves. Most of the items you see in our release notes are 'adapters' UCU adds to support existing mods in multiplayer, or else an optimization to the game engine. Genuine regressions are rare, but we track them below.
 
 ![Bugs We Shipped: regressions and missing requirements, by the release each arrived in, with retail's and mods' own bugs counted apart.](docs/bugs-shipped.svg?v=20261130b)
 
 Bugs We Shipped counts what our changes broke. Every issue players report is traced to its cause and to the release it arrived in. A regression indicates that the release broke something that worked before. 'Missing requirements' are items we didn't see at all until release and incorporated into future releases (e.g. a modpack combination we hadn't tested).
-
-I am a developer with more than two decades of experience, but the folks at Harebrained and Paradox have more understanding of how these things work in their pinky fingers than I do. I'm a generalist but not a Unity developer, and I had to develop a rudimentary enough understanding of the Unity engine to know how to direct the AI and to evaluate whether it could achieve parity with a very mature, battle-tested retail release. Progress was very slow at first, but once we were able to get the UI off the ground, the rest followed.
-
-AI made this project possible. AI can also ruin it. That's why we count the bugs we ship and why the majority of our effort goes into bugfixes, fidelity with the original game, and the narrow scope of 'new stuff' that we've accepted. Battletech has a superb modding community and it's the folks over at [BTA](https://www.bta3062.com/) and [RogueTech](https://roguetech.fandom.com/) and elsewhere who keep interest in this title alive. 
-
-Nobody wants new releases with breaking changes or significant alterations to features every couple of days; but we wouldn't be here at all but for AI labor. If you disagree, that's cool, I respect your artisanal cheese-making and butter-churning! But in our house, we had giant robots to blow up and that was only going to happen with some help.
 
 ## Known Issues
 
@@ -194,15 +186,7 @@ Places where UCU means to match retail but doesn't quite yet. Deliberate changes
 
 - **Portraits** read slightly darker than retail, mostly on the shaded side of the face, and one preset's hair tips look cyan.
 - **Co-op on GOG** has not been tried between two GOG accounts. A GOG host gets a friends-only GOG Galaxy lobby with INVITE FRIENDS, and friends join with JOIN from their GOG Galaxy friends list; LAN and Direct Address work as before. If you try it, please tell us what happened and attach both players' `Player.log`. For the log to help, open `BattleTech_Data/StreamingAssets/data/debug/settings.json` in your install and add `{ "k": "Network.Core", "v": "Log" }` to the `loggerLevels` list.
-- **BEX:T co-op, MASC sprints:** a sprint with MASC can make the session resynchronize.
-- **BTA co-op:** a battle can still need a resynchronization now and then (for example after an ECM aura or a turret's state differs between players), and a second resynchronization in one battle can stall it.
 - **Memory in long sessions** ([issue #22](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/22)): Memory use grows during a long session, about 1.5 GB above the original game after three missions and then about 200 MB per mission (around 9 GB after twelve). The original game also grows as you play. Restarting the game returns the memory. We are still working on it.
-
-## Known Issues (Modders)
-
-Things only someone running or writing mods would see.
-
-- **Log lines without ModTek:** With mod support on and no ModTek installed, `Player.log` shows "Error getting types in assembly ... BattleTechPortBootstrap ... Could not load MonoMod.Core" five times at each start. It's harmless: the original game's own scan of loaded code writes it as an information line, and the game runs normally.
 
 ## Roadmap
 

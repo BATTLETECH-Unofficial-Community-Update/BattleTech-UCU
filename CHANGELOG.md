@@ -47,6 +47,7 @@ Beta 4.14 adds support for the UCU Official Mods repository, a launcher setting 
 - **BTA co-op: area-damage weapons (for example mortars) and stray shots now hit the same spots and units for every player, so armor and structure no longer drift apart and cause resyncs.**
 - **BTA co-op: after a resync, critical hits on turrets no longer destroy a turret's weapons for only one player, which had caused further resyncs.**
 - **Launcher: linking a pack as *Another ModTek v4 pack* no longer adds a note that the folder looks like a different pack.**
+- **macOS: mods run natively on Apple silicon.** They used to start under Rosetta. This needs ModTek 4.5.2 or newer: BTA 20.3 comes with an older one, and the modded game won't start until you update it. Already on 2.3.14-4B? Let the launcher update itself, then press **Update / repair** on the **Install / Update** tab. ([issue #62](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/62))
 
 ## 2.3.13-4B (BT-UCU Beta 4.13)
 

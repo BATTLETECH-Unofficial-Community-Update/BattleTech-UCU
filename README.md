@@ -44,11 +44,11 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 ## Current Release
 
 <!-- release-version -->
-**Version 2.3.13-4B** (more simply: UCU Beta 4.13). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
+**Version 2.3.14-4B** (more simply: UCU Beta 4.14). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
 
 - **2**: Major release: 2.0 is defined as Unity 6-built feature parity with retail and its DLC along with bugfixes, optimizations, and the multiplayer changes below. When a Unity 7 build is released, it will be 3.0.
 - **3**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
-- **13**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
+- **14**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
 - **4B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 4' in this example)
 <!-- /release-version -->
 
@@ -93,6 +93,17 @@ Releases are packaged into a launcher which has several layers of validation (so
 The downside to all this validation is that you end up with larger install sizes, although not as large as it may seem: we use hard links to pull in the retail files that UCU needs whenever possible, but there is no way around some copy bloat unless Paradox wants to adopt us!
 
 Updates to BT-UCU will update the installed folder in place. To uninstall, simply delete the folder. 
+
+### Installing on a Mac
+
+From 2.3.14-4B, the Mac download is an app; you don't need Terminal. You need macOS 14 or later, and BATTLETECH for macOS from Steam or GOG, installed and run at least once.
+
+1. From the [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases), download `ucu-setup-macos-arm64.zip` (Apple silicon) or `ucu-setup-macos-intel.zip` (Intel).
+2. Open the zip, then double-click **BattleTech UCU Setup**. If macOS asks whether to open an app downloaded from the internet, choose **Open**.
+3. On the **Install / Update** tab, check the BATTLETECH folder and the folder to install to, then press **Install**. If your game wasn't found, use **Browse**.
+4. From then on, play and update with **BattleTech UCU Launcher** in the folder you installed to.
+
+The command-line tool (`ucu-macos-arm64` or `ucu-macos-intel`) still works in Terminal.
 
 ## Mod packs on UCU
 

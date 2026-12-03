@@ -4,7 +4,7 @@ The most recent public release is [2.3.13-4B](https://github.com/BATTLETECH-Unof
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 5 / Unity 7)
 
-Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-1A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-1A), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
+Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-2A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-2A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
 
 The move to Unity 7 has two main pieces:
 
@@ -13,28 +13,47 @@ The move to Unity 7 has two main pieces:
 
 Changes:
 
-- **Universal Render Pipeline (URP) Deferred+ & Render Graph migration.** Replaced the retired Built-in Render Pipeline with URP Deferred+ and Render Graph, moved portraits to a dedicated URP Forward renderer, converted Tier 0-2 HBS shaders, added Render Graph features for deferred lights, 3D volumetric fog, decals, bloom, vignette, and final UI compositing, and enabled Surface Cache GI on indoor scenes.
+- **Unity URP Deferred+ / Render Graph migration.** Upgraded to Unity `7000.0.0a23`, replaced the retired Built-in Render Pipeline with URP Deferred+ and Render Graph, converted Tier 0-2 HBS shaders, added Render Graph features for deferred lights, 3D volumetric fog, decals, bloom, vignette, and final UI compositing, and enabled Surface Cache GI on indoor scenes.
+- **Unity 7 shader bundle & full transparents parity.** Ships the Unity 7 shader bundle so 'Mechs, decals, and movement/sprint markers draw properly. Ported retail's forward transparents (Standard & Character Standard), retail water with same-frame pre-water blur, screen blur and clustered lights, starmap atmosphere/planet clouds/SimLogo, planet ground/rings/space backdrop, and retail G-buffer views for Blip, Ice9, decals, footsteps, and firing arcs.
+- **Retail volumetric fog, transparent fogging, and sun shadows on VFX and fog.** Volumetric fog runs the original game's recovered shaders driven by each mood's settings, fogs transparent VFX through the `_BT_FORWARD_FOG` window, and reads live sun shadows. Lit VFX receive retail ESM sun shadows with URP cascade spheres matched to Unity 2018 BiRP (`conservativeEnclosingSphere = false`).
+- **Chargen portraits on Unity 7.** Character creation portraits run on Deferred+ with retail `BTLight` culling-mask filtering, depth-reconstructed cutout alpha, `bt-portrait` G-buffer support, and retail hair-dye blending, fixing dark/white-eye portraits on a23.
 - **In-game Advanced Video settings updated for URP.** Rewired existing video controls to URP, expanded Antialiasing (`OFF / FXAA / SMAA / TAA`) and Ambient Occlusion (`OFF / LOW / HIGH`), and added Global Illumination (`OFF / LOW / HIGH`) and STP Upscaling (`OFF / STP QUALITY / STP BALANCED / STP PERFORMANCE`) while keeping backwards-compatible defaults for existing settings files.
 - **CoreCLR / .NET 10 runtime preparation.** Retired `BinaryFormatter` and `Ionic.Zip` in shared game code and verified `MetadataDatabase.db` compatibility on .NET 10.
-- **Combat screens draw correctly under URP.** The in-world combat layer (health bars, movement markers, targeting) and the HUD now render into the final image, with no leftover ghost copies of the YOUR TURN banner, shield or unit plates. The pre-mission Briefing shows the whole dropship scene in place of a white screen.
+- **Combat screens draw correctly under URP.** The in-world combat layer (health bars, movement markers, walk/sprint circles, movement dots, sprint path lines, 'Mech selection outlines, Fog of War, and targeting) and the HUD now render into the final image, with no leftover ghost copies of the YOUR TURN banner, shield or unit plates. The pre-mission Briefing / combat loading screen stays steadily lit across map load with no bright-white flash, and the Argo exterior hull and Leopard dropship render with full PBR shaders instead of the magenta error shader.
 - **Terrain lighting uses retail's own baked ambient light.** The original game's baked terrain radiance is carried over for 533 maps, so ambient light on the ground follows retail instead of being estimated. The 7 urban high-tech maps have no baked terrain and are unchanged.
-- **Unity 7 developer preview installer.** `BattleTechUCUSetup-u7.exe` keeps Unity 7 builds apart from UCU 2.x, always starts the game on DirectX 12, and hides the Graphics API and NVIDIA DLSS options, which do not apply as Unity7 handles upscaling natively and this functionality is now in the in-game graphics settings.
-- **ModTek runs on CoreCLR.** A UCU-written loader starts ModTek inside the Unity 7 CoreCLR player, using a universal ModTek build. A fresh install and a warm start both reach the main menu with two Harmony 1.2 mods loaded, and turning mods off starts normally.
-- **Retail's volumetric fog is ported to URP.** The fog's scattering and light-integration stages follow the original game's own recovered shaders, in place of the earlier approximation. Measured against the Unity 6 build, fog on desert and crater maps moved much closer; it is held out of the next preview until fog on transparent effects and the riverCrossing haze are settled.
-- **macOS: Apple Silicon only.** Unity 7 builds target Apple Silicon (`arm64`) only; Unity 6 keeps Universal 2 (`x86_64` + `arm64`) is retired for 3.0.
+- **Unity 7 developer preview installer.** `BattleTechUCUSetup-u7.exe` keeps Unity 7 builds apart from UCU 2.x, always starts the game on DirectX 12, and hides the Graphics API and NVIDIA DLSS options, which do not apply as Unity 7 handles upscaling natively and this functionality is now in the in-game graphics settings.
+- **ModTek runs on CoreCLR.** A UCU-written loader starts ModTek inside the Unity 7 CoreCLR player, using a universal ModTek build. A fresh install and a warm start both reach the main menu with two Harmony 1.2 mods loaded, and turning mods off starts normally. With mods on, the loader also puts UCU's shader-bundle redirect in place before ModTek starts; without it ModTek pointed the game at the 2018 shader bundle, so 'Mechs were not drawn and effects fell back on placeholder shaders. In a modded test they now draw.
+- **macOS: Apple Silicon only.** Unity 7 builds target Apple Silicon (`arm64`) only; Unity 6 keeps Universal 2 (`x86_64` + `arm64`) and is retired for 3.0.
 
 Known issues in the Unity 7 preview:
 
-- 'Mechs and the movement and sprint ground overlays are not drawn in 3.0.0-1A: it shipped with the Unity 6 shader bundle by mistake. It is fixed in the source and arrives with the next preview.
+- Lasers (at least medium lasers) do not render (PPCs and missiles do).
 - Mod packs (BTAU, RogueTech, BEX:T) have not been verified on Unity 7 yet; only ModTek itself and two small mods have.
-- Fog and sky differ from retail: haze and dust fog are missing in places, and a black band shows under the horizon.
 - The Briefing's planet is lit on the day side; retail shows the night side with a sunrise rim.
-- Rendering parity with retail is still in progress. The next preview, 3.0.0-2A, waits until the visual work is complete.
+- Minor lighting and rendering parity polish is still in progress.
+
+## 2.3.14-4B (BT-UCU Beta 4.14)
+
+Beta 4.14 adds support for the UCU Official Mods repository, a launcher setting for retail's weighted hit numbers, off by default, and fixes backer 'Mech skins showing as solid pink in combat, a Store screen that showed one 'Mech's equipment on others, loading saves edited outside Steam, and co-op desynchronizations with mods, mostly in BTA.
+
+- **UCU Official Mod Support** The launcher now includes an option for official UCU mods. These are mods that are in line with UCU's mission of optimization and bugfixes that do not conflict with modpacks or alter gameplay. A UCU fix becomes an Official Mod if it doesn't require changes to the game engine.
+- **MacOS: GUI Launcher** MacOS now gets a graphical launcher automatically installed, similar to the Windows launcher.
+- **Launcher: new *Use Weighted Hit Numbers* setting, off by default.** The retail game shifts the real to-hit chance away from 50% without changing the number you see. With the setting off, that hidden shift is gone; choose *On* on the launcher's Settings tab for retail's behavior. Retail's streak breaker, which improves a side's odds after it misses shots that were better than even, still applies, and multiplayer and co-op always use retail's weighting. The same choice is the program argument `-use-weighted-hit-numbers=true|false` (a game started without it plays as retail), and `Player.log` now has a line listing the UCU options in effect. Contributed by @wyaeld.
+- **Store: one 'Mech's equipment no longer shows up on the other complete 'Mechs.** After a visit to a store with no complete 'Mech for sale, a later store that listed one first could leave its equipment rows (for example an Archer's Missilery Suite) on every 'Mech you looked at after it. The Store now keeps each 'Mech's rows on that 'Mech. This was a bug in the base game. ([issue #60](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/60))
+- **Backer 'Mech skins now draw in combat (e.g. the Umbra Shadow Hawk).** In combat they could show as solid pink while looking right in the 'Mech Bay. ([issue #61](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/61))
+- **Saves edited outside Steam load again.** A save rewritten by an editor such as the BattleTech Save Editor is smaller than the size Steam recorded, and the game refused to load it from Steam Cloud. UCU now loads what the file holds and still rejects a truncated one.
+- **Co-op with mods: rolls a mod makes when a unit finishes moving or a melee (for example a MASC failure check) are no longer the same every round for that unit.**
+- **BTA co-op: ECM fields (interference and C3 jamming) now affect the same units for every player, so they no longer cause resyncs.**
+- **BTA co-op: area-damage weapons (for example mortars) and stray shots now hit the same spots and units for every player, so armor and structure no longer drift apart and cause resyncs.**
+- **BTA co-op: after a resync, critical hits on turrets no longer destroy a turret's weapons for only one player, which had caused further resyncs.**
+- **Launcher: linking a pack as *Another ModTek v4 pack* no longer adds a note that the folder looks like a different pack.**
 
 ## 2.3.13-4B (BT-UCU Beta 4.13)
 
-Beta 4.13 fixes a long list of co-op desynchronizations and crashes with BEX:T and BTA, and brings native audio output and an ambient-sound fix to Apple silicon Macs.
+Beta 4.13 fixes a co-op desynchronizations and crashes with BEX:T and BTA, and brings native audio output and an ambient-sound fix to Apple silicon Macs.
 
+- **macOS (Apple silicon): native audio output is on by default.** Sound is rendered and resampled on a dedicated native worker instead of the game's own thread, to avoid playback underruns during stalls. No launcher setting or opt-in is needed; Intel Macs keep the existing output. Contributed by @gkirkpatrick.
+- **macOS: ambient sounds keep their volume and distance when their sound bank loads later.** A muted or far-away ambient sound set before its bank loaded was forgotten and played at full volume. Contributed by @gkirkpatrick.
 - **Co-op with mods: a unit destroyed before a resync no longer gains its mod effects again on the guest (Extended_CE roles, MechAffinity quirks), which had forced another resync.**
 - **BEX:T co-op: a 'Mech whose parts BEX:T swapped keeps the same part order on every player after a reload, so critical hits land on the same part.**
 - **BEX:T co-op: objective buildings are no longer made sturdier again each time the guest reloads after a resynchronization, which had led to repeated resyncs and the battle ending.**
@@ -43,8 +62,7 @@ Beta 4.13 fixes a long list of co-op desynchronizations and crashes with BEX:T a
 - **Co-op: turrets and vehicles keep their tags through a save or resync reload, so BTA no longer treats a guest's light turret as heavy and resyncs over and over (a bug in the base game's save).** The players' list of 'Mechs is also compared in the same order after a reload.
 - **BTA co-op: MissionControl places extra units (APCs) at the same spots on every player.**
 - **Co-op with three or more players: a weapon-mode click made while another player's game is loading is no longer dropped, so it no longer causes a resync.**
-- **macOS (Apple silicon): native audio output is on by default.** Sound is rendered and resampled on a dedicated native worker instead of the game's own thread, to avoid playback underruns during stalls. No launcher setting or opt-in is needed; Intel Macs keep the existing output. Contributed by @gkirkpatrick.
-- **macOS: ambient sounds keep their volume and distance when their sound bank loads later.** A muted or far-away ambient sound set before its bank loaded was forgotten and played at full volume. Contributed by @gkirkpatrick.
+
 
 ## 2.3.12-4B (BT-UCU Beta 4.12)
 

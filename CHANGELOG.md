@@ -48,6 +48,7 @@ Beta 4.14 adds support for the UCU Official Mods repository, a launcher setting 
 - **BTA co-op: after a resync, critical hits on turrets no longer destroy a turret's weapons for only one player, which had caused further resyncs.**
 - **Launcher: linking a pack as *Another ModTek v4 pack* no longer adds a note that the folder looks like a different pack.**
 - **macOS: mods run natively on Apple silicon.** They used to start under Rosetta. This needs ModTek 4.5.2 or newer: BTA 20.3 comes with an older one, and the modded game won't start until you update it. Already on 2.3.14-4B? Let the launcher update itself, then press **Update / repair** on the **Install / Update** tab. ([issue #62](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/62))
+- **macOS: the launcher is no longer refused as "damaged".** macOS could say that the *BattleTech UCU Launcher* in your install was damaged and offer to move it to the Trash. The launcher is now the same Apple-notarized app as the setup download. Already on 2.3.14-4B? Let the launcher update itself (it asks twice). If macOS already calls yours damaged, don't move it to the Trash: download the setup app again, open it, and press **Update / repair** on the **Install / Update** tab.
 
 ## 2.3.13-4B (BT-UCU Beta 4.13)
 

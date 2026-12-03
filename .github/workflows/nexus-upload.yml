@@ -44,6 +44,7 @@ jobs:
           # The Mac download is the notarized setup app, one zip per CPU, each holding an app of the same name: unpack them
           # side by side (a zip of zips is quarantined). A release without them leaves the Mac file on Nexus as it is.
           if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'ucu-setup-macos-*.zip'; then
+            mkdir mac   # unzip -d creates only the last folder of its path
             unzip -q ucu-setup-macos-arm64.zip -d mac/apple-silicon
             unzip -q ucu-setup-macos-intel.zip -d mac/intel
             (cd mac && zip -qry ../BattleTechUCU-macOS.zip apple-silicon intel)

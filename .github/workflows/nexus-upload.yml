@@ -35,8 +35,8 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
-      WINDOWS_FILE: K83RIaqaB
-      MAC_FILE: icUuXRGRy
+      WINDOWS_FILE: "8497590"   # "BattleTechUCUSetup"
+      MAC_FILE: "8497620"       # "MacOS Installers (Intel and arm64)."
     steps:
       - name: Download and zip the installers
         run: |

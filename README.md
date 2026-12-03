@@ -77,6 +77,7 @@ Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.c
 - **Retail bugs fixed.** Mechs spawning on non-routable tiles, loud Battlearmor sounds on modpacks, multiplayer deadlocks, mortar strikes that lost their targets or fired twice on other players' screens, and more.
 - **Modpack Compatibility Adapters.** UCU supports ModTek and adapts existing mods to Unity 6 and co-op MP support on-the-fly, and in some instances, fixes longstanding issues like Battle armor sounds. ModTek and Harmony mods run as they are. BTA, BEX:T, Hyades Rim, and xAI are supported (RogueTech pending)
 - **Direct3D 12 with multicore rendering.** The launcher starts the game on Direct3D 12 with multi-core rendering by default, spreading the rendering work across several CPU cores.
+- **Weighted hit numbers, your choice.** The retail game shifts the real to-hit chance away from 50% without changing the number you see. UCU's launcher turns that shift off by default; the *Use Weighted Hit Numbers* setting on its Settings tab brings retail's behavior back. Multiplayer and co-op always use retail's weighting.
 
 See the [CHANGELOG](CHANGELOG.md) for the full list.
 

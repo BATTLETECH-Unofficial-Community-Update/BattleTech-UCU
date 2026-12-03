@@ -35,6 +35,8 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
+      WINDOWS_FILE: K83RIaqaB
+      MAC_FILE: icUuXRGRy
     steps:
       - name: Download and zip the installers
         run: |
@@ -52,13 +54,23 @@ jobs:
           fi
           for z in BattleTech*.zip; do unzip -Z "$z"; done
 
+      # A wrong key or file ID stops the run before anything is uploaded. The list is where the file IDs come from.
+      - name: Check the key and the file IDs
+        env:
+          NEXUS_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+        run: |
+          nexus() { curl -sS --fail-with-body -H "apikey: $NEXUS_KEY" "https://api.nexusmods.com/v3/$1"; echo; }
+          nexus mods/10256381903642/files   # mod 794
+          nexus "mod-files/$WINDOWS_FILE"
+          nexus "mod-files/$MAC_FILE"
+
       # Pinned by commit: the action is a beta that receives the API key.
       - name: Upload the Windows installer
         if: ${{ inputs.dry_run != true && inputs.mac_only != true }}
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
-          file_id: K83RIaqaB
+          file_id: ${{ env.WINDOWS_FILE }}
           filename: BattleTechUCUSetup.zip
           version: ${{ env.VERSION }}
           display_name: BattleTechUCUSetup
@@ -71,7 +83,7 @@ jobs:
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
-          file_id: icUuXRGRy
+          file_id: ${{ env.MAC_FILE }}
           filename: BattleTechUCU-macOS.zip
           version: ${{ env.VERSION }}
           display_name: MacOS Installers (Intel and arm64).

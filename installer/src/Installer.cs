@@ -930,7 +930,7 @@ namespace ReleaseGate
             if (bytes == 0) return "";
             string gib = Size(bytes);
             return CanLink(c.Folder, dest)
-                ? gib + " of BATTLETECH's own files will be links to your BATTLETECH install and take no extra space."
+                ? gib + " of BATTLETECH's own files will be linked to your BATTLETECH install and take no extra space."
                 : "This folder isn't on the same NTFS drive as BATTLETECH, so " + gib + " of BATTLETECH's own files will be copied. " +
                   "Install on " + Path.GetPathRoot(Path.GetFullPath(c.Folder)) + " to link them instead.";
         }

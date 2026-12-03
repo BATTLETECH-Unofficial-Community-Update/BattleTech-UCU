@@ -22,6 +22,7 @@ namespace ReleaseGate
         public bool CloseOnPlay = true;         // close the launcher once the game has started
         public string GraphicsApi = D3D12;      // d3d12 (DirectX 12 with split graphics jobs, the default) or d3d11; a saved "default" reads as d3d12
         public int AiThinking = 30;             // the AI's influence-map think time per frame in ms: 30 (the default) or 20 (retail)
+        public bool WeightedHitNumbers;         // false (the default): hit rolls match the chance shown; true: retail's hidden weighting (patch 255)
         public string Dlss = DlssOff;           // off (retail's TAA) or dlaa (NVIDIA DLAA in its place, RTX GPUs; patch 246)
         public string ExtraArgs = "";           // passed to BattleTech.exe after the launcher's own
         public string PackKind = Launcher.PackBta;
@@ -65,6 +66,7 @@ namespace ReleaseGate
                         case "CloseOnPlay": s.CloseOnPlay = v != "0"; break;
                         case "GraphicsApi": s.GraphicsApi = v == D3D11 ? D3D11 : D3D12; break;
                         case "AiThinking": s.AiThinking = v == "20" ? 20 : 30; break;
+                        case "WeightedHitNumbers": s.WeightedHitNumbers = v == "true"; break;
                         case "Dlss": s.Dlss = v == DlssDlaa ? DlssDlaa : DlssOff; break;
                         case "ExtraArgs": s.ExtraArgs = v; break;
                         case "PackKind": s.PackKind = Launcher.PackKinds.Contains(v) ? v : Launcher.PackBta; break;
@@ -90,6 +92,7 @@ namespace ReleaseGate
             b.Append("GraphicsApi=").Append(GraphicsApi).Append("\r\n");
 #endif
             b.Append("AiThinking=").Append(AiThinking).Append("\r\n");
+            b.Append("WeightedHitNumbers=").Append(WeightedHitNumbers ? "true" : "false").Append("\r\n");
 #if !UCU_UNITY7
             b.Append("Dlss=").Append(Dlss == DlssDlaa ? DlssDlaa : DlssOff).Append("\r\n");
 #endif
@@ -231,12 +234,16 @@ namespace ReleaseGate
                 l.Add("-force-d3d12 -force-gfx-jobs split");
             // The game reads ai-thinking=20 or 30 (patch 226); anything else is 20 there.
             l.Add("-ai-thinking=" + (s.AiThinking == 20 ? 20 : 30));
+            // The game reads use-weighted-hit-numbers=true or false (patch 255); anything else is true there.
+            l.Add("-use-weighted-hit-numbers=" + (s.WeightedHitNumbers ? "true" : "false"));
             if (extra.Length > 0) l.Add(extra);
 #else
             // The build itself ships on D3D11 with graphics jobs off; the launcher's default starts D3D12 with split jobs (the maintainer, 2026-11-30).
             l.Add(s.GraphicsApi == LauncherSettings.D3D11 ? "-force-d3d11" : "-force-d3d12 -force-gfx-jobs split");
             // The game reads ai-thinking=20 or 30 (BattleTech-Unity6 patch 226); anything else is 20 there.
             l.Add("-ai-thinking=" + (s.AiThinking == 20 ? 20 : 30));
+            // The game reads use-weighted-hit-numbers=true or false (BattleTech-Unity6 patch 255); anything else is true there.
+            l.Add("-use-weighted-hit-numbers=" + (s.WeightedHitNumbers ? "true" : "false"));
             // The game reads dlss=dlaa (BattleTech-Unity6 patch 246) and falls back to its own TAA wherever DLSS can't run.
             if (s.Dlss == LauncherSettings.DlssDlaa) l.Add("-dlss=dlaa");
             if (!string.IsNullOrWhiteSpace(s.ExtraArgs)) l.Add(s.ExtraArgs.Trim());

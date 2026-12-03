@@ -14,11 +14,12 @@ $Out = [IO.Path]::GetFullPath($Out); if ($Feed) { $Feed = [IO.Path]::GetFullPath
 Push-Location $here   # dotnet finds global.json (the pinned SDK) from the current folder, not from the project
 try {
 foreach ($rid in 'osx-arm64', 'osx-x64') {
-    $a = @('publish', "$here\UcuMac.csproj", '-c', 'Release', '-r', $rid, '--self-contained', '-p:PublishSingleFile=true',
-        '-p:DisableTransitiveFrameworkReferenceDownloads=true', "-p:BaseIntermediateOutputPath=$Out\obj-$rid\", '-o', "$Out\$rid", '-m:1', '-nodeReuse:false', '-nologo', '-v', 'q')
+    # Forward slashes: the macOS runner runs this script too (.github/workflows/mac-app.yml).
+    $a = @('publish', "$here/UcuMac.csproj", '-c', 'Release', '-r', $rid, '--self-contained', '-p:PublishSingleFile=true',
+        '-p:DisableTransitiveFrameworkReferenceDownloads=true', "-p:BaseIntermediateOutputPath=$Out/obj-$rid/", '-o', "$Out/$rid", '-m:1', '-nodeReuse:false', '-nologo', '-v', 'q')
     if ($Feed) { $a += @('--source', $Feed) }
     & dotnet @a
     if ($LASTEXITCODE -ne 0) { throw "publish failed for $rid" }
-    Get-ChildItem "$Out\$rid" | ForEach-Object { "$rid $($_.Name) $($_.Length)" }
+    Get-ChildItem "$Out/$rid" | ForEach-Object { "$rid $($_.Name) $($_.Length)" }
 }
 } finally { Pop-Location }

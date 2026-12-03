@@ -152,14 +152,24 @@ try {
 
     # Prerelease cap: 6 regular published releases + 4 published prereleases + 1 draft prerelease.
     # Prereleases never count against the 6 regular limit, and older prereleases beyond 2 are deleted.
+    # Pre-release fixtures live in their own folder: verify compares the whole $assets folder.
+    $preAssets = Join-Path $work 'pre-assets'; New-Item -ItemType Directory -Force $preAssets | Out-Null
+    foreach ($n in 'package-u7.vault', 'BattleTechUCUSetup-u7.exe', 'ucu-macos-arm64') { [IO.File]::WriteAllBytes((Join-Path $preAssets $n), [byte[]](1..64)) }
     function SeedPrerelease($repo, $tag, [string[]]$names, [bool]$draft = $false) {
         $r = Invoke-RestMethod "$api/repos/$repo/releases" -Method Post -Headers $h -ContentType 'application/json' -Body (@{ tag_name = $tag; name = $tag; body = 'pre'; draft = $draft; prerelease = $true } | ConvertTo-Json)
         $up = $r.upload_url -replace '\{.*\}$', ''
-        foreach ($n in $names) { Invoke-RestMethod "$up`?name=$n" -Method Post -Headers $h -ContentType 'application/octet-stream' -InFile (Join-Path $assets $n) | Out-Null }
+        foreach ($n in $names) {
+            $f = Join-Path $assets $n; if (-not (Test-Path $f)) { $f = Join-Path $preAssets $n }
+            Invoke-RestMethod "$up`?name=$n" -Method Post -Headers $h -ContentType 'application/octet-stream' -InFile $f | Out-Null
+        }
     }
     foreach ($i in 1..6) { SeedPublished 'T/pre-data' ("r{0:D2}" -f $i) $all }
-    foreach ($i in 1..4) { SeedPrerelease 'T/pre-data' ("u7-p{0:D2}" -f $i) $all $false; SeedPrerelease 'T/pre-main' ("u7-p{0:D2}" -f $i) $main $false }
-    SeedPrerelease 'T/pre-data' 'u7-draft' $all $true
+    # Two older Mac pre-releases (the Mac releases are pre-releases too) must survive the Unity 7 cap.
+    $u7all = 'BattleTechUCU-T-data-01.zip', 'BattleTechUCU-T-data-02.zip', 'verify.ps1', 'package-u7.vault'
+    $u7main = 'BattleTechUCUSetup-u7.exe', 'verify.ps1'
+    foreach ($i in 1..2) { SeedPrerelease 'T/pre-data' ("mac-p{0:D2}" -f $i) $all $false; SeedPrerelease 'T/pre-main' ("mac-p{0:D2}" -f $i) @('ucu-macos-arm64', 'verify.ps1') $false }
+    foreach ($i in 1..4) { SeedPrerelease 'T/pre-data' ("u7-p{0:D2}" -f $i) $u7all $false; SeedPrerelease 'T/pre-main' ("u7-p{0:D2}" -f $i) $u7main $false }
+    SeedPrerelease 'T/pre-data' 'u7-draft' $u7all $true
     $r = Run @('prune', '--data-repo', 'T/pre-data', '--main-repo', 'T/pre-main', '--token', $token)
     $pdList = Invoke-RestMethod "$api/repos/T/pre-data/releases?page=1" -Headers $h
     $pmList = Invoke-RestMethod "$api/repos/T/pre-main/releases?page=1" -Headers $h
@@ -170,6 +180,8 @@ try {
         ($pdTags -contains 'u7-p03') -and ($pdTags -contains 'u7-p04') -and ($pdTags -notcontains 'u7-p01') -and ($pdTags -notcontains 'u7-p02') -and
         ($pdTags -contains 'u7-draft') -and
         ($pmTags -contains 'u7-p03') -and ($pmTags -contains 'u7-p04') -and ($pmTags -notcontains 'u7-p01') -and ($pmTags -notcontains 'u7-p02')) ("code=$($r.Code) reg=$regUntouched pd=[$($pdTags -join ',')] pm=[$($pmTags -join ',')] out=$($r.Out)")
+    Case 'the Unity 7 pre-release cap never deletes Mac pre-releases' (
+        ($pdTags -contains 'mac-p01') -and ($pdTags -contains 'mac-p02') -and ($pmTags -contains 'mac-p01') -and ($pmTags -contains 'mac-p02')) ("pd=[$($pdTags -join ',')] pm=[$($pmTags -join ',')]")
 
     # Regular launcher update check (Remote.Newest) ignores prereleases even when newer and carrying package.vault or package-u7.vault.
     Add-Type -AssemblyName System.Web.Extensions

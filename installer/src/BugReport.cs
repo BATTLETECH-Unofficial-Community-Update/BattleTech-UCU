@@ -147,14 +147,14 @@ namespace ReleaseGate
                 sys.AppendLine("Mod pack: " + (link == null ? "none linked" : (link.Junction ? "linked to " : "copied from ") + link.Source));
             }
 #if UCU_MAC
-            sys.AppendLine("AI thinking: " + settings.AiThinking + " ms; extra arguments: " + (settings.ExtraArgs ?? ""));
+            sys.AppendLine("AI thinking: " + settings.AiThinking + " ms; weighted hit numbers: " + (settings.WeightedHitNumbers ? "true" : "false") + "; extra arguments: " + (settings.ExtraArgs ?? ""));
             sys.AppendLine("macOS: " + Environment.OSVersion.VersionString + "; " + System.Runtime.InteropServices.RuntimeInformation.OSArchitecture
                 + " (this tool " + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture + ")");
 #elif UCU_UNITY7
-            sys.AppendLine("Unity 7 Preview (D3D12 split jobs); AI thinking: " + settings.AiThinking + " ms; extra arguments: " + (settings.ExtraArgs ?? ""));
+            sys.AppendLine("Unity 7 Preview (D3D12 split jobs); AI thinking: " + settings.AiThinking + " ms; weighted hit numbers: " + (settings.WeightedHitNumbers ? "true" : "false") + "; extra arguments: " + (settings.ExtraArgs ?? ""));
             sys.AppendLine("Windows: " + Environment.OSVersion.VersionString + (Environment.Is64BitOperatingSystem ? " (64-bit)" : " (32-bit)"));
 #else
-            sys.AppendLine("Graphics API setting: " + settings.GraphicsApi + "; AI thinking: " + settings.AiThinking + " ms; extra arguments: " + (settings.ExtraArgs ?? ""));
+            sys.AppendLine("Graphics API setting: " + settings.GraphicsApi + "; AI thinking: " + settings.AiThinking + " ms; weighted hit numbers: " + (settings.WeightedHitNumbers ? "true" : "false") + "; extra arguments: " + (settings.ExtraArgs ?? ""));
             sys.AppendLine("Windows: " + Environment.OSVersion.VersionString + (Environment.Is64BitOperatingSystem ? " (64-bit)" : " (32-bit)"));
 #endif
             sys.AppendLine("Processors: " + Environment.ProcessorCount + "; culture: " + System.Globalization.CultureInfo.CurrentCulture.Name);

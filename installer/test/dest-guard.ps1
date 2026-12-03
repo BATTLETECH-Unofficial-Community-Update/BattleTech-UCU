@@ -50,14 +50,17 @@ Copy-Item "$Root\stub-ucu.exe" "$player\BattleTech.exe"
 Copy-Item "$Root\src\steam\BattleTech_Data\resources.assets" "$player\BattleTech_Data\"
 Rand "$player\BattleTech_Data\own.bin" 1000000 9
 [IO.File]::WriteAllText("$player\steam_appid.txt", '637090')
+# A mod loader in ModSupport\, inert there as in a release, so the modded-update leg can turn mod support on.
+Rand "$player\ModSupport\winhttp.dll" 1200 31; Rand "$player\ModSupport\BattleTechPortBootstrap.dll" 900 32
+[IO.File]::WriteAllText("$player\ModSupport\doorstop_config.ini", "target_assembly=BattleTechPortBootstrap.dll`r`n")
 & "$Bin\ReleasePack.exe" --player $player --retail "$Root\src\steam" --gog "$Root\src\gog" --key "$Root\key.txt" --out "$Root\pkg" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'pack failed' }
 Copy-Item $Setup "$Root\pkg\setup-under-test.exe" -Force
 $ErrorActionPreference = 'Continue'   # the installer reports on stderr; exit codes are checked below
 
-function Run([string]$retail, [string]$dest) {
+function Run([string]$retail, [string]$dest, [string]$mods = '--no-mods') {
     # stderr lines come back as error records whose message is the line itself; Out-String would wrap them at the console width
-    $lines = & "$Root\pkg\setup-under-test.exe" --retail $retail --dest $dest --no-mods --steam-root "$Root\no-steam" --backup-root "$Root\no-steam" 2>&1 |
+    $lines = & "$Root\pkg\setup-under-test.exe" --retail $retail --dest $dest $mods --steam-root "$Root\no-steam" --backup-root "$Root\no-steam" 2>&1 |
         ForEach-Object { if ($_ -is [Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" } }
     $script:code = $LASTEXITCODE
     $script:out = ($lines -join "`n").Trim()
@@ -120,6 +123,25 @@ Shape 'an empty record'                { param($d) Set-Content "$d\.btu6-install
 Shape 'an older Unity 6 exe, no record' { param($d) Remove-Item "$d\.btu6-install.tsv"; Copy-Item "$Root\stub-ucu-old.exe" "$d\BattleTech.exe" -Force }
 Shape 'the unfinished marker, no record, no exe (killed first install)' { param($d) Remove-Item "$d\.btu6-install.tsv", "$d\BattleTech.exe"; [IO.File]::WriteAllText("$d\.btu6-updating", 'x') }
 Shape 'a record and the exe gone'      { param($d) Remove-Item "$d\BattleTech.exe" }
+# A mod pack in an install of ours (BTA, RogueTech or BEX:T shape): mods under Mods\, ModTek's own Doorstop beside the exe, sounds
+# and saves. An update keeps every file of the pack; mod support on swaps only the loader beside the exe for UCU's, off removes
+# only a loader identical to UCU's.
+$m = "$Root\ok\modded"; Copy-Item -Recurse "$Root\ok\fresh" $m
+Rand "$m\Mods\ModTek\lib\ModTek.Preloader.dll" 3000 21; [IO.File]::WriteAllText("$m\Mods\ModTek\config.json", '{}')
+Rand "$m\Mods\CustomUnits\CustomUnits.dll" 4000 22; [IO.File]::WriteAllText("$m\Mods\CustomUnits\mod.json", '{"Name":"CustomUnits"}')
+Rand "$m\Mods\BT_Extended\StreamingAssets\data\mech\mechdef_x.json" 500 23; Rand "$m\Mods_sfx\a.bnk" 2000 24; Rand "$m\ModSaves\s.sav" 800 25
+Rand "$m\winhttp.dll" 1500 26; [IO.File]::WriteAllText("$m\doorstop_config.ini", "target_assembly=Mods\ModTek\lib\ModTek.Preloader.dll`r`n")
+function PackTree { (Tree "$m\Mods") + (Tree "$m\Mods_sfx") + (Tree "$m\ModSaves") }
+$pack = PackTree
+Run $steam $m '--mods'
+Check "an update of an install holding a mod pack, mod support on: installs (exit $code)" ($code -eq 0)
+Check '  every file of the pack (Mods, Mods_sfx, ModSaves) is as it was' ((PackTree) -eq $pack)
+Check '  the loader beside the exe is now ModSupport''s' ((Get-FileHash "$m\winhttp.dll").Hash -eq (Get-FileHash "$m\ModSupport\winhttp.dll").Hash -and
+    (Get-Content -Raw "$m\doorstop_config.ini") -eq (Get-Content -Raw "$m\ModSupport\doorstop_config.ini"))
+Verifies $m '  that install'
+Run $steam $m '--no-mods'
+Check "  the same update with mod support off: installs (exit $code)" ($code -eq 0)
+Check '  the pack is still as it was, and the loader identical to UCU''s is gone' ((PackTree) -eq $pack -and -not (Test-Path "$m\winhttp.dll"))
 New-Item -ItemType Directory "$Root\ok\killed\BattleTech_Data" -Force | Out-Null
 [IO.File]::WriteAllText("$Root\ok\killed\.btu6-updating", 'x'); Rand "$Root\ok\killed\BattleTech_Data\resources.assets" 5000 3
 Installed 'a first install killed before its record (marker and part of the data)' $steam "$Root\ok\killed"

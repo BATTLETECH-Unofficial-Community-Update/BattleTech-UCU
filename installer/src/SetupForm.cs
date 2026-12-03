@@ -1,10 +1,12 @@
 // The installer and launcher window. The Install tab (this file) chooses the BATTLETECH folder and a destination, then
 // installs or updates; Home, Mods, Settings and Tools (LauncherTabs.cs) manage the copy that is installed.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -76,6 +78,11 @@ namespace ReleaseGate
 #else
         readonly CheckBox _mods = new CheckBox { Name = "ModSupport", Text = "Mod support: load ModTek mods from the Mods folder", AutoSize = true, Checked = true, Margin = new Padding(3, 0, 3, 8) };
 #endif
+        // Official mods (SCOPE.md entry 16, OfficialMods.cs): opens the selection window; the choice applies after the install.
+        readonly Button _official = new UcuButton { Name = "OfficialMods", Text = "Official mods..." };
+        readonly Label _officialNote = new Label { Name = "OfficialModsNote", AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(6, 9, 3, 3) };
+        HashSet<string> _officialChosen;    // the window's last OK, or null: the install keeps its record
+        List<OfficialMod> _officialIndex;   // the list as the window read it, or null
         readonly ProgressBar _bar = new ProgressBar { Name = "Progress", Dock = DockStyle.Fill, Maximum = 1000 };
         readonly Label _status = Note("Status");
         readonly Button _go = new UcuButton(UcuButton.Look.Primary) { Name = "Install", Text = "Install", Enabled = false };
@@ -165,6 +172,11 @@ namespace ReleaseGate
             AddRow(t, "Install to", _dest, _browseDest, _destNote);
             t.Controls.Add(_mods);
             t.SetColumnSpan(_mods, 2);
+            var official = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 8), WrapContents = false };
+            official.Controls.Add(_official);
+            official.Controls.Add(_officialNote);
+            t.Controls.Add(official);
+            t.SetColumnSpan(official, 2);
             t.Controls.Add(_bar);
             t.SetColumnSpan(_bar, 2);
             t.Controls.Add(_status);
@@ -198,7 +210,9 @@ namespace ReleaseGate
             _retail.TextChanged += (s, e) => QueueCheck();
             _code.TextChanged += (s, e) => QueueCheck();
             // Only typing (box focused) or Browse counts as the player's choice: Wine's WinForms raises TextChanged on its own.
-            _dest.TextChanged += (s, e) => { if (!_settingDest && _dest.Focused) _destEdited = true; ShowDest(); ShowVerify(); _mods.Checked = Installer.ModsWanted(_dest.Text.Trim().Trim('"')); QueueHome(); };
+            _dest.TextChanged += (s, e) => { if (!_settingDest && _dest.Focused) _destEdited = true; ShowDest(); ShowVerify(); _mods.Checked = Installer.ModsWanted(_dest.Text.Trim().Trim('"')); ShowOfficial(); QueueHome(); };
+            _official.Click += (s, e) => ChooseOfficial();
+            ShowOfficial();
             _verify.Click += (s, e) => StartVerify();
             _settle.Tick += (s, e) => { _settle.Stop(); RunCheck(); };
             _tick.Tick += (s, e) => ShowProgress();
@@ -558,6 +572,8 @@ namespace ReleaseGate
             CancellationToken token = _stop.Token;
             RemotePackage remote = Installer.Remote;
             bool mods = _mods.Checked;
+            HashSet<string> official = _officialChosen;
+            List<OfficialMod> officialIndex = _officialIndex;
             _phase = remote != null ? "Downloading" : "Installing";
             _tick.Start();
             string message = null;
@@ -575,6 +591,9 @@ namespace ReleaseGate
                 {
                     string m = Installer.ApplyMods(dest, mods);
                     if (m != null) message += " " + m;
+                    _phase = "Official mods";
+                    string o = OfficialMods.Apply(dest, official, officialIndex, remote != null ? remote.Version : null, token);
+                    if (o != null) message += " " + o;
                     string l = Launcher.PlaceCopy(dest);
                     if (l != null) message += " " + l;
                     _phase = "Backing up saves";
@@ -599,6 +618,8 @@ namespace ReleaseGate
                     _close.Text = "Close";
                     _verify.Enabled = true;
                     ShowVerify();
+                    _officialChosen = null;     // applied: the record now holds it
+                    ShowOfficial();
                     Installed(dest);
                 }
                 else
@@ -614,7 +635,65 @@ namespace ReleaseGate
 
         void SetInputs(bool on)
         {
-            _retail.Enabled = _code.Enabled = _dest.Enabled = _browseRetail.Enabled = _browseDest.Enabled = _go.Enabled = _updates.Enabled = _verify.Enabled = _mods.Enabled = on;
+            _retail.Enabled = _code.Enabled = _dest.Enabled = _browseRetail.Enabled = _browseDest.Enabled = _go.Enabled = _updates.Enabled = _verify.Enabled = _mods.Enabled = _official.Enabled = on;
+        }
+
+        /// <summary>The install's official mods: the window's pending choice, else what the destination has.</summary>
+        void ShowOfficial()
+        {
+            string dest;
+            try { dest = DestFull(); }
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException) { dest = null; }
+            Dictionary<string, string[]> recorded = dest != null ? OfficialMods.Recorded(dest) : new Dictionary<string, string[]>();
+            ICollection<string> ids = _officialChosen ?? (ICollection<string>)recorded.Keys;
+            var names = ids.Select(id =>
+            {
+                OfficialMod m = _officialIndex == null ? null : _officialIndex.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
+                string[] r;
+                return m != null ? m.Name : recorded.TryGetValue(id, out r) ? r[3] : id;
+            }).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+            string text = names.Count == 0 ? "None chosen." : "Chosen: " + string.Join(", ", names) + ".";
+            if (_officialChosen != null) text += " Applied when you install or update.";
+            Show(_officialNote, text, SystemColors.ControlText);
+        }
+
+        /// <summary>
+        /// Opens the Official mods window. On OK an existing install gets the choice at once; a new one gets it after Install.
+        /// </summary>
+        void ChooseOfficial()
+        {
+            string dest;
+            try { dest = DestFull(); }
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException) { dest = null; }
+            Dictionary<string, string[]> recorded = dest != null ? OfficialMods.Recorded(dest) : new Dictionary<string, string[]>();
+            string ucu = Installer.Remote != null ? Installer.Remote.Version : null;
+            using (var f = new OfficialModsForm(_officialChosen ?? (ICollection<string>)recorded.Keys, recorded, ucu, _officialIndex))
+            {
+                if (f.ShowDialog(this) != DialogResult.OK) return;
+                _officialIndex = f.Index;
+                _officialChosen = f.Chosen;
+            }
+            bool installed;
+            try { installed = dest != null && File.Exists(Path.Combine(dest, Installer.RecordName)) && !Installer.Unfinished(dest); }
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException) { installed = false; }
+            if (!installed || _installing)
+            {
+                ShowOfficial();
+                return;
+            }
+            HashSet<string> chosen = _officialChosen;
+            List<OfficialMod> index = _officialIndex;
+            _official.Enabled = false;
+            Show(_officialNote, "Applying...", SystemColors.ControlText);
+            Task.Run(() => OfficialMods.Apply(dest, chosen, index, ucu, CancellationToken.None)).ContinueWith(t =>
+            {
+                if (IsDisposed) return;
+                _official.Enabled = !_installing;
+                _officialChosen = null;
+                ShowOfficial();
+                string m = t.IsFaulted ? "Official mods couldn't be changed: " + t.Exception.GetBaseException().Message : t.Result;
+                if (m != null) Show(_status, m, t.IsFaulted || m.Contains("couldn't") ? Bad : Good);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
         /// <summary>Verify install shows when the destination holds a public manifest this installer left there.</summary>

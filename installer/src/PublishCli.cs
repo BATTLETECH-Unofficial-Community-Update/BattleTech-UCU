@@ -5,6 +5,7 @@
 // manager doesn't; the manager's confirmation dialogs become the explicit command and its arguments.
 //   prepare --package <dir> --assets <new dir> --label <label> --setup <BattleTechUCUSetup.exe> --verify <verify.ps1> [--part-gib 1.95]
 //   prepare --platform mac --package <dir> --assets <new dir> --label <label> --ucu-arm64 <file> --ucu-x64 <file>
+//           with the notarized setup apps when mac/app.sh's zips sit beside the two tools
 //   check   --repo <owner/name> [--data-repo <owner/name>] --token <file> --tag <tag>
 //   upload  --assets <dir> --repo <owner/name> [--data-repo <owner/name>] --token <file> --master-secret <file> --tag <tag>
 //           --name <release name> --label <label> [--notes <file>] [--no-draft] [--platform mac --prerelease]
@@ -18,6 +19,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -119,7 +121,9 @@ namespace ReleaseGate
             if (Directory.Exists(outDir) && Directory.EnumerateFileSystemEntries(outDir).Any()) throw new IOException("The assets folder is not empty: " + outDir);
             if (!File.Exists(arm64)) throw new IOException("No arm64 ucu binary at " + arm64);
             if (!File.Exists(x64)) throw new IOException("No x64 ucu binary at " + x64);
+            List<string> apps = SetupApps(arm64, x64, log);   // before anything is written
             Directory.CreateDirectory(outDir);
+            foreach (string app in apps) File.Copy(app, Path.Combine(outDir, Path.GetFileName(app)));
             File.Copy(Path.Combine(package, MacVaultName), Path.Combine(outDir, MacVaultName));
             File.Copy(Path.Combine(package, MacManifestName), Path.Combine(outDir, MacManifestName));
             if (File.Exists(Path.Combine(package, MacGogManifestName))) File.Copy(Path.Combine(package, MacGogManifestName), Path.Combine(outDir, MacGogManifestName));
@@ -140,6 +144,45 @@ namespace ReleaseGate
             foreach (string f in files) log(string.Format("  {0}  {1}", Path.GetFileName(f), Checks.Gib(new FileInfo(f).Length)));
             return string.Format("Prepared Mac assets: {0} files, {1}, largest {2}; all {3} blobs found in {4} parts", files.Count,
                 Checks.Gib(files.Sum(f => new FileInfo(f).Length)), Checks.Gib(biggest), index.Count, parts.Count);
+        }
+
+        internal const string SetupAppArm64 = "ucu-setup-macos-arm64.zip", SetupAppX64 = "ucu-setup-macos-intel.zip";   // not "BattleTechUCU*.zip": that is a data part
+        const string SetupAppRoot = "BattleTech UCU Setup.app/Contents/";
+
+        /// <summary>
+        /// The setup apps beside the ucu tools (mac/app.sh writes each next to its tool): both, or none, and then the release
+        /// has the command-line tools only. Each must be notarized, with its ticket stapled, and hold byte for byte the tool
+        /// released with it: the launcher it installs tells an update from itself by that tool's digest.
+        /// </summary>
+        static List<string> SetupApps(string arm64, string x64, Action<string> log)
+        {
+            var pairs = new[] { Tuple.Create(arm64, SetupAppArm64), Tuple.Create(x64, SetupAppX64) }
+                .Select(t => Tuple.Create(t.Item1, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(t.Item1)), t.Item2))).ToList();
+            var found = pairs.Where(p => File.Exists(p.Item2)).ToList();
+            if (found.Count == 0)
+            {
+                log("No setup app beside the ucu tools: Mac players get the command-line tools only.");
+                return new List<string>();
+            }
+            if (found.Count != pairs.Count) throw new IOException("Only one CPU has its setup app beside its ucu tool: " + found[0].Item2 + ". Take both from one run of the Mac setup app workflow.");
+            foreach (var p in pairs) CheckSetupApp(p.Item2, p.Item1);
+            return pairs.Select(p => p.Item2).ToList();
+        }
+
+        static void CheckSetupApp(string zip, string tool)
+        {
+            using (var s = File.OpenRead(zip))
+            using (var z = new ZipArchive(s, ZipArchiveMode.Read))
+            {
+                if (z.GetEntry(SetupAppRoot + "CodeResources") == null)
+                    throw new IOException(zip + " has no stapled notarization ticket: it was signed ad-hoc or never notarized, so it can't be released.");
+                ZipArchiveEntry inner = z.GetEntry(SetupAppRoot + "MacOS/ucu");
+                if (inner == null) throw new IOException(zip + " holds no " + SetupAppRoot + "MacOS/ucu.");
+                string a, b;
+                using (var h = Gate.NewSha()) using (var f = inner.Open()) a = Gate.Hex(h.ComputeHash(f));
+                using (var h = Gate.NewSha()) using (var f = File.OpenRead(tool)) b = Gate.Hex(h.ComputeHash(f));
+                if (a != b) throw new IOException(zip + " holds another ucu than " + tool + ". Take both from one run of the Mac setup app workflow.");
+            }
         }
 
         static long PartBytes(string partGib)
@@ -276,7 +319,7 @@ namespace ReleaseGate
 
         static List<string> DataAssets(List<string> files, bool mac)
         {
-            return mac ? files.Where(f => !new[] { "ucu-macos-arm64", "ucu-macos-intel" }
+            return mac ? files.Where(f => !new[] { "ucu-macos-arm64", "ucu-macos-intel", SetupAppArm64, SetupAppX64 }
                 .Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)).ToList() : files;
         }
 
@@ -332,7 +375,9 @@ namespace ReleaseGate
         // (v<version>-mac, which ucu reads in BattleTech-UCU-mac-data), and the Mac tools and notes go onto the Windows
         // release v<version> in the visible repository, as one marked section.
         internal const string MacSectionStart = "<!-- macos -->", MacSectionEnd = "<!-- /macos -->";
-        static readonly string[] MacMainNames = { "ucu-macos-arm64", "ucu-macos-intel", MacManifestName, MacGogManifestName };
+        static readonly string[] MacMainNames = { "ucu-macos-arm64", "ucu-macos-intel", SetupAppArm64, SetupAppX64, MacManifestName, MacGogManifestName };
+        internal const string MacSetupLine = "**Install without Terminal:** download " + SetupAppArm64 + " (Apple silicon) or " + SetupAppX64 +
+            " (Intel), open it, and double-click BattleTech UCU Setup.";
 
         internal static string MainTag(string tag, bool mac)
         {
@@ -376,6 +421,7 @@ namespace ReleaseGate
                 (mac ? ". It lists every file the Mac tool installs, with SHA-512 and origin; check an install with ucu verify."
                     : ". It lists every file this release installs, with SHA-512 and origin; check an install with " + ManagerForm.VerifyScript + " or the installer's Verify install.")
                 + (mac ? "" : ManagerForm.GogManifestLine(assets));
+            if (mac && files.Any(f => Path.GetFileName(f) == SetupAppArm64) && !body.Contains(MacSetupLine)) body = (body.TrimEnd() + "\n\n" + MacSetupLine).TrimStart();
             if (!body.Contains(manifestLine)) body = (body.TrimEnd() + "\n\n" + manifestLine).TrimStart();
             string dataBody = mac
                 ? "Encrypted macOS package data for " + name + ". Download the ucu-macos-arm64 or ucu-macos-intel tool from https://github.com/" + mainName + "/releases."

@@ -34,6 +34,13 @@ namespace ReleaseGate
             }
         }
 
+        /// <summary>True in the downloaded setup app (app.sh), a signed and sealed bundle, unlike the launcher bundle ucu writes.
+        /// It doesn't update itself: writing into it breaks its seal, and macOS may run a download from a read-only copy.</summary>
+        public static bool InSetupApp
+        {
+            get { return InBundle && Directory.Exists(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Self)), "_CodeSignature")); }
+        }
+
         /// <summary>The install a launcher bundle sits in (the folder holding the .app), or null.</summary>
         public static string InstallBeside()
         {
@@ -159,10 +166,10 @@ namespace ReleaseGate
             return false;
         }
 
-        /// <summary>The game's arguments: the AI's think time (patch 226) and the player's extra options. No graphics API: Metal only.</summary>
+        /// <summary>The game's arguments: the AI's think time (patch 226), the hit-roll weighting (patch 255) and the player's extra options. No graphics API: Metal only.</summary>
         public static List<string> GameArguments(LauncherSettings s)
         {
-            var l = new List<string> { "-ai-thinking=" + (s.AiThinking == 20 ? 20 : 30) };
+            var l = new List<string> { "-ai-thinking=" + (s.AiThinking == 20 ? 20 : 30), "-use-weighted-hit-numbers=" + (s.WeightedHitNumbers ? "true" : "false") };
             l.AddRange(Split(s.ExtraArgs));
             return l;
         }

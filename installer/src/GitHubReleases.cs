@@ -295,6 +295,17 @@ namespace ReleaseGate
             return r != null && r.TryGetValue("prerelease", out v) && true.Equals(v);
         }
 
+        /// <summary>
+        /// A Unity 7 release: package-u7.vault in the data repository, the Unity 7 installer in the main repository. Counting
+        /// every pre-release deleted the Mac releases v2.3.6-4B-mac and v2.3.4-4B-mac when 3.0.0-1A was published (2026-11-30).
+        /// </summary>
+        static bool IsUnity7(Dictionary<string, object> r)
+        {
+            return GitHub.Assets(r).Any(a =>
+                string.Equals(a["name"] as string, Gate.U7VaultName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(a["name"] as string, Remote.InstallerNameFor(true), StringComparison.OrdinalIgnoreCase));
+        }
+
         static DateTimeOffset PublishedAt(Dictionary<string, object> r)
         {
             object v; DateTimeOffset t;
@@ -335,8 +346,9 @@ namespace ReleaseGate
         }
 
         /// <summary>
-        /// Deletes published pre-releases past the newest <paramref name="keep"/> (default 2) in the data repository and, when
-        /// given, the main repository. Drafts and regular (non-prerelease) releases are never touched.
+        /// Deletes published Unity 7 pre-releases past the newest <paramref name="keep"/> (default 2) in the data repository and,
+        /// when given, the main repository. Drafts, regular releases and other pre-releases (the Mac releases are pre-releases
+        /// too) are never counted or touched.
         /// </summary>
         internal static string PrunePrereleases(GitHub main, GitHub data, string mainName, string dataName, int keep, bool dryRun, Action<string> log)
         {
@@ -352,7 +364,7 @@ namespace ReleaseGate
 
         static int PrunePrereleasesRepo(GitHub gh, string repoName, int keep, bool dryRun, Action<string> log)
         {
-            var pre = gh.Releases().Where(r => !true.Equals(r["draft"]) && IsPrerelease(r)).Select((r, i) => new { r, i })
+            var pre = gh.Releases().Where(r => !true.Equals(r["draft"]) && IsPrerelease(r) && IsUnity7(r)).Select((r, i) => new { r, i })
                 .OrderByDescending(x => PublishedAt(x.r)).ThenBy(x => x.i).Select(x => x.r).ToList();
             if (pre.Count <= keep) return 0;
             int removed = 0;

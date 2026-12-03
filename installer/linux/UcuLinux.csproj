@@ -47,6 +47,7 @@
     <Compile Include="../src/SaveBackup.cs" />
     <Compile Include="../src/Launcher.cs" />
     <Compile Include="../src/BugReport.cs" />
+    <Compile Include="../src/OfficialMods.cs" />
     <Compile Include="../mac/MacPlatform.cs" />
     <Compile Include="../mac/MacMain.cs" />
     <Compile Include="../mac/MacMods.cs" />

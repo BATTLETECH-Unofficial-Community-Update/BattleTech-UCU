@@ -39,11 +39,11 @@ request instead. A variant needs both, and only packages packed after it is regi
    fixture.
 5. Register the fingerprint with the unlock server's Mac route, keeping every build already accepted there. The server's
    setup guide is private; follow it there.
-6. Pack every Mac package with the variant as an extra slot: the macOS-capable `ReleasePack` with its usual arguments plus
-   `--extra-fingerprint <stripped fingerprint>` (for GOG's Mac build, its own stripped fingerprint as another
-   `--extra-fingerprint`). The Release Manager's macOS tab has no field for extra fingerprints, so this pack runs from the
-   command line. Extra slots are not carried over from `--previous`: every pack passes them again, so keep the registered
-   variants, with their provenance, in the private list of accepted fingerprints.
+6. Pack every Mac package with the variant as an extra slot: enter it under *Extra fingerprints* on the Release Manager's
+   Mac package tab (saved with its settings), or pass `--extra-fingerprint <stripped fingerprint>` to the macOS-capable
+   `ReleasePack`. GOG's Mac build gets its own stripped fingerprint as another entry. Extra slots are not carried over from
+   a previous package: every pack passes them again, so keep the registered variants, with their provenance, in the private
+   list of accepted fingerprints.
 7. Packages already published can't gain a slot. Until the first package with one ships, a player who stripped the
    signature restores it (Steam: Verify integrity of game files; GOG: Repair), updates UCU, then strips it again.
 8. Verify on the deployed server with a package packed this way. The original install and its stripped copy must both

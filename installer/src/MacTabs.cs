@@ -24,7 +24,7 @@ namespace ReleaseGate
         // Package
         readonly TextBox _mPlayer = Box("MacPlayerPath"), _mVersion = Box("MacVersion"), _mRetail = Box("MacRetailPath"), _mGog = Box("MacGogPath"),
             _mPrevious = Box("MacPreviousPackage"), _mKey = Box("MacKeyFile"), _mMaster = Box("MacMasterSecretFile"), _mUnlock = Box("MacUnlockUrl"),
-            _mUnity = Box("MacUnityEditor"), _mPackage = Box("MacPackagePath");
+            _mUnity = Box("MacUnityEditor"), _mPackage = Box("MacPackagePath"), _mExtra = Box("MacExtraFingerprints");
         readonly Label _mPlayerNote = Note(), _mRetailNote = Note(), _mKeyNote = Note(), _mUnlockNote = Note(), _mPackageNote = Note();
         readonly Button _mPack = Btn("Pack macOS package");
         // Release
@@ -58,6 +58,10 @@ namespace ReleaseGate
             Row(t, "Previous package (optional)", _mPrevious, Browse(_mPrevious, true, "Choose the last macOS package folder: files it already packed are reused"));
             Row(t, "Mac content key file", _mKey, Browse(_mKey, false, "Choose the macOS content key file (created on first pack)"));
             Wide(t, _mKeyNote);
+            Row(t, "Extra fingerprints", _mExtra, null);
+            Wide(t, new Label { AutoSize = true, Text = "Optional: other Mac retail builds to accept, as hex, separated by spaces: for example a copy whose executable signature was removed " +
+                "for ModTek (keyserver/mac-modtek-validation.md). Each one must also be on the unlock server's Mac list. Not carried over from the previous package.",
+                MaximumSize = new Size(760, 0), Margin = new Padding(3, 0, 3, 8) });
             Row(t, "Unity Editor (optional)", _mUnity, Browse(_mUnity, true, "Choose the Unity Editor version folder (holds Editor\\Unity.exe) that built the player"));
             Wide(t, new Label { AutoSize = true, Text = "Files byte-equal to this Editor's stock player files are marked \"unity\" in the public manifest; without it they are listed as ours.", Margin = new Padding(3, 0, 3, 8) });
             Heading(t, "Unlock server");
@@ -72,7 +76,7 @@ namespace ReleaseGate
                 "then start the game from BattleTech.app and reach the main menu. Hashes can't show a missing file, so boot every package.");
             page.Controls.Add(t);
 
-            foreach (TextBox b in new[] { _mRetail, _mGog, _mPrevious, _mKey, _mUnity, _mMaster, _mUnlock, _mPackage }) b.TextChanged += (s, e) => UpdateButtons();
+            foreach (TextBox b in new[] { _mRetail, _mGog, _mPrevious, _mKey, _mExtra, _mUnity, _mMaster, _mUnlock, _mPackage }) b.TextChanged += (s, e) => UpdateButtons();
             _mPlayer.TextChanged += (s, e) => { MacDetectVersion(); MacDefaults(); UpdateButtons(); };
             _mVersion.TextChanged += (s, e) => { if (!_mSettingVersion) _mVersionEdited = true; MacDefaults(); UpdateButtons(); };
             _mPack.Click += (s, e) => MacPack();
@@ -137,6 +141,7 @@ namespace ReleaseGate
             _mUnity.Text = _settings.Get("macUnity", FindMacUnity() ?? "");
             _mMaster.Text = _settings.Get("macMaster", "");
             _mUnlock.Text = _settings.Get("macUnlock", "");
+            _mExtra.Text = _settings.Get("macExtra", "");
             Default(_mMaster, _master.Text);
             Default(_mUnlock, _unlockUrl.Text);
             _mUcuOut.Text = _settings.Get("macUcuOut", "");
@@ -162,7 +167,7 @@ namespace ReleaseGate
         void SaveMacSettings()
         {
             _settings.Set("macPlayer", _mPlayer.Text); _settings.Set("macRetail", _mRetail.Text); _settings.Set("macGog", _mGog.Text); _settings.Set("macPrevious", _mPrevious.Text);
-            _settings.Set("macKey", _mKey.Text); _settings.Set("macUnity", _mUnity.Text); _settings.Set("macMaster", Typed(_mMaster)); _settings.Set("macUnlock", Typed(_mUnlock));
+            _settings.Set("macKey", _mKey.Text); _settings.Set("macUnity", _mUnity.Text); _settings.Set("macMaster", Typed(_mMaster)); _settings.Set("macUnlock", Typed(_mUnlock)); _settings.Set("macExtra", _mExtra.Text);
             _settings.Set("macUcuOut", Typed(_mUcuOut)); _settings.Set("macUcuFeed", _mUcuFeed.Text); _settings.Set("macArm", Typed(_mArm)); _settings.Set("macX64", Typed(_mX64));
             _settings.Set("macAssets", Typed(_mAssets)); _settings.Set("macPartGib", _mPartGib.Text); _settings.Set("macRepo", Typed(_mRepo)); _settings.Set("macDataRepo", _mDataRepo.Text);
             _settings.Set("macToken", Typed(_mToken)); _settings.Set("macPackage", Typed(_mPackage)); _settings.Set("macVersion", _mVersionEdited ? _mVersion.Text : "");
@@ -265,6 +270,12 @@ namespace ReleaseGate
             catch (ArgumentException) { return false; }
         }
 
+        static bool HasBeside(string tool, string name)
+        {
+            try { return File.Exists(Path.Combine(Path.GetDirectoryName(tool) ?? "", name)); }
+            catch (ArgumentException) { return false; }
+        }
+
         long MacPartBytes()
         {
             double g;
@@ -311,13 +322,18 @@ namespace ReleaseGate
             bool packer = File.Exists(MacPackerPath), unityOk = _mUnity.Text.Trim().Length == 0 || File.Exists(Path.Combine(_mUnity.Text.Trim(), @"Editor\Unity.exe"));
             if (!packer) Show(_mPackageNote, MacPackerName + " isn't beside this tool, so it can't pack. Run build.ps1 -Deploy <folder>.", Bad);
             else if (!unityOk) Show(_mPackageNote, "The Unity Editor folder has no Editor\\Unity.exe.", Bad);
-            _mPack.Enabled = !_busy && packer && playerProblem == null && retailOk && keyOk && masterOk && urlOk && newPackage && unityOk && _mVersion.Text.Trim().Length > 0;
+            string extraProblem;
+            ParseFingerprints(_mExtra.Text, out extraProblem);
+            if (extraProblem != null) Show(_mKeyNote, extraProblem, Bad);
+            _mPack.Enabled = !_busy && packer && playerProblem == null && retailOk && keyOk && masterOk && urlOk && newPackage && unityOk && extraProblem == null && _mVersion.Text.Trim().Length > 0;
 
             // Release
             string ucuOut = _mUcuOut.Text.Trim(), assets = _mAssets.Text.Trim(), tag = _mTag.Text.Trim();
             bool buildScript = RepoOk && File.Exists(Path.Combine(RepoPath, "tools", "release-gate", "mac", "build.ps1"));
             bool ucuOk = IsFile(_mArm.Text.Trim()) && IsFile(_mX64.Text.Trim());
-            if (ucuOk) Show(_mUcuNote, "Both ucu tools found.", Good);
+            if (ucuOk && HasBeside(_mArm.Text.Trim(), PublishCli.SetupAppArm64) && HasBeside(_mX64.Text.Trim(), PublishCli.SetupAppX64))
+                Show(_mUcuNote, "Both ucu tools found, with their setup apps: Prepare checks that each is notarized and holds its tool.", Good);
+            else if (ucuOk) Show(_mUcuNote, "Both ucu tools found, without setup apps: Mac players would need Terminal. For a release, take the notarized artifact of the Mac setup app workflow.", Warn);
             else if (!buildScript) Show(_mUcuNote, "Choose the ucu tools, or set the repository on the Build tab so they can be built.", Bad);
             else Show(_mUcuNote, "Build ucu tools publishes both CPUs into the output folder (it needs the .NET runtime packs: README, macOS).", SystemColors.ControlText);
             _mBuildUcu.Enabled = !_busy && buildScript && ucuOut.Length > 0 && Path.IsPathRooted(ucuOut);
@@ -370,7 +386,8 @@ namespace ReleaseGate
         static bool IsMacAssetName(string f)
         {
             string n = Path.GetFileName(f);
-            return IsMacPart(f) || new[] { MacVault, MacManifest, "ucu-manifest-mac-gog.tsv", "ucu-macos-arm64", "ucu-macos-intel" }.Contains(n, StringComparer.OrdinalIgnoreCase);
+            return IsMacPart(f) || new[] { MacVault, MacManifest, "ucu-manifest-mac-gog.tsv", "ucu-macos-arm64", "ucu-macos-intel", PublishCli.SetupAppArm64, PublishCli.SetupAppX64 }
+                .Contains(n, StringComparer.OrdinalIgnoreCase);
         }
 
         // ---------- jobs ----------
@@ -396,6 +413,9 @@ namespace ReleaseGate
             if (unity.Length > 0) args.Append(" --unity ").Append(Checks.Quote(unity));
             if (gog.Length > 0) args.Append(" --gog ").Append(Checks.Quote(Path.GetFullPath(gog)));
             if (previous.Length > 0) args.Append(" --previous ").Append(Checks.Quote(Path.GetFullPath(previous)));
+            // Checked by UpdateButtons before Pack is enabled. The command line isn't logged, so the fingerprints stay out of the log.
+            string extraProblem;
+            foreach (byte[] fp in ParseFingerprints(_mExtra.Text, out extraProblem)) args.Append(" --extra-fingerprint ").Append(Gate.Hex(fp));
             string packer = MacPackerPath, version = _mVersion.Text.Trim();
             bool wasNew = IsNewFolder(output);
             RunJob("Packing macOS " + version, token =>

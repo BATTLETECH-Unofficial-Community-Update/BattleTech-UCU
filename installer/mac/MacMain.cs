@@ -11,6 +11,9 @@
 //   ucu mods on|off --dest <folder>                                              mod support (ModTek), MacMods.cs; install, update
 //                                                                                and repair apply it too: --mods | --no-mods, else
 //                                                                                the install's last choice, on for a new one
+//   ucu official-mods <id,id,...>|none --dest <folder>                           the official mods the install keeps (OfficialMods.cs);
+//                                                                                install, update and repair apply it too: --official-mods
+//                                                                                <id,id,...>|none, else the install's record, updated
 //   ucu launcher [--dest <folder>]                                               the launcher window (MacWindow.cs); also what the
 //                                                                                tool opens when it is started with no arguments
 //                                                                                from "BattleTech UCU Launcher.app", which install,
@@ -19,10 +22,12 @@
 // it is the default. --retail defaults to the Steam library's BATTLETECH, else GOG's BATTLETECH folder in /Applications or
 // ~/Applications (Gate.FindGog). Before the first write of an install or update the
 // tool backs up BATTLETECH's Steam Cloud saves once (SaveBackup.cs) and stops if it can't.
-// Tests only: --unlock-url <url> (ask this server), --steam-root <folder> and --backup-root <folder> (SaveBackup.cs), --dry-run; the
-// first three also for ucu launcher.
+// Tests only: --unlock-url <url> (ask this server), --steam-root <folder> and --backup-root <folder> (SaveBackup.cs), --dry-run,
+// --official-mods-source <github:owner/repo[@tag] | folder> (where the official mods list is read); all but --dry-run also for
+// ucu launcher.
 // Exit codes are InstallResult's (0 installed, 1 failed, 2 BATTLETECH not found, 3 refused, 4 damaged, 5 cancelled), 64 for usage.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -55,6 +60,7 @@ namespace ReleaseGate
                     else if (real[i] == "--unlock-url" && i + 1 < real.Length) Unlock.UrlOverride = real[++i];
                     else if (real[i] == "--steam-root" && i + 1 < real.Length) SaveBackup.SteamRootOverride = Path.GetFullPath(real[++i]);
                     else if (real[i] == "--backup-root" && i + 1 < real.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(real[++i]);
+                    else if (real[i] == "--official-mods-source" && i + 1 < real.Length) OfficialMods.Source = SourceArg(real[++i]);
                     else return Fail("Usage: ucu launcher [--dest <folder>]", Usage);
                 }
                 return Window(dest);
@@ -88,11 +94,18 @@ namespace ReleaseGate
             string cmd = a.Length > 0 ? a[0] : "", dest = null, retail = null, remote = null;
             bool dryRun = false;
             bool? mods = null;
+            HashSet<string> official = null;
             int first = 1;
             if (cmd == "mods")
             {
                 if (a.Length < 2 || (a[1] != "on" && a[1] != "off")) return Fail("Usage: ucu mods on|off --dest <folder>", Usage);
                 mods = a[1] == "on";
+                first = 2;
+            }
+            if (cmd == "official-mods")
+            {
+                if (a.Length < 2 || a[1].StartsWith("--", StringComparison.Ordinal)) return Fail("Usage: ucu official-mods <id,id,...>|none --dest <folder>", Usage);
+                official = OfficialIds(a[1]);
                 first = 2;
             }
             for (int i = first; i < a.Length; i++)
@@ -105,12 +118,14 @@ namespace ReleaseGate
                 else if (a[i] == "--unlock-url" && i + 1 < a.Length) Unlock.UrlOverride = a[++i];
                 else if (a[i] == "--steam-root" && i + 1 < a.Length) SaveBackup.SteamRootOverride = Path.GetFullPath(a[++i]);
                 else if (a[i] == "--backup-root" && i + 1 < a.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(a[++i]);
+                else if (a[i] == "--official-mods" && i + 1 < a.Length && cmd != "official-mods") official = OfficialIds(a[++i]);
+                else if (a[i] == "--official-mods-source" && i + 1 < a.Length) OfficialMods.Source = SourceArg(a[++i]);
                 else return Fail("Unknown option " + a[i] + ".", Usage);
             }
 #if UCU_LINUX
             if (new[] { "install", "update", "verify", "repair", "mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]], ucu launcher [--dest <folder>], or ucu check-report --retail <folder> --report <file>", Usage);
 #else
-            if (new[] { "install", "update", "verify", "repair", "mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods], or ucu mods on|off --dest <folder>", Usage);
+            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu mods on|off --dest <folder>, or ucu official-mods <id,id,...>|none --dest <folder>", Usage);
 #endif
             if (dest == null) return Fail("Give the folder with --dest <folder>.", Usage);
             dest = Path.GetFullPath(dest);
@@ -125,6 +140,16 @@ namespace ReleaseGate
                     bool changed = !m.StartsWith("Mod support couldn't", StringComparison.Ordinal);
                     (changed ? Console.Out : Console.Error).WriteLine(m);
                     return changed ? 0 : (int)InstallResult.Failed;
+#endif
+                case "official-mods":
+#if UCU_LINUX
+                    return Fail("Official mods on Linux come with the Unity 7 release.", (int)InstallResult.Failed);
+#else
+                    if (!Installer.HasRecord(dest)) return Fail(dest + " holds no install made by this tool: run install.", (int)InstallResult.Failed);
+                    string o = OfficialMods.Apply(dest, official, null, null, Stop);
+                    bool failed = o != null && o.Contains("couldn't");
+                    (failed ? Console.Error : Console.Out).WriteLine(o ?? "Official mods: nothing to change.");
+                    return failed ? (int)InstallResult.Failed : 0;
 #endif
                 case "verify": return Verify(dest);
                 case "repair":
@@ -145,6 +170,10 @@ namespace ReleaseGate
             {
                 string m = MacMods.Apply(dest, mods ?? Installer.ModsWanted(dest));
                 if (m != null) Console.Out.WriteLine(m);
+#if !UCU_LINUX
+                string o = OfficialMods.Apply(dest, official, null, Installer.Remote != null ? Installer.Remote.Version : null, Stop);
+                if (o != null) Console.Out.WriteLine(o);
+#endif
                 string l = MacLauncher.PlaceBundle(dest);
                 if (l != null) Console.Error.WriteLine(l);
             }
@@ -182,6 +211,13 @@ namespace ReleaseGate
         }
 
 #endif
+        static HashSet<string> OfficialIds(string list)
+        {
+            return new HashSet<string>(list == "none" ? new string[0] : list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.OrdinalIgnoreCase);
+        }
+
+        static string SourceArg(string s) { return Directory.Exists(s) ? Path.GetFullPath(s) : s; }
+
         static int Fail(string message, int code)
         {
             Console.Error.WriteLine(message);

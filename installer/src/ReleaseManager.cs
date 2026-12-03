@@ -754,11 +754,14 @@ namespace ReleaseGate
             catch (ArgumentException) { return false; }
         }
 
-        List<byte[]> ExtraFingerprints(out string problem)
+        List<byte[]> ExtraFingerprints(out string problem) { return ParseFingerprints(_extra.Text, out problem); }
+
+        /// <summary>Fingerprints typed as hex, separated by spaces, commas or semicolons; null with a problem when one isn't 64 hex digits.</summary>
+        static List<byte[]> ParseFingerprints(string text, out string problem)
         {
             problem = null;
             var list = new List<byte[]>();
-            foreach (string h in _extra.Text.Split(new[] { ' ', ',', ';', '\t' }, StringSplitOptions.RemoveEmptyEntries))
+            foreach (string h in text.Split(new[] { ' ', ',', ';', '\t' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 if (!Regex.IsMatch(h, "^[0-9a-fA-F]{64}$")) { problem = "Each extra fingerprint is 64 hex digits: " + h; return null; }
                 list.Add(Pack.FromHex(h));

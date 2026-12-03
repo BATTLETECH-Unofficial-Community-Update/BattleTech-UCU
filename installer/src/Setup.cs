@@ -27,6 +27,13 @@
 //   BattleTechUCUSetup --backup-saves                        only the one-time save backup (SaveBackup.cs), no window; an
 //                                                            install that succeeds runs it too
 //   --steam-root <folder> | --backup-root <folder>           tests: the backup reads that Steam folder / writes there
+//   --official-mods <id,id,...> | --official-mods none       the official mods the install keeps (OfficialMods.cs), applied
+//                                                            after the install; without it the install keeps its record,
+//                                                            updated to the list's versions
+//   --official-mods-only                                     with --dest: only apply --official-mods (or update the
+//                                                            record's), no install, no window
+//   --official-mods-source <github:owner/repo[@tag] | folder> where the list is read (tests: a folder holding mods.json
+//                                                            and the zips)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -64,6 +71,8 @@ namespace ReleaseGate
             string dest = null, retail = null, remote = null;
             bool detect = true, dryRun = false, backupOnly = false;
             bool? mods = null;
+            bool officialOnly = false;
+            HashSet<string> official = null;
             for (int i = 0; i < a.Length; i++)
             {
                 if (a[i] == "--backup-saves") backupOnly = true;
@@ -74,6 +83,10 @@ namespace ReleaseGate
                 else if (a[i] == "--mods") mods = true;
                 else if (a[i] == "--no-mods") mods = false;
                 else if (a[i] == HandedFlag) Handed = true;
+                else if (a[i] == "--official-mods-only") officialOnly = true;
+                else if (a[i] == "--official-mods" && i + 1 < a.Length)
+                    official = new HashSet<string>(a[++i] == "none" ? new string[0] : a[i].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()), StringComparer.OrdinalIgnoreCase);
+                else if (a[i] == "--official-mods-source" && i + 1 < a.Length) OfficialMods.Source = Directory.Exists(a[i + 1]) ? Path.GetFullPath(a[++i]) : a[++i];
                 else if (a[i] == "--dest" && i + 1 < a.Length) dest = a[++i];
                 else if (a[i] == "--retail" && i + 1 < a.Length) retail = a[++i];
                 else if (a[i] == "--package" && i + 1 < a.Length) Installer.UseZip(Path.GetFullPath(a[++i]));
@@ -90,6 +103,19 @@ namespace ReleaseGate
                 string b = SaveBackup.Run();
                 Console.Out.WriteLine(b ?? "No save backup needed: no BATTLETECH saves found, or every account already has one in " + SaveBackup.BackupRoot + ".");
                 return b != null && b.Contains("couldn't") ? (int)InstallResult.Failed : 0;
+            }
+            if (officialOnly && dest != null)
+            {
+                AttachConsole(-1);
+                string d = Path.GetFullPath(dest);
+                if (!File.Exists(Path.Combine(d, Installer.RecordName)))
+                {
+                    Console.Error.WriteLine(d + " holds no UCU install.");
+                    return (int)InstallResult.Failed;
+                }
+                string o = OfficialMods.Apply(d, official, null, null, CancellationToken.None);
+                Console.Out.WriteLine(o ?? "Official mods: nothing to change.");
+                return o != null && o.Contains("couldn't") ? (int)InstallResult.Failed : 0;
             }
             if (dest == null && retail == null)
             {
@@ -110,7 +136,7 @@ namespace ReleaseGate
             }
             AttachConsole(-1);
             if (Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
-            return (int)Headless(retail ?? Gate.FindRetail(), dest, remote, dryRun, mods);
+            return (int)Headless(retail ?? Gate.FindRetail(), dest, remote, dryRun, mods, official);
         }
 
         static string ReadArgFile(string path)
@@ -180,7 +206,7 @@ namespace ReleaseGate
             return b.Append('\\', slashes * 2).Append('"').ToString();
         }
 
-        static InstallResult Headless(string retail, string dest, string remote, bool dryRun, bool? mods)
+        static InstallResult Headless(string retail, string dest, string remote, bool dryRun, bool? mods, HashSet<string> official)
         {
             // A destination that holds another BATTLETECH game is refused before anything is read online or any server is asked.
             string foreign = dest == null ? null : Installer.ForeignGame(dest);
@@ -285,6 +311,8 @@ namespace ReleaseGate
             {
                 string m = Installer.ApplyMods(dest, mods ?? Installer.ModsWanted(dest));
                 if (m != null) Console.Out.WriteLine(m);
+                string o = OfficialMods.Apply(dest, official, null, Installer.Remote != null ? Installer.Remote.Version : null, CancellationToken.None);
+                if (o != null) Console.Out.WriteLine(o);
                 string b = SaveBackup.Run();
                 if (b != null) Console.Out.WriteLine(b);
             }

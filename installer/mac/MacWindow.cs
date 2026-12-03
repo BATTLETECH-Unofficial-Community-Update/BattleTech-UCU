@@ -27,7 +27,11 @@ namespace ReleaseGate
     {
         public static string StartDest;
 
-        public override void Initialize() { Styles.Add(new FluentTheme()); }
+        public override void Initialize()
+        {
+            Name = "BattleTech UCU Launcher";   // the macOS menu bar's name; Avalonia's default is "Avalonia Application"
+            Styles.Add(new FluentTheme());
+        }
 
         public override void OnFrameworkInitializationCompleted()
         {
@@ -70,6 +74,16 @@ namespace ReleaseGate
         readonly ProgressBar _bar = new ProgressBar { Minimum = 0, Maximum = 1000, Height = 8 };
         readonly TextBlock _status = Note();
         readonly TextBox _log = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 150, FontSize = 11 };
+        // Official mods (SCOPE.md entry 16, ../src/OfficialMods.cs; Sam, 2026-12-03: "We need the Mac installer to include this as
+        // well"): the window's choice goes to ucu as --official-mods, or to ucu official-mods for an existing install.
+#if UCU_LINUX
+        readonly Button _official = new Button { Content = "Official mods...", IsVisible = false };   // with mod support, in the Unity 7 release
+#else
+        readonly Button _official = new Button { Content = "Official mods..." };
+#endif
+        readonly TextBlock _officialNote = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 460 };
+        HashSet<string> _officialChosen;    // the dialog's last OK, or null: the install keeps its record
+        List<OfficialMod> _officialIndex;
 
         // Mods
         readonly CheckBox _modsOn = new CheckBox { Content = "Mod support: load ModTek mods from the install's Mods folder" };
@@ -79,6 +93,7 @@ namespace ReleaseGate
 
         // Settings
         readonly ComboBox _aiThinking = new ComboBox { ItemsSource = new[] { "30ms (default)", "20ms" }, Width = 260 };
+        readonly ComboBox _weightedHits = new ComboBox { ItemsSource = new[] { "Off (UCU default: hit chance matches what you see)", "On (Retail default: hit chance bends away from 50%)" }, Width = 380 };
         readonly TextBox _extraArgs = new TextBox();
         readonly CheckBox _closeOnPlay = new CheckBox { Content = "Close the launcher when the game starts" };
         readonly CheckBox _checkOnStart = new CheckBox { Content = "Check for a new release when the launcher opens" };
@@ -133,7 +148,9 @@ namespace ReleaseGate
             _dest.Text = install ?? (_settings.Install.Length > 0 ? _settings.Install : retail != null ? MacLauncher.DefaultDest(retail) : "");
             if (install != null) _mods.IsChecked = Installer.ModsWanted(install);
             _tabs.SelectedItem = install != null ? _homeTab : _installTab;
-            _dest.TextChanged += (s, e) => { RefreshInstallButtons(); QueueHome(); };
+            _dest.TextChanged += (s, e) => { RefreshInstallButtons(); ShowOfficial(); QueueHome(); };
+            _official.Click += async (s, e) => await ChooseOfficial();
+            ShowOfficial();
             Opened += (s, e) =>
             {
                 RefreshHome();
@@ -320,7 +337,7 @@ namespace ReleaseGate
 
         void CheckLauncher()
         {
-            if (_newTool != null || !MacLauncher.InBundle) return;   // only a launcher bundle replaces itself; ucu on its own is downloaded
+            if (_newTool != null || !MacLauncher.InBundle || MacLauncher.InSetupApp) return;   // only an install's launcher replaces itself; ucu and the setup app are downloaded
             Task.Run(() => Remote.NewerTool(MacLauncher.Self, CancellationToken.None)).ContinueWith(async t =>
             {
                 if (t.IsFaulted || t.Result == null || _newTool != null) return;
@@ -445,7 +462,7 @@ namespace ReleaseGate
             _status.IsVisible = false;
             return Page(Heading("BATTLETECH folder"), PathRow(_retail, browseRetail),
                 new TextBlock { Text = "Your own BATTLETECH is only read. UCU is a separate copy, so the original game is never changed.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) },
-                Heading("Install to"), PathRow(_dest, browseDest), _mods, Row(_go, _verify, _cancel), _bar, _status, _log);
+                Heading("Install to"), PathRow(_dest, browseDest), _mods, OfficialRow(), Row(_go, _verify, _cancel), _bar, _status, _log);
         }
 
         void RefreshInstallButtons()
@@ -457,6 +474,108 @@ namespace ReleaseGate
             _verify.IsEnabled = record && !_busy;
         }
 
+        // ---- Official mods ----
+
+        Control OfficialRow()
+        {
+            StackPanel r = Row(_official, _officialNote);
+            r.IsVisible = _official.IsVisible;
+            return r;
+        }
+
+        static string OfficialArg(ICollection<string> ids) { return ids.Count == 0 ? "none" : string.Join(",", ids); }
+
+        /// <summary>The install's official mods: the dialog's pending choice, else what the destination has.</summary>
+        void ShowOfficial()
+        {
+            string dest = CurrentInstall();
+            Dictionary<string, string[]> recorded = dest != null ? OfficialMods.Recorded(dest) : new Dictionary<string, string[]>();
+            ICollection<string> ids = _officialChosen ?? (ICollection<string>)recorded.Keys;
+            var names = ids.Select(id =>
+            {
+                OfficialMod m = _officialIndex == null ? null : _officialIndex.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
+                string[] r;
+                return m != null ? m.Name : recorded.TryGetValue(id, out r) ? r[3] : id;
+            }).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+            string text = names.Count == 0 ? "None chosen." : "Chosen: " + string.Join(", ", names) + ".";
+            if (_officialChosen != null) text += " Applied when you install or update.";
+            _officialNote.Text = text;
+        }
+
+        /// <summary>The Official mods dialog. On OK an existing install gets the choice at once (ucu official-mods); a new one at Install.</summary>
+        async Task ChooseOfficial()
+        {
+            if (_busy) return;
+            string dest = CurrentInstall();
+            Dictionary<string, string[]> recorded = dest != null ? OfficialMods.Recorded(dest) : new Dictionary<string, string[]>();
+            HashSet<string> chosen = await OfficialDialog(_officialChosen ?? (ICollection<string>)recorded.Keys, recorded, Installer.Remote != null ? Installer.Remote.Version : null);
+            if (chosen == null) return;
+            _officialChosen = chosen;
+            ShowOfficial();
+            if (dest != null && Installer.HasRecord(dest) && !Installer.Unfinished(dest))
+                RunCommand("Applying official mods", new[] { "official-mods", OfficialArg(chosen), "--dest", dest });
+        }
+
+        /// <summary>One checkbox and one line per listed mod, none ticked unless already chosen; null when cancelled.</summary>
+        async Task<HashSet<string>> OfficialDialog(ICollection<string> chosen, Dictionary<string, string[]> recorded, string ucu)
+        {
+            var w = new Window { Title = "Official mods", Width = 520, Height = 420, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var list = new StackPanel { Spacing = 2, Margin = new Thickness(8) };
+            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 6), Text = "Reading the list of official mods..." };
+            var ok = new Button { Content = "OK", Classes = { "accent" }, IsEnabled = false };
+            var cancel = new Button { Content = "Cancel" };
+            var boxes = new List<CheckBox>();
+            ok.Click += (s, e) => w.Close(new HashSet<string>(boxes.Where(b => b.IsChecked == true).Select(b => (string)b.Tag), StringComparer.OrdinalIgnoreCase));
+            cancel.Click += (s, e) => w.Close(null);
+            var buttons = Row(ok, cancel);
+            buttons.HorizontalAlignment = HorizontalAlignment.Right;
+            var scroll = new ScrollViewer { Content = list, Height = 250, BorderThickness = new Thickness(1), BorderBrush = Brushes.Gray };
+            var root = new DockPanel { Margin = new Thickness(16, 12, 16, 12) };
+            var intro = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10),
+                Text = "Optional mods that UCU checks with every release. Each stays its author's mod. None is installed unless you tick it; untick one to remove it." };
+            DockPanel.SetDock(intro, Dock.Top);
+            DockPanel.SetDock(buttons, Dock.Bottom);
+            DockPanel.SetDock(status, Dock.Bottom);
+            root.Children.Add(intro);
+            root.Children.Add(buttons);
+            root.Children.Add(status);
+            root.Children.Add(scroll);
+            w.Content = root;
+            var want = new HashSet<string>(chosen, StringComparer.OrdinalIgnoreCase);
+            Action<string, string, string, bool> add = (id, title, description, enabled) =>
+            {
+                var box = new CheckBox { Tag = id, IsChecked = want.Contains(id), IsEnabled = enabled, Content = new TextBlock { Text = title, FontWeight = FontWeight.Bold } };
+                boxes.Add(box);
+                list.Children.Add(box);
+                list.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, Opacity = 0.7, Margin = new Thickness(28, 0, 0, 6) });
+            };
+            w.Opened += async (s, e) =>
+            {
+                try
+                {
+                    _officialIndex = _officialIndex ?? await Task.Run(() => (List<OfficialMod>)OfficialMods.ReadIndex(CancellationToken.None));
+                    status.Text = "";
+                }
+                catch (Exception x) when (x is IOException || x is System.Net.WebException || x is UnauthorizedAccessException || x is ArgumentException)
+                {
+                    status.Text = "Couldn't read the list: " + x.Message;
+                    status.Foreground = Bad;
+                }
+                foreach (OfficialMod m in _officialIndex ?? new List<OfficialMod>())
+                {
+                    bool runs = OfficialMods.RunsOn(m, ucu);
+                    add(m.Id, m.Name + (m.Version.Length > 0 ? " " + m.Version : "") + (m.Author.Length > 0 ? " by " + m.Author : ""),
+                        runs ? m.Description : "Needs UCU " + m.Ucu + " or newer. " + m.Description, runs || want.Contains(m.Id));
+                }
+                foreach (var kv in recorded)
+                    if (_officialIndex == null || !_officialIndex.Any(m => string.Equals(m.Id, kv.Key, StringComparison.OrdinalIgnoreCase)))
+                        add(kv.Key, kv.Value[3] + " " + kv.Value[0], _officialIndex == null ? "Installed." : "Installed, but no longer in the list. Untick it to remove it.", true);
+                if (boxes.Count == 0 && status.Text.Length == 0) status.Text = "No official mods are published yet.";
+                ok.IsEnabled = true;
+            };
+            return await w.ShowDialog<HashSet<string>>(this);
+        }
+
         /// <summary>Install, or update an install made by this tool; an update that finds nothing new repairs what differs.</summary>
         void Go()
         {
@@ -466,6 +585,7 @@ namespace ReleaseGate
             string retail = (_retail.Text ?? "").Trim();
             if (retail.Length > 0) { a.Add("--retail"); a.Add(retail); }
             a.Add(_mods.IsChecked == true ? "--mods" : "--no-mods");
+            if (_officialChosen != null) { a.Add("--official-mods"); a.Add(OfficialArg(_officialChosen)); }
             RunCommand(a[0] == "install" ? "Installing" : "Updating", a.ToArray());
         }
 
@@ -498,6 +618,9 @@ namespace ReleaseGate
                 string last = t.IsFaulted ? t.Exception.GetBaseException().Message : sink.Last;
                 if (code == 0) { Show(_status, last.Length > 0 ? last : "Done.", Good); Remember(dest); _mods.IsChecked = dest != null && ReleaseGate.Launcher.IsInstall(dest) ? Installer.ModsWanted(dest) : _mods.IsChecked; }
                 else Show(_status, code == (int)InstallResult.Cancelled ? "Cancelled. Run it again to pick up where it stopped." : (last.Length > 0 ? last : "It stopped (exit " + code + ")."), Bad);
+                // Applied: the install's record holds the choice from here on. A failure keeps it pending for the next try.
+                if (code == 0 && (args.Contains("--official-mods") || args[0] == "official-mods")) _officialChosen = null;
+                ShowOfficial();
                 RefreshInstallButtons();
                 QueueHome();
             }, TaskScheduler.FromCurrentSynchronizationContext());
@@ -517,7 +640,7 @@ namespace ReleaseGate
             _cancel.IsEnabled = on;
             _bar.IsIndeterminate = false;
             if (on) _bar.Value = 0;
-            foreach (Control c in new Control[] { _go, _verify, _retail, _dest, _mods, _modsOn, _combatSaves, _homeUpdate }) c.IsEnabled = !on;
+            foreach (Control c in new Control[] { _go, _verify, _retail, _dest, _mods, _official, _modsOn, _combatSaves, _homeUpdate }) c.IsEnabled = !on;
             foreach (Button b in _toolButtons) b.IsEnabled = !on;
             _play.IsEnabled = !on && ReleaseGate.Launcher.IsInstall(CurrentInstall());
         }
@@ -643,16 +766,22 @@ namespace ReleaseGate
             string aiTip = "How long the AI may spend thinking on each frame during combat.\n30ms is UCU's default (retail's is 20ms): the AI gets more time\nper frame to think, so its thinking finishes sooner and the combat\nround feels more responsive overall.";
             ToolTip.SetTip(aiLabel, aiTip);
             ToolTip.SetTip(_aiThinking, aiTip);
+            var weightedLabel = new TextBlock { Text = "Use Weighted Hit Numbers", Margin = new Thickness(0, 8, 0, 3) };
+            string weightedTip = "Retail game shifts hit chance up and down away from 50%";
+            ToolTip.SetTip(weightedLabel, weightedTip);
+            ToolTip.SetTip(_weightedHits, weightedTip);
 #if UCU_LINUX
             Show(_settingsNote, "Settings are kept for this user in " + LauncherSettings.FilePath + ". The game's own options (resolution, sound, controls) stay in its options menu.", Plain);
 #else
             Show(_settingsNote, "Settings are kept for this Mac user in " + LauncherSettings.FilePath + ". The game's own options (resolution, sound, controls) stay in its options menu.", Plain);
 #endif
             _aiThinking.SelectionChanged += (s, e) => SettingsChanged();
+            _weightedHits.SelectionChanged += (s, e) => SettingsChanged();
             _extraArgs.TextChanged += (s, e) => SettingsChanged();
             _closeOnPlay.IsCheckedChanged += (s, e) => SettingsChanged();
             _checkOnStart.IsCheckedChanged += (s, e) => SettingsChanged();
-            return Page(Heading("Starting the game"), aiLabel, _aiThinking,
+            return Page(Heading("Starting the game"), aiLabel, _aiThinking, weightedLabel, _weightedHits,
+                new TextBlock { Text = "To reduce the feeling of randomness, the retail game shifts the real to-hit chance away from 50% without changing the value you see. This option allows you to disable this behavior so that the to-hit value displayed is the one used.", TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, Margin = new Thickness(0, 3, 0, 3) },
                 new TextBlock { Text = "Extra launch options, passed to the game (for example -screen-fullscreen 0)", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 3) },
                 _extraArgs, _closeOnPlay, Heading("Updates"), _checkOnStart, _settingsNote);
         }
@@ -661,6 +790,7 @@ namespace ReleaseGate
         {
             _loading = true;
             _aiThinking.SelectedIndex = Math.Max(0, Array.IndexOf(AiThinkingValues, _settings.AiThinking));
+            _weightedHits.SelectedIndex = _settings.WeightedHitNumbers ? 1 : 0;
             _extraArgs.Text = _settings.ExtraArgs;
             _closeOnPlay.IsChecked = _settings.CloseOnPlay;
             _checkOnStart.IsChecked = _settings.CheckOnStart;
@@ -671,6 +801,7 @@ namespace ReleaseGate
         {
             if (_loading) return;
             _settings.AiThinking = AiThinkingValues[Math.Max(0, _aiThinking.SelectedIndex)];
+            _settings.WeightedHitNumbers = _weightedHits.SelectedIndex == 1;
             _settings.ExtraArgs = (_extraArgs.Text ?? "").Trim();
             _settings.CloseOnPlay = _closeOnPlay.IsChecked == true;
             _settings.CheckOnStart = _checkOnStart.IsChecked == true;

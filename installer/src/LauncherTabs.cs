@@ -61,6 +61,7 @@ namespace ReleaseGate
         // Settings
         readonly ComboBox _api = new ComboBox { Name = "GraphicsApi", AccessibleName = "Graphics API", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
         readonly ComboBox _aiThinking = new ComboBox { Name = "AiThinking", AccessibleName = "AI Thinking Time", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+        readonly ComboBox _weightedHits = new ComboBox { Name = "WeightedHitNumbers", AccessibleName = "Use Weighted Hit Numbers", DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
         readonly ComboBox _dlss = new ComboBox { Name = "Dlss", AccessibleName = "NVIDIA DLSS", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
         readonly TextBox _extraArgs = new TextBox { Name = "ExtraArgs", AccessibleName = "Extra launch options", Dock = DockStyle.Fill };
         readonly CheckBox _checkOnStart = new CheckBox { Name = "CheckOnStart", Text = "Check for a new release when the launcher opens", AutoSize = true };
@@ -408,7 +409,8 @@ namespace ReleaseGate
             else
             {
                 string guess = Launcher.GuessPack(folder);
-                string mismatch = guess != null && guess != PackKind() ? " It looks like " + Launcher.PackName(guess) + ", though." : "";
+                // "Another ModTek v4 pack" claims no identity, so a guess can't contradict it.
+                string mismatch = guess != null && PackKind() != Launcher.PackOther && guess != PackKind() ?" It looks like " + Launcher.PackName(guess) + ", though." : "";
                 Show(_packNote, "ModTek v4 found." + mismatch + rt, mismatch.Length > 0 ? Bad : Good);
             }
             RefreshModsButtons();
@@ -571,6 +573,14 @@ namespace ReleaseGate
                 + "round feels more responsive overall.";
             tip.SetToolTip(aiLabel, aiTip);
             tip.SetToolTip(_aiThinking, aiTip);
+            Label weightedLabel = new Label { Text = "Use Weighted Hit Numbers", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+            Span(t, weightedLabel);
+            _weightedHits.Items.AddRange(new object[] { "Off (UCU default: hit chance matches what you see)", "On (Retail default: hit chance bends away from 50%)" });
+            Span(t, _weightedHits);
+            Span(t, new Label { Text = "To reduce the feeling of randomness, the retail game shifts the real to-hit chance away from 50% without changing the value you see. This option allows you to disable this behavior so that the to-hit value displayed is the one used.", AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 3, 3, 3) });
+            string weightedTip = "Retail game shifts hit chance up and down away from 50%";
+            tip.SetToolTip(weightedLabel, weightedTip);
+            tip.SetToolTip(_weightedHits, weightedTip);
 #if !UCU_UNITY7
             Label dlssLabel = new Label { Text = "NVIDIA DLSS", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
             Span(t, dlssLabel);
@@ -598,6 +608,7 @@ namespace ReleaseGate
             _dlss.SelectedIndexChanged += (s, e) => SettingsChanged();
 #endif
             _aiThinking.SelectedIndexChanged += (s, e) => SettingsChanged();
+            _weightedHits.SelectedIndexChanged += (s, e) => SettingsChanged();
             _extraArgs.TextChanged += (s, e) => SettingsChanged();
             _closeOnPlay.CheckedChanged += (s, e) => SettingsChanged();
             _checkOnStart.CheckedChanged += (s, e) => SettingsChanged();
@@ -611,6 +622,7 @@ namespace ReleaseGate
             _settings.Dlss = DlssValues[Math.Max(0, _dlss.SelectedIndex)];
 #endif
             _settings.AiThinking = AiThinkingValues[Math.Max(0, _aiThinking.SelectedIndex)];
+            _settings.WeightedHitNumbers = _weightedHits.SelectedIndex == 1;
             _settings.ExtraArgs = _extraArgs.Text.Trim();
             _settings.CloseOnPlay = _closeOnPlay.Checked;
             _settings.CheckOnStart = _checkOnStart.Checked;
@@ -631,6 +643,7 @@ namespace ReleaseGate
             _dlss.SelectedIndex = Math.Max(0, Array.IndexOf(DlssValues, _settings.Dlss));
 #endif
             _aiThinking.SelectedIndex = Math.Max(0, Array.IndexOf(AiThinkingValues, _settings.AiThinking));
+            _weightedHits.SelectedIndex = _settings.WeightedHitNumbers ? 1 : 0;
             _extraArgs.Text = _settings.ExtraArgs;
             _closeOnPlay.Checked = _settings.CloseOnPlay;
             _checkOnStart.Checked = _settings.CheckOnStart;

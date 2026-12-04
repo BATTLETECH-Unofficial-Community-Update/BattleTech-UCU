@@ -22,6 +22,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace ReleaseGate
@@ -394,6 +395,31 @@ namespace ReleaseGate
             return (body.TrimEnd() + "\n\n" + block).TrimStart();
         }
 
+        // One release page, one change list for every OS (Sam, 2026-12-03). The page's own list is the whole version section,
+        // macOS changes included; the macOS section only says how to get and run the Mac build, so it may list things under
+        // these headings and nowhere else.
+        static readonly string[] MacListHeadings = { "### What you need", "### Install", "### Known issues", "### Reporting" };
+
+        /// <summary>Why these Mac notes can't join the release page, or null: they carry a change list of their own.</summary>
+        internal static string MacNotesProblem(string section, string pageBody)
+        {
+            Func<string, IEnumerable<string>> lines = t => (t ?? "").Split('\n').Select(l => l.Trim());
+            Func<string, bool> item = l => Regex.IsMatch(l, @"^([-*+]|\d+[.)])\s");
+            string page = pageBody ?? "";
+            int s = page.IndexOf(MacSectionStart, StringComparison.Ordinal), e = page.IndexOf(MacSectionEnd, StringComparison.Ordinal);
+            if (s >= 0 && e > s) page = page.Remove(s, e - s);   // an earlier upload's section is about to be replaced
+            var listed = new HashSet<string>(lines(page).Where(item));
+            string heading = "";
+            foreach (string l in lines(section))
+            {
+                if (l.StartsWith("#")) heading = l;
+                else if (item(l) && (listed.Contains(l) || !MacListHeadings.Contains(heading)))
+                    return "The macOS notes carry a change list: \"" + (l.Length > 80 ? l.Substring(0, 80) + "..." : l) + "\". A release page has one change list " +
+                        "for every OS: put macOS changes in the release's own notes, and list things in the macOS notes only under " + string.Join(", ", MacListHeadings) + ".";
+            }
+            return null;
+        }
+
         internal static string Upload(string assets, string mainName, string dataName, string tokenFile, string masterFile, string tag, string name, string body, bool draft, bool mac, bool prerelease, Action<string> log,
             long[] progress = null, Action<string> onFile = null, CancellationToken token = default(CancellationToken))
         {
@@ -421,7 +447,8 @@ namespace ReleaseGate
                 (mac ? ". It lists every file the Mac tool installs, with SHA-512 and origin; check an install with ucu verify."
                     : ". It lists every file this release installs, with SHA-512 and origin; check an install with " + ManagerForm.VerifyScript + " or the installer's Verify install.")
                 + (mac ? "" : ManagerForm.GogManifestLine(assets));
-            if (mac && files.Any(f => Path.GetFileName(f) == SetupAppArm64) && !body.Contains(MacSetupLine)) body = (body.TrimEnd() + "\n\n" + MacSetupLine).TrimStart();
+            if (mac && files.Any(f => Path.GetFileName(f) == SetupAppArm64) && !(body.Contains(SetupAppArm64) && body.Contains(SetupAppX64)))   // notes naming both zips give the instruction themselves
+                body = (body.TrimEnd() + "\n\n" + MacSetupLine).TrimStart();
             if (!body.Contains(manifestLine)) body = (body.TrimEnd() + "\n\n" + manifestLine).TrimStart();
             string dataBody = mac
                 ? "Encrypted macOS package data for " + name + ". Download the ucu-macos-arm64 or ucu-macos-intel tool from https://github.com/" + mainName + "/releases."
@@ -434,6 +461,8 @@ namespace ReleaseGate
                 windows = main.FindRelease(mainTag);
                 if (windows == null)
                     throw new IOException("There's no release " + mainTag + " in " + mainName + ". Upload the Windows release first: the Mac tools and notes go onto its page. Nothing was uploaded.");
+                string problem = MacNotesProblem(body, windows["body"] as string);
+                if (problem != null) throw new IOException(problem + " Nothing was uploaded.");
             }
             else
             {

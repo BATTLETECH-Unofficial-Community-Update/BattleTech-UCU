@@ -63,6 +63,14 @@ namespace ReleaseGate
     }
 
     /// <summary>An HTTP status that retrying won't change.</summary>
+#if UCU_MAC
+    /// <summary>A release's macOS tool for one CPU and, when it has one, the notarized app that holds the same tool.</summary>
+    public sealed class ToolRelease
+    {
+        public RemoteAsset Tool, App;
+    }
+#endif
+
     public sealed class RemoteRefusedException : IOException
     {
         public RemoteRefusedException(string message) : base(message) { }
@@ -602,35 +610,85 @@ namespace ReleaseGate
         /// <summary>The release asset of the ucu tool for this tool's own CPU.</summary>
         public static string ToolName { get { return System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "ucu-macos-arm64" : "ucu-macos-intel"; } }
 
-        /// <summary>
-        /// The macOS launcher's own update (mac/MacLauncher.cs): the ucu tool of the newest published release that carries one, when
-        /// its digest isn't this tool's. A Mach-O has no file version, so the newest release decides; null when there is none, it
-        /// has no digest, or it is this tool. GitHub's digest is checked when it is downloaded (Whole).
-        /// </summary>
-        public static byte[] NewerTool(string self, CancellationToken stop)
+        /// <summary>The release list the tool's own app and update come from; --tool-feed replaces it in tests.</summary>
+        public static string ToolFeed = "https://api.github.com/repos/" + ToolRepo + "/releases?per_page=30";
+
+        /// <summary>The notarized setup app's zip for this tool's own CPU, and the app inside it.</summary>
+        public static string AppZipName { get { return System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "ucu-setup-macos-arm64.zip" : "ucu-setup-macos-intel.zip"; } }
+        const string AppInZip = "BattleTech UCU Setup.app";
+
+        /// <summary>The published releases that carry this CPU's tool with a digest, newest first.</summary>
+        static List<ToolRelease> ToolReleases(CancellationToken stop)
         {
-            Dictionary<string, object> newest = null;
-            RemoteAsset tool = null;
-            foreach (object o in GetJson("https://api.github.com/repos/" + ToolRepo + "/releases?per_page=30") as object[] ?? new object[0])
+            stop.ThrowIfCancellationRequested();
+            var found = new List<ToolRelease>();
+            foreach (var r in (GetJson(ToolFeed) as object[] ?? new object[0]).OfType<Dictionary<string, object>>()
+                .Where(r => !(r.ContainsKey("draft") && true.Equals(r["draft"]))).OrderByDescending(r => Text(r, "published_at"), StringComparer.Ordinal))
             {
-                var r = o as Dictionary<string, object>;
-                if (r == null || true.Equals(r.ContainsKey("draft") ? r["draft"] : null)) continue;
-                if (newest != null && string.CompareOrdinal(Text(r, "published_at"), Text(newest, "published_at")) <= 0) continue;
-                object list;
-                foreach (var d in (r.TryGetValue("assets", out list) && list is object[] ? (object[])list : new object[0]).OfType<Dictionary<string, object>>())
-                {
-                    object size;
-                    if (!string.Equals(Text(d, "name"), ToolName, StringComparison.Ordinal) || !d.TryGetValue("size", out size)) continue;
-                    string digest = Text(d, "digest");
-                    newest = r;
-                    tool = new RemoteAsset { Name = ToolName, Size = Convert.ToInt64(size), Url = Text(d, "browser_download_url"),
-                        Sha256 = digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest.Substring(7) : null };
-                }
+                RemoteAsset tool = ToolAsset(r, ToolName);
+                if (tool != null) found.Add(new ToolRelease { Tool = tool, App = ToolAsset(r, AppZipName) });
             }
-            if (tool == null || tool.Sha256 == null || tool.Url.Length == 0 || tool.Size > 256L << 20) return null;
+            return found;
+        }
+
+        static RemoteAsset ToolAsset(Dictionary<string, object> release, string name)
+        {
+            object list, size;
+            if (!release.TryGetValue("assets", out list) || !(list is object[])) return null;
+            foreach (var d in ((object[])list).OfType<Dictionary<string, object>>())
+            {
+                string digest = Text(d, "digest"), url = Text(d, "browser_download_url");
+                if (!string.Equals(Text(d, "name"), name, StringComparison.Ordinal) || !d.TryGetValue("size", out size)) continue;
+                if (url.Length == 0 || !digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) || Convert.ToInt64(size) > 256L << 20) return null;   // it couldn't be checked
+                return new RemoteAsset { Name = name, Size = Convert.ToInt64(size), Url = url, Sha256 = digest.Substring(7) };
+            }
+            return null;
+        }
+
+        /// <summary>The newest release with a tool, or null. A Mach-O has no file version, so the newest release decides.</summary>
+        public static ToolRelease NewestTool(CancellationToken stop) { return ToolReleases(stop).FirstOrDefault(); }
+
+        /// <summary>The release that published exactly this tool file, or null (a development build, or an old release).</summary>
+        public static ToolRelease ReleaseOfTool(string file, CancellationToken stop) { return ToolReleases(stop).FirstOrDefault(r => IsTool(file, r)); }
+
+        public static bool IsTool(string file, ToolRelease r)
+        {
             using (var sha = Gate.NewSha())
-                if (string.Equals(Gate.Hex(sha.ComputeHash(File.ReadAllBytes(self))), tool.Sha256, StringComparison.OrdinalIgnoreCase)) return null;
-            return Whole(new RemotePackage(), tool, stop);
+                return string.Equals(Gate.Hex(sha.ComputeHash(File.ReadAllBytes(file))), r.Tool.Sha256, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>The release's raw tool, checked against GitHub's digest.</summary>
+        public static byte[] Download(ToolRelease r, CancellationToken stop) { return Whole(new RemotePackage(), r.Tool, stop); }
+
+        /// <summary>
+        /// The release's notarized app, unpacked in a new temp folder by ditto: the zip is checked against GitHub's digest, the
+        /// ucu inside it against the raw tool's, and the seal by codesign.
+        /// </summary>
+        public static string FetchApp(ToolRelease r, CancellationToken stop)
+        {
+            if (r.App == null) throw new IOException("The release has no " + AppZipName + ".");
+            string folder = Directory.CreateTempSubdirectory("ucu-launcher-").FullName, zip = Path.Combine(folder, AppZipName);
+            File.WriteAllBytes(zip, Whole(new RemotePackage(), r.App, stop));
+            Tool("/usr/bin/ditto", "-x", "-k", zip, folder);
+            string app = Path.Combine(folder, AppInZip), tool = Path.Combine(app, "Contents", "MacOS", "ucu");
+            if (!File.Exists(tool) || !IsTool(tool, r)) throw new IOException(AppZipName + " doesn't hold the release's " + ToolName + ".");
+            CheckSeal(app);
+            return app;
+        }
+
+        public static void CheckSeal(string app) { Tool("/usr/bin/codesign", "--verify", "--deep", "--strict", app); }
+
+        /// <summary>Runs one of macOS's own tools; its failure is an IOException with what it said.</summary>
+        static void Tool(string file, params string[] arguments)
+        {
+            var start = new ProcessStartInfo(file) { UseShellExecute = false, RedirectStandardError = true };
+            foreach (string a in arguments) start.ArgumentList.Add(a);
+            using (var p = Process.Start(start))
+            {
+                string said = p.StandardError.ReadToEnd();
+                p.WaitForExit();
+                if (p.ExitCode != 0) throw new IOException(Path.GetFileName(file) + " failed: " + said.Trim());
+            }
         }
 #endif
 

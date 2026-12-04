@@ -5,11 +5,11 @@
 	<key>CFBundleExecutable</key>
 	<string>setup</string>
 	<key>CFBundleIdentifier</key>
-	<string>org.btucu.setup</string>
+	<string>org.btucu.launcher</string>
 	<key>CFBundleName</key>
-	<string>BattleTech UCU Setup</string>
+	<string>BattleTech UCU Launcher</string>
 	<key>CFBundleDisplayName</key>
-	<string>BattleTech UCU Setup</string>
+	<string>BattleTech UCU Launcher</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

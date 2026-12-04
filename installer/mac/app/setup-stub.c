@@ -1,7 +1,8 @@
-// The main executable of "BattleTech UCU Setup.app" (../app.sh): runs the ucu tool beside it, which, started with no
-// arguments from a bundle, opens the launcher window (MacMain.cs). A stub because signing a bundle re-signs its main
-// executable: ucu stays nested code, byte for byte the signed ucu-macos-<cpu> the release publishes, so the copy ucu
-// writes into an install and the launcher's own update (Remote.NewerTool, by digest) work as with a downloaded tool.
+// The main executable of "BattleTech UCU Setup.app" (../app.sh), and of its copy in an install, "BattleTech UCU
+// Launcher.app" (MacLauncher.PlaceBundle): runs the ucu tool beside it, which, started with no arguments from a bundle,
+// opens the launcher window (MacMain.cs). A stub because signing a bundle re-signs its main executable: ucu stays nested
+// code, byte for byte the signed ucu-macos-<cpu> the release publishes, so the tool finds its own release's app and the
+// launcher's own update by that digest.
 #include <limits.h>
 #include <mach-o/dyld.h>
 #include <stdint.h>

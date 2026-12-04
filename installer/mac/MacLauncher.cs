@@ -2,16 +2,18 @@
 // with or without mods, finding it running, shortcuts, and the tool's own update. The Windows launcher's counterparts are in
 // ../src/Launcher.cs (the launcher copy, Play, shortcuts, ReplaceSelf); what both read (settings, version, log folder) is there.
 //
-// "BattleTech UCU Launcher.app" is a bundle around a copy of this tool (Contents/MacOS/ucu); started with no arguments from a
-// bundle the tool opens the window. ucu writes it, so it carries no quarantine flag and Gatekeeper doesn't stop it, though it is
-// only ad-hoc signed (the SDK signs the tool). It is outside the install record: verify ignores it and an update leaves it to
-// PlaceBundle, which rewrites it when this tool's bytes differ.
+// "BattleTech UCU Launcher.app" is a copy of the notarized setup app (app.sh): its stub runs the ucu beside it, which, started
+// with no arguments from a bundle, opens the window. The copy is sealed, so a copy macOS marks as downloaded gets the ordinary
+// Open prompt; the unsealed bundle written before (Info.plist and a copy of the tool) was called damaged then. Only a tool that
+// no release published (a development build, or no network) still writes the unsealed one. The bundle is outside the install
+// record: verify ignores it and an update leaves it to PlaceBundle.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 
 namespace ReleaseGate
 {
@@ -34,12 +36,15 @@ namespace ReleaseGate
             }
         }
 
-        /// <summary>True in the downloaded setup app (app.sh), a signed and sealed bundle, unlike the launcher bundle ucu writes.
-        /// It doesn't update itself: writing into it breaks its seal, and macOS may run a download from a read-only copy.</summary>
-        public static bool InSetupApp
-        {
-            get { return InBundle && Directory.Exists(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Self)), "_CodeSignature")); }
-        }
+        /// <summary>The app bundle this tool runs from, or null.</summary>
+        public static string OwnApp { get { return InBundle ? Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(Self))) : null; } }
+
+        /// <summary>A bundle with a resource seal: the notarized app (app.sh) and its copies. Writing a file into one breaks it.</summary>
+        public static bool Sealed(string app) { return app != null && Directory.Exists(Path.Combine(app, "Contents", "_CodeSignature")); }
+
+        /// <summary>True in the launcher inside an install. Only it updates itself: the setup app and a bare ucu are downloaded
+        /// again, and macOS may run a download from a read-only copy.</summary>
+        public static bool InInstalledLauncher { get { return InBundle && Path.GetFileName(OwnApp) == BundleName && InstallBeside() != null; } }
 
         /// <summary>The install a launcher bundle sits in (the folder holding the .app), or null.</summary>
         public static string InstallBeside()
@@ -71,8 +76,10 @@ namespace ReleaseGate
         }
 
         /// <summary>
-        /// Writes (or refreshes) the launcher bundle in an install. Each file is written beside its place and renamed over it, so
-        /// the launcher that runs this, from that very bundle, keeps running. Null when the bundle is in place, otherwise why not.
+        /// Puts (or refreshes) the launcher in an install: the notarized app this tool runs from, else the one of the release that
+        /// published this very tool. Without either it writes the unsealed bundle and says so; a sealed launcher is never replaced
+        /// by an unsealed one. The launcher that runs this, from that very bundle, keeps running. Null when a launcher is in place,
+        /// otherwise why not.
         /// </summary>
         public static string PlaceBundle(string dest)
         {
@@ -86,6 +93,20 @@ namespace ReleaseGate
                 if (Path.GetFileName(self) != Exe) return null;   // run as "dotnet ucu.dll" (the Linux tests): there is no tool file to copy
                 string macos = Path.Combine(app, "Contents", "MacOS"), exe = Path.Combine(macos, Exe), plist = Path.Combine(app, "Contents", "Info.plist");
                 if (new FileInfo(app).LinkTarget != null) return "The launcher couldn't be placed: " + app + " is a link.";
+                if (Sealed(app) && File.Exists(exe) && SameFile(self, exe)) return null;
+                string source = Sealed(OwnApp) ? OwnApp : null, why = "no release holds this build";
+                if (source == null && OperatingSystem.IsMacOS())
+                {
+                    try
+                    {
+                        ToolRelease own = Remote.ReleaseOfTool(self, CancellationToken.None);
+                        if (own != null && own.App != null) source = Remote.FetchApp(own, CancellationToken.None);
+                    }
+                    catch (Exception e) when (e is IOException || e is System.ComponentModel.Win32Exception) { why = e.Message; }
+                }
+                if (source != null) { PlaceApp(source, app); return null; }
+                if (Sealed(app)) { Console.Error.WriteLine("The launcher in the install was kept: this tool's own notarized app couldn't be had (" + why + ")."); return null; }
+                if (OperatingSystem.IsMacOS()) Console.Error.WriteLine("The launcher was written without Apple's notarization (" + why + "). If macOS calls it damaged, run install or update from BattleTech UCU Setup.");
                 Directory.CreateDirectory(macos);
                 byte[] info = new UTF8Encoding(false).GetBytes(Plist());
                 if (!File.Exists(plist) || !File.ReadAllBytes(plist).SequenceEqual(info)) Replace(plist, info, false);
@@ -112,10 +133,48 @@ namespace ReleaseGate
             return new FileInfo(a).Length == new FileInfo(b).Length && File.ReadAllBytes(a).SequenceEqual(File.ReadAllBytes(b));
         }
 
-        /// <summary>Replaces this tool with newer bytes (Remote.NewerTool), renamed over it so the running one is untouched.</summary>
-        public static void ReplaceSelf(byte[] tool)
+        /// <summary>
+        /// Copies a sealed app to a launcher's place: file bytes only, so no download mark comes with them, checked with
+        /// codesign before the old bundle is moved away. The running copy of an old bundle keeps its open files.
+        /// </summary>
+        static void PlaceApp(string source, string app)
         {
-            Replace(Self, tool, true);
+            string fresh = app + ".new", old = app + ".old";
+            if (Directory.Exists(fresh)) Directory.Delete(fresh, true);
+            foreach (string f in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+            {
+                string to = Path.Combine(fresh, Path.GetRelativePath(source, f));
+                Directory.CreateDirectory(Path.GetDirectoryName(to));
+                File.WriteAllBytes(to, File.ReadAllBytes(f));
+                MacPlatform.SetMode(to, MacPlatform.IsExecutable(f));
+            }
+            Remote.CheckSeal(fresh);
+            if (Directory.Exists(old)) Directory.Delete(old, true);
+            if (Directory.Exists(app)) Directory.Move(app, old);
+            Directory.Move(fresh, app);
+            try { if (Directory.Exists(old)) Directory.Delete(old, true); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }   // the next placement removes it
+        }
+
+        /// <summary>
+        /// The installed launcher's own update: the step that applies it, or null when there is none. It takes the newest release
+        /// with a tool when that differs from this one, and the same release when this bundle is unsealed (what an older
+        /// launcher's update leaves). A release with no notarized app can only replace the tool in an unsealed bundle.
+        /// </summary>
+        public static Action Update(CancellationToken stop)
+        {
+            ToolRelease newest = Remote.NewestTool(stop);
+            if (newest == null) return null;
+            bool same = Remote.IsTool(Self, newest), isSealed = Sealed(OwnApp);
+            if (same && isSealed) return null;
+            if (newest.App != null && OperatingSystem.IsMacOS())
+            {
+                string app = Remote.FetchApp(newest, stop), mine = OwnApp;
+                return () => PlaceApp(app, mine);
+            }
+            if (same || isSealed) return null;
+            byte[] tool = Remote.Download(newest, stop);
+            return () => Replace(Self, tool, true);   // renamed over it, so the running one is untouched
         }
 
         /// <summary>Starts this tool again as the launcher (after it replaced itself).</summary>
@@ -192,7 +251,7 @@ namespace ReleaseGate
             return l;
         }
 
-        /// <summary>Where a modded start's own output goes (the .command says there why it stopped, such as no Rosetta 2).</summary>
+        /// <summary>Where a modded start's own output goes (the .command says there why it stopped, such as a ModTek too old for Apple silicon).</summary>
         public static string PlayLog { get { return Path.Combine(Launcher.LogFolder(), "ucu-launcher-play.log"); } }
 
         /// <summary>

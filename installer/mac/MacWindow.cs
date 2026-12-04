@@ -108,7 +108,7 @@ namespace ReleaseGate
         LauncherSettings _settings = LauncherSettings.Load();
         ReleaseSummary _latest;
         string _latestProblem;
-        byte[] _newTool;
+        Action _newLauncher;
         CancellationTokenSource _stop;
         bool _busy, _loading;
         int _homeId;
@@ -282,7 +282,7 @@ namespace ReleaseGate
 #if UCU_LINUX
             Show(_homeMods, "Mod support on Linux comes with the Unity 7 release.", Plain);
 #else
-            Show(_homeMods, "Mod support " + (Installer.ModsWanted(dest) ? "on" : "off") + (MacLauncher.PlaysModded(dest) ? ": Play starts the game with mods (under Rosetta 2 on Apple silicon)." : "."), Plain);
+            Show(_homeMods, "Mod support " + (Installer.ModsWanted(dest) ? "on" : "off") + (MacLauncher.PlaysModded(dest) ? ": Play starts the game with mods." : "."), Plain);
 #endif
             Show(_homeVersion, "Installed version: reading...", Plain);
             Task.Run(() => ReleaseGate.Launcher.InstalledVersion(dest)).ContinueWith(t =>
@@ -337,11 +337,11 @@ namespace ReleaseGate
 
         void CheckLauncher()
         {
-            if (_newTool != null || !MacLauncher.InBundle || MacLauncher.InSetupApp) return;   // only an install's launcher replaces itself; ucu and the setup app are downloaded
-            Task.Run(() => Remote.NewerTool(MacLauncher.Self, CancellationToken.None)).ContinueWith(async t =>
+            if (_newLauncher != null || !MacLauncher.InInstalledLauncher) return;   // only an install's launcher replaces itself; ucu and the setup app are downloaded
+            Task.Run(() => MacLauncher.Update(CancellationToken.None)).ContinueWith(async t =>
             {
-                if (t.IsFaulted || t.Result == null || _newTool != null) return;
-                _newTool = t.Result;
+                if (t.IsFaulted || t.Result == null || _newLauncher != null) return;
+                _newLauncher = t.Result;
                 _homeLauncher.IsVisible = true;
                 if (_busy) return;
                 if (await Ask("A new version of this launcher is available.\n\nUpdate it and restart the launcher now?")) UpdateLauncher();
@@ -353,7 +353,7 @@ namespace ReleaseGate
             if (_busy) { Show(_homeStatus, "Wait for the running step to finish, then update the launcher.", Bad); return; }
             try
             {
-                MacLauncher.ReplaceSelf(_newTool);
+                _newLauncher();
                 MacLauncher.Restart(CurrentInstall());
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception)
@@ -398,7 +398,7 @@ namespace ReleaseGate
             Remember(dest);
             _play.IsEnabled = false;
             Show(_homeStatus, "Starting the game" + (modded ? " with mods" : "") + "...", Plain);
-            // open returns once LaunchServices has the app; the mods launcher stops at once only on a fault (no Rosetta 2, no loader).
+            // open returns once LaunchServices has the app; the mods launcher stops at once only on a fault (a ModTek too old for Apple silicon, no loader).
             string openError = "";
             bool early = await Task.Run(() =>
             {
@@ -690,7 +690,7 @@ namespace ReleaseGate
 #if UCU_LINUX
                 Text = "Mod support on Linux comes with the Unity 7 release; nothing here can be turned on yet.",
 #else
-                Text = "Mod packs (BTA, RogueTech, BEX:T, Hyades Rim and other ModTek v4 packs): put the pack's Mods folder in BattleTech.app/Contents/Resources (Tools, Mods folder). With mod support on, Play starts the game through \"" + MacMods.Launcher + "\": mods run under the game's Intel build, so Apple silicon needs Rosetta 2. Linking a pack from another install is Windows-only.",
+                Text = "Mod packs (BTA, RogueTech, BEX:T, Hyades Rim and other ModTek v4 packs): put the pack's Mods folder in BattleTech.app/Contents/Resources (Tools, Mods folder). With mod support on, Play starts the game through \"" + MacMods.Launcher + "\": on Apple silicon mods run natively and need ModTek 4.5.2 or newer. Linking a pack from another install is Windows-only.",
 #endif
             };
             return Page(Heading("Mod support"), _modsOn, _modsNote, Heading("Mod packs"), packs, Heading("In-mission saves"), _combatSaves, _combatSavesNote);

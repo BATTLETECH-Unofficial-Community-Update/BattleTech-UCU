@@ -24,7 +24,7 @@
 // tool backs up BATTLETECH's Steam Cloud saves once (SaveBackup.cs) and stops if it can't.
 // Tests only: --unlock-url <url> (ask this server), --steam-root <folder> and --backup-root <folder> (SaveBackup.cs), --dry-run,
 // --official-mods-source <github:owner/repo[@tag] | folder> (where the official mods list is read); all but --dry-run also for
-// ucu launcher.
+// ucu launcher. --tool-feed <url> (tests, also for ucu launcher): the release list the tool's own app and update come from.
 // Exit codes are InstallResult's (0 installed, 1 failed, 2 BATTLETECH not found, 3 refused, 4 damaged, 5 cancelled), 64 for usage.
 using System;
 using System.Collections.Generic;
@@ -61,6 +61,7 @@ namespace ReleaseGate
                     else if (real[i] == "--steam-root" && i + 1 < real.Length) SaveBackup.SteamRootOverride = Path.GetFullPath(real[++i]);
                     else if (real[i] == "--backup-root" && i + 1 < real.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(real[++i]);
                     else if (real[i] == "--official-mods-source" && i + 1 < real.Length) OfficialMods.Source = SourceArg(real[++i]);
+                    else if (real[i] == "--tool-feed" && i + 1 < real.Length) Remote.ToolFeed = real[++i];
                     else return Fail("Usage: ucu launcher [--dest <folder>]", Usage);
                 }
                 return Window(dest);
@@ -120,6 +121,7 @@ namespace ReleaseGate
                 else if (a[i] == "--backup-root" && i + 1 < a.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(a[++i]);
                 else if (a[i] == "--official-mods" && i + 1 < a.Length && cmd != "official-mods") official = OfficialIds(a[++i]);
                 else if (a[i] == "--official-mods-source" && i + 1 < a.Length) OfficialMods.Source = SourceArg(a[++i]);
+                else if (a[i] == "--tool-feed" && i + 1 < a.Length) Remote.ToolFeed = a[++i];
                 else return Fail("Unknown option " + a[i] + ".", Usage);
             }
 #if UCU_LINUX
@@ -155,7 +157,13 @@ namespace ReleaseGate
                 case "repair":
                     if (!Installer.HasRecord(dest)) return Fail(dest + (Installer.Unfinished(dest) ? " holds an install that stopped before it wrote anything down: run install again." : " holds no install made by this tool: run install."), (int)InstallResult.Failed);
                     int v = Verify(dest);
-                    if (v == (int)InstallResult.Installed) { Console.Out.WriteLine("Nothing to repair."); return 0; }
+                    if (v == (int)InstallResult.Installed)
+                    {
+                        string placed = MacLauncher.PlaceBundle(dest);   // the launcher is outside the manifest, so verify says nothing of it
+                        if (placed != null) Console.Error.WriteLine(placed);
+                        Console.Out.WriteLine("Nothing to repair.");
+                        return 0;
+                    }
                     if (v != (int)InstallResult.Damaged) return v;
                     break;
                 case "update":

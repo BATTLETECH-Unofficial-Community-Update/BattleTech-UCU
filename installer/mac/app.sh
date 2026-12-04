@@ -78,12 +78,11 @@ for row in "osx-arm64 arm64 arm64" "osx-x64 x86_64 intel"; do
     if [ "$arch" = "$(uname -m)" ] || arch -"$arch" /usr/bin/true 2>/dev/null; then
         usage "$dir/ucu"
         usage "$fresh/$NAME/Contents/MacOS/setup" --bogus
-        # The copy ucu writes into an install (MacLauncher.PlaceBundle): the same executable in another, unsealed bundle.
-        copy="$fresh/copy/BattleTech UCU Launcher.app/Contents"
-        mkdir -p "$copy/MacOS"
-        cp "$fresh/$NAME/Contents/MacOS/ucu" "$copy/MacOS/ucu"
-        sed -e "s/@VERSION@/$VERSION/g" -e 's/org\.btucu\.setup/org.btucu.launcher/' -e 's/<string>setup</<string>ucu</' "$HERE/app/Info.plist" > "$copy/Info.plist"
-        usage "$copy/MacOS/ucu" --bogus
+        # The launcher ucu puts into an install (MacLauncher.PlaceBundle): this app's files under the launcher's name.
+        copy="$fresh/copy/BattleTech UCU Launcher.app"
+        mkdir -p "$fresh/copy" && cp -R "$fresh/$NAME" "$copy"
+        codesign --verify --deep --strict "$copy"
+        usage "$copy/Contents/MacOS/setup" --bogus
     else
         echo "skip: this runner can't run $arch"
     fi

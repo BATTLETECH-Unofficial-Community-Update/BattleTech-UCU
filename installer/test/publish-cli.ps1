@@ -131,6 +131,24 @@ try {
         $macD.assets.name -contains 'package-mac.vault' -and $macM.assets.name -contains 'ucu-macos-arm64' -and $macM.assets.name -contains 'BattleTechUCUSetup.exe' -and $pages.Count -eq 1) ($r.Out + $r2.Out)
     Case 'Mac notes are one section on the Windows page, kept once on re-upload' ($macM.body.StartsWith('b') -and ([regex]::Matches($macM.body, '<!-- macos -->')).Count -eq 1 -and
         $macM.body -match '## macOS' -and $macM.body -match 'Public manifest: ucu-manifest-mac\.tsv') $macM.body
+    # One change list for every OS (Sam, 2026-12-03): Mac notes with a list of their own are refused before any upload;
+    # the same notes with lists only under the standing headings pass (the control).
+    Seed $publicRepo 'v2' $main
+    $macNotes = Join-Path $work 'mac-notes.md'
+    $v2 = @('--platform', 'mac', '--repo', $publicRepo, '--token', $token, '--master-secret', $master, '--tag', 'v2-mac', '--name', 'Mac v2', '--label', 'v2', '--notes', $macNotes)
+    function MacV2 { @((Invoke-RestMethod "$api/repos/$macRepo/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v2-mac' }) }
+    Set-Content $macNotes '## macOS', '', 'New in this macOS build:', '- **A fix.** It is fixed.'
+    $r = Run (@('upload', '--assets', $macAssets) + $v2)
+    Case 'Mac notes with their own change list are refused, nothing uploaded' ($r.Code -eq 1 -and $r.Out -match 'macOS notes carry a change list' -and @(MacV2).Count -eq 0) $r.Out
+    $win2 = (Invoke-RestMethod "$api/repos/$publicRepo/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v2' }
+    Invoke-RestMethod "$api/repos/$publicRepo/releases/$($win2.id)" -Method Patch -Headers $h -ContentType 'application/json' -Body (@{ tag_name = 'v2'; body = "- **A fix.** It is fixed." } | ConvertTo-Json) | Out-Null
+    Set-Content $macNotes '## macOS', '', '### Known issues', '- **A fix.** It is fixed.'
+    $r = Run (@('upload', '--assets', $macAssets) + $v2)
+    Case 'Mac notes repeating a change of the page are refused under a standing heading too' ($r.Code -eq 1 -and $r.Out -match 'macOS notes carry a change list' -and @(MacV2).Count -eq 0) $r.Out
+    Set-Content $macNotes '## macOS', '', '### Install', '1. Open the zip.', '', '### Known issues', '- Sound may differ.'
+    $r = Run (@('upload', '--assets', $macAssets) + $v2)
+    $r2 = Run (@('upload', '--assets', $macAssets) + $v2)
+    Case 'Mac notes with lists only under the standing headings upload, and again over their own section' ($r.Code -eq 0 -and $r2.Code -eq 0 -and @(MacV2).Count -eq 1) ($r.Out + $r2.Out)
     $r = Run (@('verify', '--platform', 'mac', '--assets', $macAssets, '--repo', $publicRepo, '--token', $token, '--tag', 'v1-mac'))
     Case 'Mac verify checks its own files and passes over the Windows ones' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 6 assets') $r.Out
     $r = Run (@('verify', '--assets', $assets, '--repo', $publicRepo, '--data-repo', $winRepo, '--token', $token, '--tag', 'v1'))
@@ -213,10 +231,10 @@ try {
     $sOvr = [Activator]::CreateInstance($u7SettingsT)
     $sOvr.AiThinking = 20; $sOvr.ExtraArgs = '-force-d3d11 -screen-fullscreen 0'
     $argsOvr = $u7LauncherT.GetMethod('GameArguments').Invoke($null, @($sOvr))
-    Case 'U7 launcher GameArguments defaults to D3D12 split jobs, drops DLSS/API selector, keeps ai-thinking' ($argsDef -eq '-force-d3d12 -force-gfx-jobs split -ai-thinking=30' -and $argsOvr -eq '-ai-thinking=20 -force-d3d11 -screen-fullscreen 0') "def='$argsDef' ovr='$argsOvr'"
+    Case 'U7 launcher GameArguments defaults to D3D12 split jobs, drops DLSS/API selector, keeps ai-thinking' ($argsDef -eq '-force-d3d12 -force-gfx-jobs split -ai-thinking=30 -use-weighted-hit-numbers=false' -and $argsOvr -eq '-ai-thinking=20 -use-weighted-hit-numbers=false -force-d3d11 -screen-fullscreen 0') "def='$argsDef' ovr='$argsOvr'"
 
     $u7RetailMock = Join-Path $work 'BATTLETECH'
-    $u7Dest = $u7FormT.GetMethod('DefaultDest').Invoke($null, @($u7RetailMock))
+    $u7Dest = $u7FormT.GetMethod('DefaultDest').Invoke($null, [object[]]@([string]$u7RetailMock))
     $u7Folder = $u7SettingsT.GetProperty('Folder').GetValue($null)
     $u7ExeName = $u7LauncherT.GetField('FileName').GetValue($null)
     Case 'U7 launcher isolates DefaultDest, settings folder, and launcher exe name' ($u7Dest -eq (Join-Path $work 'BATTLETECH-UCU-U7') -and $u7Folder.EndsWith('\BattleTechUCU-U7') -and $u7ExeName -eq 'BattleTech UCU Unity 7 Launcher.exe') "dest='$u7Dest' folder='$u7Folder' exe='$u7ExeName'"

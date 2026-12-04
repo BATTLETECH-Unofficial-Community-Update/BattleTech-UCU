@@ -198,7 +198,7 @@ Our priorities:
 - **Your feedback.** This has been our pet project for the last seven months; now it's up to you to put the 'UC' in this update.
 - **Career and campaign co-op.** Since this is the flagship feature, we'd like to reduce any further barriers to people playing Battletech together!
 - **Scriptable Render Pipeline.** Now that we have D3D12 and multi-core rendering, the next step is replacing the rendering pipeline with the newer Scriptable Rendering Pipeline. This is underway as we bring the project into Unity 7.
-- **CoreCLR** Replacing the Mono runtime with CoreCLR in Unity 7 is already underway with the first internal builds expected in early December and a public release once the Unity 7 beta is stable enough to support it.
+- **CoreCLR** Replacing the Mono runtime with CoreCLR in Unity 7 is already underway: developer preview builds (the latest is [3.0.0-3A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-3A)) are available to UCU developers, with a public release once the Unity 7 beta is stable enough to support it.
 
 ## Rights and Licensing
 

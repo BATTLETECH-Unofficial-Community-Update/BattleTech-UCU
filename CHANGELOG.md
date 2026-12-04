@@ -1,6 +1,6 @@
 # Changelog
 
-The most recent public release is [2.3.14-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.14-4B).
+The most recent public release is [2.3.15-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.15-4B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 5 / Unity 7)
 
@@ -28,6 +28,7 @@ Changes:
 
 Known issues in the Unity 7 preview:
 
+- In the 3.0.0-2A developer preview, lasers (at least medium lasers) do not render (PPCs and missiles do). This is fixed for the next build.
 - Mod packs (BTAU, RogueTech, BEX:T) have not been verified on Unity 7 yet; only ModTek itself and two small mods have.
 - The Briefing's planet is lit on the day side; retail shows the night side with a sunrise rim.
 - With mods enabled, the game can rarely fail at startup with a ModTek patching error; launch again.

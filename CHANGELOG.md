@@ -20,6 +20,7 @@ Changes:
 - **In-game Advanced Video settings updated for URP.** Rewired existing video controls to URP, expanded Antialiasing (`OFF / FXAA / SMAA / TAA`) and Ambient Occlusion (`OFF / LOW / HIGH`), and added Global Illumination (`OFF / LOW / HIGH`) and STP Upscaling (`OFF / STP QUALITY / STP BALANCED / STP PERFORMANCE`) while keeping backwards-compatible defaults for existing settings files.
 - **CoreCLR / .NET 10 runtime preparation.** Retired `BinaryFormatter` and `Ionic.Zip` in shared game code and verified `MetadataDatabase.db` compatibility on .NET 10.
 - **Combat screens draw correctly under URP.** The in-world combat layer (health bars, movement markers, walk/sprint circles, movement dots, sprint path lines, 'Mech selection outlines, Fog of War, and targeting) and the HUD now render into the final image, with no leftover ghost copies of the YOUR TURN banner, shield or unit plates. The pre-mission Briefing / combat loading screen stays steadily lit across map load with no bright-white flash, and the Argo exterior hull and Leopard dropship render with full PBR shaders instead of the magenta error shader.
+- **Lasers draw.** Laser beams render again under URP.
 - **Terrain lighting uses retail's own baked ambient light.** The original game's baked terrain radiance is carried over for 533 maps, so ambient light on the ground follows retail instead of being estimated. The 7 urban high-tech maps have no baked terrain and are unchanged.
 - **Unity 7 developer preview installer.** `BattleTechUCUSetup-u7.exe` keeps Unity 7 builds apart from UCU 2.x, always starts the game on DirectX 12, and hides the Graphics API and NVIDIA DLSS options, which do not apply as Unity 7 handles upscaling natively and this functionality is now in the in-game graphics settings.
 - **ModTek runs on CoreCLR.** A UCU-written loader starts ModTek inside the Unity 7 CoreCLR player, using a universal ModTek build. A fresh install and a warm start both reach the main menu with two Harmony 1.2 mods loaded, and turning mods off starts normally. With mods on, the loader also puts UCU's shader-bundle redirect in place before ModTek starts; without it ModTek pointed the game at the 2018 shader bundle, so 'Mechs were not drawn and effects fell back on placeholder shaders. In a modded test they now draw.
@@ -27,10 +28,21 @@ Changes:
 
 Known issues in the Unity 7 preview:
 
-- Lasers (at least medium lasers) do not render (PPCs and missiles do).
 - Mod packs (BTAU, RogueTech, BEX:T) have not been verified on Unity 7 yet; only ModTek itself and two small mods have.
 - The Briefing's planet is lit on the day side; retail shows the night side with a sunrise rim.
+- With mods enabled, the game can rarely fail at startup with a ModTek patching error; launch again.
 - Minor lighting and rendering parity polish is still in progress.
+
+## 2.3.15-4B (BT-UCU Beta 4.15)
+
+Beta 4.15 fixes the combat map border, stops the Store list from going on forever, and brings the macOS fixes published since Beta 4.14 into a full release.
+
+- **The combat map border is retail's thin line again.** The edge of the battle area was drawn as a thick band, because UCU had changed how that line is computed. It now looks as it does in the base game. ([issue #64](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/64))
+- **Store: the item list stops at its top and bottom again.** Scrolling with the mouse wheel could run past either end of the list and leave only a few rows showing, because the newer version of Unity's interface code no longer kept the scroll position within the list. ([issue #63](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/63))
+- **Reputation now pays the contract bonus its tooltip promises.** The reputation tooltip shows a mission bonus, from +15% when an employer rates you Honored to −90% when you're Loathed, but the base game never applied it. Generated contracts now pay it, up or down; contracts with a fixed reward written for them are unchanged. Contributed by @wyaeld.
+- **The Store shows the price it actually charges.** An item in limited stock with its own discount or markup was charged at a different price from the one shown. The list, the cost panel, the funds check and the confirmation now use the charged price. This was a bug in the base game. Contributed by @wyaeld.
+- **Reputation changes with a faction's enemies follow each enemy's own limits.** When limiting that change, the base game checked whether the faction you gained reputation with, rather than the enemy, was the Mercenary Review Board. Contributed by @wyaeld.
+- **macOS: includes the two fixes published as updates to Beta 4.14.** Mods run natively on Apple silicon (this needs ModTek 4.5.2 or newer), and the installed launcher is the Apple-notarized app, so macOS no longer calls it damaged. ([issue #62](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/62))
 
 ## 2.3.14-4B (BT-UCU Beta 4.14)
 

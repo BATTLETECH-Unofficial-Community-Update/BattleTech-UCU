@@ -24,6 +24,10 @@ on:
         description: Upload only the macOS file
         type: boolean
         default: false
+      changelog_only:
+        description: Post only the changelog, no files
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -64,9 +68,33 @@ jobs:
           nexus "mod-files/$WINDOWS_FILE"
           nexus "mod-files/$MAC_FILE"
 
+      # One entry per line, as plain text: the link to the full history, then the release's change bullets (the one list
+      # for every OS, so the macOS section and any known issues are left out).
+      - name: Write the changelog from the release notes
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          python3 - <<'PY'
+          import os, re
+          bullets = []
+          for line in open('notes.md', encoding='utf-8'):
+              if line.startswith('<!-- macos -->') or re.match(r'#+ .*known issues', line, re.I):
+                  break
+              m = re.match(r'\s*- (.*)', line)
+              if m:
+                  text = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', m[1].strip())   # [issue #1](url) -> issue #1
+                  text = re.sub(r'\*\*|`', '', text)
+                  bullets.append(re.sub(r'(?<![\w*])\*([^*]+)\*(?![\w*])', r'\1', text))
+          head = 'Full release notes history located at https://github.com/%s/blob/main/CHANGELOG.md' % os.environ['GITHUB_REPOSITORY']
+          if bullets:
+              open('changelog.txt', 'w', encoding='utf-8', newline='\n').write('\n'.join([head] + bullets))
+          else:
+              print('::warning::no change bullets in the release notes; no changelog will be posted')
+          PY
+          if [ -f changelog.txt ]; then cat changelog.txt; echo; fi
+
       # Pinned by commit: the action is a beta that receives the API key.
       - name: Upload the Windows installer
-        if: ${{ inputs.dry_run != true && inputs.mac_only != true }}
+        if: ${{ inputs.dry_run != true && inputs.mac_only != true && inputs.changelog_only != true }}
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
@@ -79,7 +107,7 @@ jobs:
           update_mod_version: true
 
       - name: Upload the macOS installers
-        if: ${{ inputs.dry_run != true && env.MAC == 'true' }}
+        if: ${{ inputs.dry_run != true && inputs.changelog_only != true && env.MAC == 'true' }}
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
@@ -90,3 +118,20 @@ jobs:
           description: BattleTech UCU Setup app. Open the folder for your Mac, apple-silicon or intel.
           archive_existing_version: true
           allow_mod_manager_download: false
+
+      # Posting only appends, so a version whose files already show a changelog is left alone. Nexus shows a changelog
+      # only through a version's files: a version with none (changelog_only for one never uploaded) is posted every run.
+      - name: Post the changelog
+        if: ${{ inputs.dry_run != true }}
+        env:
+          NEXUS_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+        run: |
+          [ -f changelog.txt ] || exit 0
+          set -o pipefail   # a failed query must stop here, not read as "already posted"
+          posted=$(curl -sS --fail-with-body https://api.nexusmods.com/v2/graphql -H 'Content-Type: application/json' \
+            -d '{"query":"{ modFiles(modId: 794, gameId: 2388) { version changelogText } }"}' |
+            jq -e --arg v "$VERSION" '[.data.modFiles[] | select(.version == $v) | .changelogText[]] | length')
+          if [ "$posted" != 0 ]; then echo "Nexus already shows a changelog for $VERSION"; exit 0; fi
+          jq -n --arg v "$VERSION" --rawfile c changelog.txt '{version: $v, changelog: $c}' |
+            curl -sS --fail-with-body -X POST https://api.nexusmods.com/v3/mods/10256381903642/changelogs \
+              -H "apikey: $NEXUS_KEY" -H 'Content-Type: application/json' -d @-

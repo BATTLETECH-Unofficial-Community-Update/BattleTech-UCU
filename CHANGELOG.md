@@ -1,15 +1,22 @@
 # Changelog
 
-The most recent public release is [2.3.15-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.15-4B).
+The most recent public release is [2.3.16-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.16-4B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 5 / Unity 7)
 
-Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-5A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-5A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
+Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-6A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-6A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
 
 The move to Unity 7 has two main pieces:
 
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
+
+New in 3.0.0-6A (since 3.0.0-5A):
+
+- **GOG DLC shader overlay patches (TAG magenta fix).** Added GOG-variant `.ucubp` patches for the Flashpoint, Urban Warfare, and Heavy Metal asset bundles so GOG installs patch DLC shaders properly instead of falling back to unpatched retail 2018 shaders (fixing magenta TAG VFX on firing).
+- **Sharp UI text under STP upscaling.** UI, portrait, and loading cameras now render at native 1:1 resolution with upscaling disabled so the HUD and modal popups such as Save & Quit stay crisp when STP upscaling is active.
+- **Removed HDR Output options.** Removed the experimental **HDR Output** and **HDR Paper White** video settings and HDR composite output path, which shifted the frame deep red while providing no visual benefit; existing saved settings files remain compatible.
+- **Includes the UCU 2.3.16-4B multiplayer fixes.** Multi-NIC LAN discovery for Campaign and Career Multiplayer (`patch 258`), advancing co-op guests to the Argo right after salvage during host cutscenes/story dialogue (`patch 259`), and local-only Reserve hover previews (`patch 257`).
 
 New in 3.0.0-5A (since 3.0.0-4A):
 
@@ -72,6 +79,16 @@ Known issues in the Unity 7 preview:
 - With mods enabled, the game can rarely fail at startup with a ModTek patching error; launch again.
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.
+
+## 2.3.16-4B (BT-UCU Beta 4.16)
+
+Beta 4.16 fixes local-network Campaign Multiplayer discovery, co-op guest transitions past post-mission cutscenes and story dialogue, GOG DLC shader overlays, and Reserve hover previews, alongside Windows installer 1.0.15.0 and macOS launcher 1.0.7.0 updates.
+
+- **LAN discovery works for Campaign and Career Multiplayer across multiple network adapters.** Hosts and clients with extra virtual adapters (VPN, Hyper-V, WSL) now broadcast and receive directed subnet discovery packets across every active IPv4 interface, and unsorted campaign server lists filter cleanly so LAN games show up without needing Direct Address.
+- **Co-op guests move on to the Argo after salvage instead of waiting on host cutscenes or story dialogue.** Guests are no longer held on the After Action screen until the host finishes post-mission story beats, and contracts that skip mission results release guests cleanly.
+- **Co-op Reserve hover shows only your own 'Mechs.** Hovering Reserve in co-op now previews only the local player's deferrable 'Mechs instead of highlighting remote/enemy units.
+- **GOG DLC shader overlay patches.** Added GOG-variant `.ucubp` overlay patches for Flashpoint, Urban Warfare, and Heavy Metal so GOG installs load UCU shaders cleanly instead of falling back to the unpatched retail bundles.
+- **Installer and launcher updates.** Windows Setup (`1.0.15.0`) and the macOS launcher (`1.0.7.0`) remember the validated BATTLETECH folder, select official UCU mods by default while remembering user changes, give the Install / Update tab more room (and a taller macOS window), and carry linked mod packs' `ModTek\Injectors` on Unity 7 previews.
 
 ## 2.3.15-4B (BT-UCU Beta 4.15)
 

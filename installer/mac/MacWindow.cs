@@ -142,7 +142,7 @@ namespace ReleaseGate
             };
 
             LoadSettings();
-            string retail = Gate.FindRetail();
+            string retail = LauncherSettings.SavedRetail() ?? Gate.FindRetail();
             _retail.Text = retail ?? "";
             string install = start ?? MacLauncher.InstallBeside() ?? (ReleaseGate.Launcher.IsInstall(_settings.Install) ? _settings.Install : null);
             _dest.Text = install ?? (_settings.Install.Length > 0 ? _settings.Install : retail != null ? MacLauncher.DefaultDest(retail) : "");
@@ -616,7 +616,7 @@ namespace ReleaseGate
                 _bar.Value = code == 0 ? _bar.Maximum : _bar.Value;
                 // The sink's own last line: its posts to the log box may still be queued behind this continuation.
                 string last = t.IsFaulted ? t.Exception.GetBaseException().Message : sink.Last;
-                if (code == 0) { Show(_status, last.Length > 0 ? last : "Done.", Good); Remember(dest); _mods.IsChecked = dest != null && ReleaseGate.Launcher.IsInstall(dest) ? Installer.ModsWanted(dest) : _mods.IsChecked; }
+                if (code == 0) { Show(_status, last.Length > 0 ? last : "Done.", Good); Remember(dest); RememberRetail(args); _mods.IsChecked = dest != null && ReleaseGate.Launcher.IsInstall(dest) ? Installer.ModsWanted(dest) : _mods.IsChecked; }
                 else Show(_status, code == (int)InstallResult.Cancelled ? "Cancelled. Run it again to pick up where it stopped." : (last.Length > 0 ? last : "It stopped (exit " + code + ")."), Bad);
                 // Applied: the install's record holds the choice from here on. A failure keeps it pending for the next try.
                 if (code == 0 && (args.Contains("--official-mods") || args[0] == "official-mods")) _officialChosen = null;
@@ -643,6 +643,15 @@ namespace ReleaseGate
             foreach (Control c in new Control[] { _go, _verify, _retail, _dest, _mods, _official, _modsOn, _combatSaves, _homeUpdate }) c.IsEnabled = !on;
             foreach (Button b in _toolButtons) b.IsEnabled = !on;
             _play.IsEnabled = !on && ReleaseGate.Launcher.IsInstall(CurrentInstall());
+        }
+
+        /// <summary>A command that finished with --retail <folder>: that folder is the player's choice from here on.</summary>
+        void RememberRetail(string[] args)
+        {
+            int i = Array.IndexOf(args, "--retail");
+            if (i < 0 || i + 1 >= args.Length || string.Equals(_settings.RetailFolder, args[i + 1], StringComparison.Ordinal)) return;
+            _settings.RetailFolder = args[i + 1];
+            SaveSettings();
         }
 
         void Remember(string dest)

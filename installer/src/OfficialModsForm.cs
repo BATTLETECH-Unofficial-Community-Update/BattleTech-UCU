@@ -1,5 +1,5 @@
 // The Official mods window (SCOPE.md entry 16): one checkbox per mod in the Official-Mods list with its one-line
-// description, none ticked unless the install already has it. OK hands the choice back to the Install tab, which applies it
+// description, every one ticked unless the player's saved choice says otherwise. OK hands the choice back to the Install tab, which applies it
 // after the next install or update (OfficialMods.Apply).
 using System;
 using System.Collections.Generic;
@@ -20,6 +20,7 @@ namespace ReleaseGate
         readonly Dictionary<string, string[]> _recorded;
         readonly HashSet<string> _chosen;
         readonly string _ucu;
+        readonly Func<List<OfficialMod>, ICollection<string>> _initial;
         readonly List<CheckBox> _boxes = new List<CheckBox>();
 
         /// <summary>The ticked mods' ids, once OK is pressed.</summary>
@@ -29,8 +30,9 @@ namespace ReleaseGate
 
         /// <param name="chosen">ids to show ticked: the window's last choice, else the install's record.</param>
         /// <param name="recorded">the install's record (OfficialMods.Recorded), for mods no longer listed.</param>
-        public OfficialModsForm(ICollection<string> chosen, Dictionary<string, string[]> recorded, string ucuVersion, List<OfficialMod> index)
+        public OfficialModsForm(ICollection<string> chosen, Dictionary<string, string[]> recorded, string ucuVersion, List<OfficialMod> index, Func<List<OfficialMod>, ICollection<string>> initial = null)
         {
+            _initial = initial;
             _chosen = new HashSet<string>(chosen ?? new string[0], StringComparer.OrdinalIgnoreCase);
             _recorded = recorded ?? new Dictionary<string, string[]>();
             _ucu = ucuVersion;
@@ -55,7 +57,7 @@ namespace ReleaseGate
                 AutoSize = true,
                 MaximumSize = new Size(480, 0),
                 Margin = new Padding(3, 0, 3, 10),
-                Text = "Optional mods that UCU checks with every release. Each stays its author's mod. None is installed unless you tick it; untick one to remove it.",
+                Text = "Optional mods that UCU checks with every release. Each stays its author's mod. All are installed by default; untick one to leave it out or remove it. Your choice is remembered.",
             });
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BorderStyle = BorderStyle.FixedSingle, BackColor = SystemColors.Window };
             scroll.Controls.Add(_list);
@@ -104,6 +106,12 @@ namespace ReleaseGate
 
         void Fill()
         {
+            // The choice the install would make now (saved choice, else every mod), once the list is known.
+            if (_initial != null && Index != null)
+            {
+                _chosen.Clear();
+                foreach (string id in _initial(Index)) _chosen.Add(id);
+            }
             _list.SuspendLayout();
             foreach (OfficialMod m in Index ?? new List<OfficialMod>())
             {

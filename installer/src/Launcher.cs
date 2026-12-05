@@ -18,6 +18,9 @@ namespace ReleaseGate
         public const string D3D11 = "d3d11", D3D12 = "d3d12";
         public const string DlssOff = "off", DlssDlaa = "dlaa";
         public string Install = "";             // the install the launcher last managed
+        public string RetailFolder = "";        // the BATTLETECH folder the player last used for an install or update; changed only when the player changes it
+        public string OfficialKnown;            // official mods: ids the list offered when the player's choice was saved (comma list); null = never saved, so all are wanted
+        public string OfficialChosen = "";      // official mods: ids the player left ticked then (comma list)
         public bool CheckOnStart = true;        // look for a newer release when the window opens
         public bool CloseOnPlay = true;         // close the launcher once the game has started
         public string GraphicsApi = D3D12;      // d3d12 (DirectX 12 with split graphics jobs, the default) or d3d11; a saved "default" reads as d3d12
@@ -62,6 +65,9 @@ namespace ReleaseGate
                     switch (k)
                     {
                         case "Install": s.Install = v; break;
+                        case "RetailFolder": s.RetailFolder = v; break;
+                        case "OfficialKnown": s.OfficialKnown = v; break;
+                        case "OfficialChosen": s.OfficialChosen = v; break;
                         case "CheckOnStart": s.CheckOnStart = v != "0"; break;
                         case "CloseOnPlay": s.CloseOnPlay = v != "0"; break;
                         case "GraphicsApi": s.GraphicsApi = v == D3D11 ? D3D11 : D3D12; break;
@@ -81,11 +87,31 @@ namespace ReleaseGate
             return s;
         }
 
+        /// <summary>
+        /// The BATTLETECH folder the player used last, when it still exists; else null (the caller searches the stores). A copy the
+        /// player moved or uninstalled falls back to the search without forgetting it, so a drive that is only unplugged is found again.
+        /// </summary>
+        public static string SavedRetail()
+        {
+            try
+            {
+                string r = Load().RetailFolder;
+                return !string.IsNullOrEmpty(r) && Directory.Exists(r) ? r : null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { return null; }
+        }
+
         /// <summary>Null when saved, otherwise why not.</summary>
         public string Save()
         {
             var b = new StringBuilder();
             b.Append("Install=").Append(Install).Append("\r\n");
+            b.Append("RetailFolder=").Append(RetailFolder ?? "").Append("\r\n");
+            if (OfficialKnown != null)
+            {
+                b.Append("OfficialKnown=").Append(OfficialKnown).Append("\r\n");
+                b.Append("OfficialChosen=").Append(OfficialChosen ?? "").Append("\r\n");
+            }
             b.Append("CheckOnStart=").Append(CheckOnStart ? "1" : "0").Append("\r\n");
             b.Append("CloseOnPlay=").Append(CloseOnPlay ? "1" : "0").Append("\r\n");
 #if !UCU_UNITY7

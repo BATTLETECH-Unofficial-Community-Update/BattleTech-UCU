@@ -198,13 +198,22 @@ namespace ReleaseGate
                 Control page = _installTab.Controls[0];
                 int tabChrome = _tabs.Height - _installTab.ClientSize.Height;
                 // The notes under the fields are empty now and fill in with the first check (up to a few wrapped lines).
-                int tabsHeight = Math.Max(_tabs.Height, page.PreferredSize.Height + tabChrome + 5 * Font.Height);
+                // Update and install results (status text, wrapped notes, mod rows) add more below the first check; FitPage grows the window past this when they still don't fit.
+                int tabsHeight = Math.Max(_tabs.Height, page.PreferredSize.Height + tabChrome + 9 * Font.Height);
                 int room = Screen.FromControl(this).WorkingArea.Height - (Height - ClientSize.Height) - banner.Height;
                 banner.MaxHeight = banner.Height;
                 ClientSize = new Size(ClientSize.Width, banner.Height + Math.Min(tabsHeight, Math.Max(_tabs.Height, room)));
                 _tabs.Dock = DockStyle.Fill;
                 MinimumSize = Size;
+                _fitReady = true;
             };
+            // Content that grows after the window opened (an update check, an install's result) must not turn the page into a scroll area.
+            foreach (TabPage tab in new[] { _installTab, _homeTab })
+            {
+                TabPage p = tab;
+                p.Controls[0].SizeChanged += (s, e) => FitPage(p);
+            }
+            _tabs.SelectedIndexChanged += (s, e) => FitPage(_tabs.SelectedTab);
             AcceptButton = _go;
 
             _retail.TextChanged += (s, e) => QueueCheck();
@@ -237,6 +246,31 @@ namespace ReleaseGate
             }
             StartLauncher(home);
             ResumeLayout(true);
+        }
+
+        bool _fitReady, _fitting;
+
+        /// <summary>
+        /// Grows the window, as far as the screen's work area allows, until the page's content fits its tab without a scroll bar.
+        /// Never shrinks it, and leaves a maximized window alone.
+        /// </summary>
+        void FitPage(TabPage tab)
+        {
+            if (!_fitReady || _fitting || tab == null || (tab != _installTab && tab != _homeTab) || tab != _tabs.SelectedTab) return;
+            if (!IsHandleCreated || WindowState != FormWindowState.Normal || tab.Controls.Count == 0) return;
+            int deficit = tab.Controls[0].Height - tab.ClientSize.Height;
+            if (deficit <= 0) return;
+            _fitting = true;
+            try
+            {
+                Rectangle area = Screen.FromControl(this).WorkingArea;
+                int chrome = Height - ClientSize.Height;
+                int clientHeight = Math.Min(ClientSize.Height + deficit, area.Height - chrome);
+                if (clientHeight <= ClientSize.Height) return;
+                ClientSize = new Size(ClientSize.Width, clientHeight);
+                if (Bottom > area.Bottom) Top = Math.Max(area.Top, area.Bottom - Height);
+            }
+            finally { _fitting = false; }
         }
 
         /// <summary>Shows the access code only for a package that the unlock server unlocks.</summary>
@@ -316,6 +350,7 @@ namespace ReleaseGate
                 else
                 {
                     Show(_retailNote, "BATTLETECH found.", Good);
+                    RememberRetail(_check.Folder);
                     if (_code.Visible && Unlock.LastRoute == "steam") Show(_codeNote, "Steam confirmed that you own BATTLETECH.", Good);
                     else if (_code.Visible && Unlock.LastRoute == "gog") Show(_codeNote, "The unlock server accepted this GOG install of BATTLETECH.", Good);
                     else if (_code.Visible)
@@ -574,6 +609,9 @@ namespace ReleaseGate
             bool mods = _mods.Checked;
             HashSet<string> official = _officialChosen;
             List<OfficialMod> officialIndex = _officialIndex;
+            OfficialMods.Pref officialPref = OfficialPref();
+            OfficialMods.Pref officialSave = null;
+            List<OfficialMod> officialRead = officialIndex;
             _phase = remote != null ? "Downloading" : "Installing";
             _tick.Start();
             string message = null;
@@ -592,7 +630,7 @@ namespace ReleaseGate
                     string m = Installer.ApplyMods(dest, mods);
                     if (m != null) message += " " + m;
                     _phase = "Official mods";
-                    string o = OfficialMods.Apply(dest, official, officialIndex, remote != null ? remote.Version : null, token);
+                    string o = OfficialMods.ApplyPreferred(dest, official, officialPref, officialIndex, remote != null ? remote.Version : null, token, out officialSave, out officialRead);
                     if (o != null) message += " " + o;
                     string l = Launcher.PlaceCopy(dest);
                     if (l != null) message += " " + l;
@@ -619,6 +657,8 @@ namespace ReleaseGate
                     _verify.Enabled = true;
                     ShowVerify();
                     _officialChosen = null;     // applied: the record now holds it
+                    if (officialRead != null) _officialIndex = officialRead;
+                    SaveOfficialPref(officialSave);
                     ShowOfficial();
                     Installed(dest);
                 }
@@ -645,16 +685,48 @@ namespace ReleaseGate
             try { dest = DestFull(); }
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException) { dest = null; }
             Dictionary<string, string[]> recorded = dest != null ? OfficialMods.Recorded(dest) : new Dictionary<string, string[]>();
-            ICollection<string> ids = _officialChosen ?? (ICollection<string>)recorded.Keys;
+            OfficialMods.Pref pref = OfficialPref();
+            ICollection<string> ids;
+            string text;
+            if (_officialChosen != null) ids = _officialChosen;
+            else if (pref.Known != null) ids = pref.Chosen;
+            else if (recorded.Count > 0) ids = recorded.Keys;
+            else if (_officialIndex != null) ids = OfficialMods.Preferred(_officialIndex, Installer.Remote != null ? Installer.Remote.Version : null, null, null, null);
+            else
+            {
+                Show(_officialNote, "All official mods (the default). Applied when you install or update.", SystemColors.ControlText);
+                return;
+            }
             var names = ids.Select(id =>
             {
                 OfficialMod m = _officialIndex == null ? null : _officialIndex.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
                 string[] r;
                 return m != null ? m.Name : recorded.TryGetValue(id, out r) ? r[3] : id;
             }).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
-            string text = names.Count == 0 ? "None chosen." : "Chosen: " + string.Join(", ", names) + ".";
-            if (_officialChosen != null) text += " Applied when you install or update.";
+            text = names.Count == 0 ? "None chosen." : "Chosen: " + string.Join(", ", names) + ".";
+            if (_officialChosen != null || (pref.Known == null && recorded.Count == 0)) text += " Applied when you install or update.";
             Show(_officialNote, text, SystemColors.ControlText);
+        }
+
+        OfficialMods.Pref OfficialPref()
+        {
+            return new OfficialMods.Pref { Known = SplitIds(_settings.OfficialKnown), Chosen = SplitIds(_settings.OfficialChosen) ?? new string[0] };
+        }
+
+        static string[] SplitIds(string s)
+        {
+            return s == null ? null : s.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToArray();
+        }
+
+        /// <summary>Remembers the player's official-mods choice (null: nothing to remember) for every later install and update.</summary>
+        void SaveOfficialPref(OfficialMods.Pref p)
+        {
+            if (p == null) return;
+            string known = string.Join(",", p.Known), chosen = string.Join(",", p.Chosen);
+            if (known == _settings.OfficialKnown && chosen == _settings.OfficialChosen) return;
+            _settings.OfficialKnown = known;
+            _settings.OfficialChosen = chosen;
+            SaveSettings();
         }
 
         /// <summary>
@@ -667,11 +739,16 @@ namespace ReleaseGate
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException) { dest = null; }
             Dictionary<string, string[]> recorded = dest != null ? OfficialMods.Recorded(dest) : new Dictionary<string, string[]>();
             string ucu = Installer.Remote != null ? Installer.Remote.Version : null;
-            using (var f = new OfficialModsForm(_officialChosen ?? (ICollection<string>)recorded.Keys, recorded, ucu, _officialIndex))
+            OfficialMods.Pref pref = OfficialPref();
+            // Ticked as the install will have them: the pending choice, else the saved one, else every mod.
+            Func<List<OfficialMod>, ICollection<string>> initial = _officialChosen != null ? (Func<List<OfficialMod>, ICollection<string>>)null
+                : idx => OfficialMods.Preferred(idx, ucu, pref.Known, pref.Chosen, recorded.Keys);
+            using (var f = new OfficialModsForm(_officialChosen ?? (ICollection<string>)recorded.Keys, recorded, ucu, _officialIndex, initial))
             {
                 if (f.ShowDialog(this) != DialogResult.OK) return;
                 _officialIndex = f.Index;
                 _officialChosen = f.Chosen;
+                if (f.Index != null) SaveOfficialPref(OfficialMods.PrefFor(f.Index, f.Chosen, ucu));
             }
             bool installed;
             try { installed = dest != null && File.Exists(Path.Combine(dest, Installer.RecordName)) && !Installer.Unfinished(dest); }

@@ -131,7 +131,7 @@ namespace ReleaseGate
                     if (Installer.ZipNameRunFrom() != null) AskForZip();
                     else remote = Remote.DefaultSource;
                 }
-                Application.Run(new SetupForm(detect ? Gate.FindRetail() : null, remote, home));
+                Application.Run(new SetupForm(detect ? LauncherSettings.SavedRetail() ?? Gate.FindRetail() : null, remote, home));
                 return 0;
             }
             AttachConsole(-1);

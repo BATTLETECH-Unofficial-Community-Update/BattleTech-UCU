@@ -1,5 +1,6 @@
-// Official mods (SCOPE.md entry 16): curated, opt-in ModTek mods published in the Official-Mods repository. The installer
-// lists them (OfficialModsForm on Windows, MacWindow on a Mac), nothing chosen by default, and puts the chosen ones in one
+// Official mods (SCOPE.md entry 16): curated ModTek mods published in the Official-Mods repository. The installer
+// lists them (OfficialModsForm on Windows, MacWindow on a Mac), every one chosen by default on Windows (Sam, 2026-12-05; the
+// player's changed choice is remembered, Pref), and puts the chosen ones in one
 // folder UCU owns inside ModTek's Mods folder (Sam, 2026-12-03, decision D-20261203-1 "A, the UCU Official Mods folder"):
 // <install>\Mods\UCU Official Mods\<folder>, on a Mac BattleTech.app/Contents/Resources/Mods/UCU Official Mods/<folder>.
 // ModTek finds them there because it searches Mods' subfolders for mod.json (its default). They are recorded in
@@ -194,6 +195,72 @@ namespace ReleaseGate
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException) { }
             return r;
+        }
+
+        // ---- the player's remembered choice (Sam, 2026-12-05: every official mod by default; a changed choice is remembered) ----
+
+        /// <summary>
+        /// What the player chose last: Known are the ids the list offered then, Chosen the ones left ticked. Known null means no choice
+        /// was ever saved, so every mod is wanted. A mod the list adds later is not in Known and is wanted until the player unticks it.
+        /// </summary>
+        public sealed class Pref
+        {
+            public string[] Known, Chosen;
+        }
+
+        /// <summary>The preference to save for a choice made over this list. A mod that needs a newer UCU wasn't offered, so it stays new.</summary>
+        public static Pref PrefFor(IEnumerable<OfficialMod> index, IEnumerable<string> chosen, string ucuVersion)
+        {
+            var known = index.Where(m => RunsOn(m, ucuVersion)).Select(m => m.Id).ToArray();
+            return new Pref { Known = known, Chosen = chosen.Where(id => known.Contains(id, StringComparer.OrdinalIgnoreCase)).ToArray() };
+        }
+
+        /// <summary>
+        /// The mods an install or update puts in: with no saved choice, every listed mod that runs on this UCU; with one, the ticked
+        /// ones plus any the list has added since. An install made before choices were saved keeps what it has (its record is the
+        /// choice). Mods the install holds that the list no longer names stay while they are chosen.
+        /// </summary>
+        public static HashSet<string> Preferred(IList<OfficialMod> index, string ucuVersion, string[] known, string[] chosen, ICollection<string> recorded)
+        {
+            var want = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            recorded = recorded ?? new string[0];
+            HashSet<string> k = known == null ? null : new HashSet<string>(known, StringComparer.OrdinalIgnoreCase);
+            var c = new HashSet<string>(chosen ?? new string[0], StringComparer.OrdinalIgnoreCase);
+            if (k == null && recorded.Count > 0)
+            {
+                k = new HashSet<string>(index.Select(m => m.Id), StringComparer.OrdinalIgnoreCase);
+                c = new HashSet<string>(recorded, StringComparer.OrdinalIgnoreCase);
+            }
+            foreach (OfficialMod m in index)
+                if (RunsOn(m, ucuVersion) && (k == null || !k.Contains(m.Id) || c.Contains(m.Id))) want.Add(m.Id);
+            foreach (string id in recorded)
+                if (!index.Any(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)) && (k == null || c.Contains(id))) want.Add(id);
+            return want;
+        }
+
+        /// <summary>
+        /// The install or update's official mods. pending is the window's choice, applied as it is; null applies the saved choice
+        /// (Preferred). save comes back with the choice to remember, or null when the list couldn't be read. The list is read once
+        /// and handed back in readIndex. Never throws for a download or network problem: the line says what failed.
+        /// </summary>
+        public static string ApplyPreferred(string dest, ICollection<string> pending, Pref pref, List<OfficialMod> index, string ucuVersion, CancellationToken stop,
+            out Pref save, out List<OfficialMod> readIndex)
+        {
+            save = null;
+            readIndex = index;
+            if (index == null)
+            {
+                try { index = ReadIndex(stop); }
+                catch (Exception e) when (e is IOException || e is WebException || e is UnauthorizedAccessException || e is ArgumentException || e is InvalidOperationException)
+                {
+                    if (pending != null) return Apply(dest, pending, null, ucuVersion, stop);
+                    return "Official mods: couldn't read the list (" + e.Message + "), so the ones already installed stay.";
+                }
+                readIndex = index;
+            }
+            ICollection<string> wanted = pending ?? Preferred(index, ucuVersion, pref == null ? null : pref.Known, pref == null ? null : pref.Chosen, Recorded(dest).Keys);
+            save = PrefFor(index, wanted, ucuVersion);
+            return Apply(dest, wanted, index, ucuVersion, stop);
         }
 
         /// <summary>

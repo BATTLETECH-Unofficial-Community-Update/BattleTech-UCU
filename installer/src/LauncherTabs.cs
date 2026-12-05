@@ -796,6 +796,14 @@ namespace ReleaseGate
             QueueHome();
         }
 
+        /// <summary>A BATTLETECH folder that passed its check is the player's choice from here on; later runs open on it, not on the store search.</summary>
+        void RememberRetail(string folder)
+        {
+            if (string.IsNullOrEmpty(folder) || string.Equals(_settings.RetailFolder, folder, StringComparison.OrdinalIgnoreCase)) return;
+            _settings.RetailFolder = folder;
+            SaveSettings();
+        }
+
         void Remember(string dest)
         {
             if (string.Equals(_settings.Install, dest, StringComparison.OrdinalIgnoreCase)) return;

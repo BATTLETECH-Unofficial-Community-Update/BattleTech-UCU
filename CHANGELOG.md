@@ -4,12 +4,29 @@ The most recent public release is [2.3.15-4B](https://github.com/BATTLETECH-Unof
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 5 / Unity 7)
 
-Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-3A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-3A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
+Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-5A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-5A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
 
 The move to Unity 7 has two main pieces:
 
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
+
+New in 3.0.0-5A (since 3.0.0-4A):
+
+- **CoreCLR mod compatibility in universal ModTek.** Updated bundled ModTek (`feat/universal-net10-coreclr`) with PR #2 (built against Newtonsoft.Json 13 so advanced JSON merges succeed), CoreCLR shim rewrites (`CoreClrCompatRewriter`: clears `32BITREQUIRED` on pure-IL mod DLLs such as `PilotHealthPopup` and promotes `<Module>`-nested obfuscator helper types to top-level types so ConfuserEx assemblies like `BTSCore.dll` load), and PR #3 (`ModTekSimpleInjector` resolves facade-forwarded core types such as `System.Object` on `.NET 10`).
+- **Unity 7 CoreCLR bootstrap adapters (`UcuCoreClrBootstrap`).** Ported `CoreModuleCompat` (`UnityEngine.Input` type forwarder and non-multiple-of-4 `Texture2D` block-format fallback for `IRBTModUtils` portrait loading), `UnityInOverloadLookupCompat` (disambiguating Unity `in` overloads plus `.NET 10` `SafeFileHandle` and `Span`/`ReadOnlySpan` BCL twins), `CustomPrewarmCompat` (with a null-safe `LoadingCurtain.activeInstance` guard for `PrewarmEndMessager.Update`), and an empty-by-default configurable mod policy (`Mods\ModTek\ucu-mod-policy.json`).
+- **`Link BTA` and installer Unity 7 pack support.** Updated `Link-BTA.ps1` and the installer to preserve UCU's CoreCLR loader and universal ModTek on Unity 7 while carrying the linked mod pack's `ModTek\Injectors` across.
+- **Deferred footstep decal pass (`BTDecalFeature`).** Waits for an existing `FootstepManager._instance` and active terrain before calling `ProcessFootsteps`, avoiding early `_BT_FootstepAlpha` global shader array size locking at 125 when mods such as CustomAmmoCategories raise `maxDecals` to 1023.
+
+New in 3.0.0-4A (since 3.0.0-3A):
+
+- **HDR Output (opt-in, Advanced Video settings).** Added **HDR Output** (`OFF / ON`, off by default) and **HDR Paper White** (`AUTO OS / 150–400 NITS`) with tooltips explaining what each setting does and who benefits, hardware-gated to systems with an active HDR display.
+- **DirectX Raytracing options (opt-in, Advanced Video settings).** Added optional DirectX 12 DXR settings with tooltips (hardware-gated to DXR-capable GPUs, off by default): **RT Sun Shadows** (crisp ray-traced sun shadows), **RT Reflections** (ray-traced water and metallic reflections), and **Combat RT Global Illumination** (terrain surface-cache indirect lighting).
+- **Retail combat light-probe lighting.** Carried over retail's live irradiance probe sets across 568 map and mood combinations so combat walls, building undersides, and `'Mech` paint brightness match retail.
+- **Argo orbit sun flare and planet occlusion.** The Argo exterior sun flare now draws cleanly around and behind planets with planet-disc depth occlusion.
+- **Combat, briefing, and Arctic parity fixes.** Restored lens/engine flares, retail terrain-detail rock shading, Arctic snow/rain environment overlays, ambient-only SSAO pass ordering, `'Mech` decal-bake normals and paint variants, and retail gamma-linear lighting for pre-mission Leopard briefing and SimGame authored lights.
+- **Faster loading and a 45% smaller shader bundle.** Removed the 1.5 s Surface Cache GI scene-load sweep hitch and empty-scene warnings, trimmed `Urban Cloth` shader variants (shrinking the Unity 7 shader bundle from 36.16 MB to 18.95 MB), cached camera sky lookups, and included the co-op Reserve hover fix from UCU 2.x.
+- **Updated universal ModTek (`coreclr10`).** Bundled universal ModTek PR #1 (`IgnoresAccessChecksTo` and read-only field compatibility fixes on CoreCLR / `.NET 10`) alongside updated CoreCLR loader and bootstrap resolution (`lib\coreclr10`).
 
 New in 3.0.0-3A (since 3.0.0-2A):
 
@@ -50,11 +67,9 @@ Earlier changes in the Unity 7 build:
 
 Known issues in the Unity 7 preview:
 
-- At some orbit positions the sun behind the planet draws without its flare and glow, so the Argo exterior looks darker than in UCU 2.x.
 - The Argo rooms have no depth of field yet (retail blurs the background in close-ups).
-- Mods: universal ModTek (CoreCLR) is bundled and installs into `Mods\ModTek` when mod support is on. Large mod packs (BTAU, RogueTech, BEX:T) are untried on Unity 7.
+- Mods: universal ModTek (CoreCLR) and compatibility adapters for Mono-era mod packs (including BTA Light injectors and shims) are bundled; full modpack gameplay verification on Unity 7 is in progress.
 - With mods enabled, the game can rarely fail at startup with a ModTek patching error; launch again.
-- In combat, walls and the undersides of objects are darker than in UCU 2.x, and 'Mech paint reads too dark or too bright. Retail lights them from Enlighten's realtime light probes, which Unity 7 doesn't have; Unity 7 currently fills the probes with flat sky light. A fix that carries over retail's probe light is planned for 4A.
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.
 

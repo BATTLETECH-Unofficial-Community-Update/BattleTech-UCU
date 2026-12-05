@@ -1097,10 +1097,43 @@ namespace ReleaseGate
             }
         }
 
+        // ModTek's own injectors; a mod pack's other files in its ModTek\Injectors (CustomComponents' ccCustoms fields and the
+        // like) are the pack's, and ModTek runs only what is in its own Injectors folder.
+        static readonly string[] OwnInjectorFiles = { "ModTekInjector.dll", "ModTekSimpleInjector.dll", "ModTekSimpleInjector.Example.xml" };
+
         static void InstallBundledModTek(string srcDir, string dstDir)
         {
+            // A link (Link BTA's Unity 6 mode) points at the pack's own ModTek. Its injectors are read through the link before
+            // it goes, and carried into UCU's ModTek, except ModTek's own and the DisabledInjectors of UCU's mod policy.
+            var packInjectors = new List<KeyValuePair<string, byte[]>>();
             if (Directory.Exists(dstDir) && (File.GetAttributes(dstDir) & FileAttributes.ReparsePoint) != 0)
+            {
+                string injectors = Path.Combine(dstDir, "Injectors");
+                if (Directory.Exists(injectors))
+                {
+                    var skip = new HashSet<string>(OwnInjectorFiles.Concat(DisabledInjectors(Path.Combine(srcDir, "ucu-mod-policy.json"))), StringComparer.OrdinalIgnoreCase);
+                    foreach (string f in Directory.GetFiles(injectors))
+                        if (!skip.Contains(Path.GetFileName(f))) packInjectors.Add(new KeyValuePair<string, byte[]>(Path.GetFileName(f), File.ReadAllBytes(f)));
+                }
                 Directory.Delete(dstDir);
+            }
+            InstallBundledModTekFiles(srcDir, dstDir);
+            if (packInjectors.Count > 0) Directory.CreateDirectory(Path.Combine(dstDir, "Injectors"));
+            foreach (var f in packInjectors) File.WriteAllBytes(Path.Combine(dstDir, "Injectors", f.Key), f.Value);
+        }
+
+        // The "DisabledInjectors" string list of UCU's mod policy file (ucu-mod-policy.json); none when there is no file.
+        static IEnumerable<string> DisabledInjectors(string policy)
+        {
+            if (!File.Exists(policy)) return Enumerable.Empty<string>();
+            var list = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(policy), "\"DisabledInjectors\"\\s*:\\s*\\[([^\\]]*)\\]");
+            if (!list.Success) return Enumerable.Empty<string>();
+            return System.Text.RegularExpressions.Regex.Matches(list.Groups[1].Value, "\"([^\"]+)\"")
+                .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToList();
+        }
+
+        static void InstallBundledModTekFiles(string srcDir, string dstDir)
+        {
             string root = Path.GetFullPath(srcDir).TrimEnd('\\') + "\\";
             foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
             {

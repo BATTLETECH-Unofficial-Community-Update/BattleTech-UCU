@@ -1,22 +1,28 @@
 # Changelog
 
-The most recent public release is [2.3.16-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.16-4B).
+The most recent public release is [2.3.17-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.17-4B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 5 / Unity 7)
 
-Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-6A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-6A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
+Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-7A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-7A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
 
 The move to Unity 7 has two main pieces:
 
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
 
+New in 3.0.0-7A (since 3.0.0-6A):
+
+- **Fixed mod UI crashes on Unity 7.** Several mods compiled for Unity 6 failed to load or broke the Star Map screen because a deprecated text-wrapping setting was removed in Unity 7; it has been restored for compatibility.
+- **Reduced rendering overhead and post-mission memory use.** Stopped unnecessary per-frame rendering setup and fixed a fog cache that kept finished battles in memory after returning to the Argo.
+- **Includes all UCU 2.3.17-4B fixes.** LAN game discovery on Windows, co-op vehicle miss desyncs, move-preview weapon hit-chance accuracy, duplicate SimGame screenshots, and post-mission memory leaks.
+
 New in 3.0.0-6A (since 3.0.0-5A):
 
 - **GOG DLC shader overlay patches (TAG magenta fix).** Added GOG-variant `.ucubp` patches for the Flashpoint, Urban Warfare, and Heavy Metal asset bundles so GOG installs patch DLC shaders properly instead of falling back to unpatched retail 2018 shaders (fixing magenta TAG VFX on firing).
 - **Sharp UI text under STP upscaling.** UI, portrait, and loading cameras now render at native 1:1 resolution with upscaling disabled so the HUD and modal popups such as Save & Quit stay crisp when STP upscaling is active.
 - **Removed HDR Output options.** Removed the experimental **HDR Output** and **HDR Paper White** video settings and HDR composite output path, which shifted the frame deep red while providing no visual benefit; existing saved settings files remain compatible.
-- **Includes the UCU 2.3.16-4B multiplayer fixes.** Multi-NIC LAN discovery for Campaign and Career Multiplayer (`patch 258`), advancing co-op guests to the Argo right after salvage during host cutscenes/story dialogue (`patch 259`), and local-only Reserve hover previews (`patch 257`).
+- **Includes the UCU 2.3.16-4B multiplayer fixes.** Multi-NIC LAN discovery for Campaign and Career Multiplayer, advancing co-op guests to the Argo right after salvage during host cutscenes/story dialogue, and local-only Reserve hover previews.
 
 New in 3.0.0-5A (since 3.0.0-4A):
 
@@ -79,6 +85,16 @@ Known issues in the Unity 7 preview:
 - With mods enabled, the game can rarely fail at startup with a ModTek patching error; launch again.
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.
+
+## 2.3.17-4B (BT-UCU Beta 4.17)
+
+Beta 4.17 fixes local-network game discovery, co-op vehicle miss desyncs, move-preview weapon hit chances, duplicate screenshots, and post-mission memory leaks.
+
+- **LAN multiplayer games now appear in the server list.** Local-network discovery broadcasts were being blocked on Windows; LAN games now show up reliably without needing Direct Address.
+- **Fixed co-op desyncs when shots miss vehicles.** Missed non-LRM attacks against vehicles could disagree between host and guest; they now stay in sync.
+- **Move-preview weapon hit chances now match firing lines.** Hovering over an enemy that your 'Mech would lose sight of at the chosen move tile (or cannot fire at) no longer shows a bogus hit percentage when no firing line is drawn to it.
+- **No more duplicate screenshots on the Argo.** Taking a screenshot with `Ctrl+K` or `Ctrl+Shift+K` saved a second broken image from an inactive camera; it now saves only the active view. ([issue #66](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/66))
+- **Reduced memory growth across missions.** Fixed leaks where contract data and pilot stats kept finished battles in memory after returning to the Argo.
 
 ## 2.3.16-4B (BT-UCU Beta 4.16)
 

@@ -1,15 +1,22 @@
 # Changelog
 
-The most recent public release is [2.3.17-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.17-4B).
+The most recent public release is [2.3.18-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.18-4B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 5 / Unity 7)
 
-Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-7A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-7A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
+Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-8A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-8A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
 
 The move to Unity 7 has two main pieces:
 
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
+
+New in 3.0.0-8A (since 3.0.0-7A):
+
+- **The Star Map no longer gets stuck over other rooms.** Leaving the Navigation room through the left menu while the camera was still moving to the Star Map could open the Star Map on top of another room, such as Ship Upgrades, with the left menu gone and a back button that did nothing. ([issue #54](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/54))
+- **Quitting the game with mods no longer triggers the crash handler.** Ships the missing `.NET 10` forwarding assemblies so Mono-era mod libraries no longer load stale system assemblies from mod folders and crash on exit.
+- **Damage reduction combat floaties format cleanly as in retail.** Fixed floating-point formatting noise in damage-reduction popups during combat.
+- **Pacify Area and other combat-save objectives no longer soft-lock on dialogue triggers.** After loading an in-mission combat save, a dialogue trigger could fail to resolve and abort the rest of the objective response (such as the dropship landing or completing Pacify Area on Capture Base missions). ([issue #72](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/72))
 
 New in 3.0.0-7A (since 3.0.0-6A):
 
@@ -85,6 +92,14 @@ Known issues in the Unity 7 preview:
 - With mods enabled, the game can rarely fail at startup with a ModTek patching error; launch again.
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.
+
+## 2.3.18-4B (BT-UCU Beta 4.18)
+
+Beta 4.18 fixes the Star Map getting stuck over other Argo rooms, Pacify Area objective soft-locks after loading an in-mission combat save, and MissionControl losing map triggers after loading a combat save.
+
+- **The Star Map no longer gets stuck over other rooms.** Leaving the Navigation room through the left menu while the camera was still moving to the Star Map could open the Star Map on top of another room, such as Ship Upgrades, with the left menu gone and a back button that did nothing. ([issue #54](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/54))
+- **Pacify Area and other combat-save objectives no longer soft-lock on dialogue triggers.** After loading an in-mission combat save, a dialogue trigger could fail to resolve and abort the rest of the objective response (such as the dropship landing or completing Pacify Area on Capture Base missions). ([issue #72](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/72))
+- **BTA: a battle loaded from an in-mission save no longer loses its mission events.** With in-mission saves on, a battle loaded as the first one after starting the game ignored every mission event for the rest of the fight: in a three-way battle the third lance never dropped in, and the mission could not be completed. ([issue #71](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/71))
 
 ## 2.3.17-4B (BT-UCU Beta 4.17)
 
@@ -379,7 +394,7 @@ The headline updates for Beta 4 are DirectX 12 with multi-core rendering (opt-in
 - **Co-op chat can be minimized.** A "-" tab on the chat panel folds it to a "CHAT +" bar; messages that arrive meanwhile are there when you reopen it.
 - **Textures use the original game's image data.** Textures now use the 2018 game's own image data from your install instead of Unity 6's re-encoded copies, which cuts the build size by about a third and should fix some texture issues.
 - **BattleTech Extended: Tactics combat loads.** A battle stuck on "Preparing for Combat" because one of its mods (BTDebug) looks up two drawing shaders by name; UCU's mod loader now supplies them.
-- **RogueTech: CustomUnitSpawn loads.** It failed to start because Unity 6 renamed the `min` and `max` arguments it asks for; UCU's mod loader answers to the old names. RogueTech is not yet compatible: it requires the RT launcher, which requires the retail .exe, and the RT team is reviewing options.
+- **RogueTech: CustomUnitSpawn loads.** It failed to start because Unity 6 renamed the `min` and `max` arguments it asks for; UCU's mod loader answers to the old names. RogueTech is incompatible: it requires the RT launcher, which requires the retail .exe.
 - **Changing gamma or quality no longer minimizes the game.** The display mode is now re-applied only when the resolution (or, in fullscreen, the monitor) changes.
 - **Cosmetic retail bug in contract results page fixed.** The expanded objectives could show an ERROR line instead of "Contract payment increased by ...". It was harmless.
 - **DLC 'Mechs select faster and use less memory** ([issue #12](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/12)). The first selection of a Heavy Metal, Flashpoint or Urban Warfare 'Mech froze the game for about four seconds and now takes under a tenth of a second, and memory use with the DLCs is about 480 MB lower.

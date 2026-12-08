@@ -208,6 +208,12 @@ namespace ReleaseGate
             public string[] Known, Chosen;
         }
 
+        /// <summary>Parses a comma-separated list of mod ids, or null when s is null.</summary>
+        public static string[] SplitIds(string s)
+        {
+            return s == null ? null : s.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToArray();
+        }
+
         /// <summary>The preference to save for a choice made over this list. A mod that needs a newer UCU wasn't offered, so it stays new.</summary>
         public static Pref PrefFor(IEnumerable<OfficialMod> index, IEnumerable<string> chosen, string ucuVersion)
         {

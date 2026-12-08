@@ -1078,6 +1078,10 @@ namespace ReleaseGate
                         if (File.Exists(from)) File.Copy(from, Path.Combine(dest, f), true);
                     }
                     if (hasBundledModTek) InstallBundledModTek(bundledModTek, Path.Combine(dest, "Mods", "ModTek"));
+                    // Mech Painter: the paint reader and packs go into Mods\ whichever ModTek the install uses (bundled or a pack's).
+                    InstallBundledPaintReader(dest, src);
+                    InstallBundledPaintPacks(dest, Path.Combine(src, "MechPainterPrep"));
+                    PreparePaintTargets(dest, Path.Combine(src, "MechPainterPrep"));
                     if (File.Exists(off)) File.Delete(off);
                     return hasBundledModTek
                         ? "Mod support is on: universal ModTek (CoreCLR) is installed in Mods\\ModTek."
@@ -1100,6 +1104,70 @@ namespace ReleaseGate
         // ModTek's own injectors; a mod pack's other files in its ModTek\Injectors (CustomComponents' ccCustoms fields and the
         // like) are the pack's, and ModTek runs only what is in its own Injectors folder.
         static readonly string[] OwnInjectorFiles = { "ModTekInjector.dll", "ModTekSimpleInjector.dll", "ModTekSimpleInjector.Example.xml" };
+
+        static void InstallBundledPaintReader(string dest, string support)
+        {
+            string source = Path.Combine(support, "MechPainterPrep", "MechPaintProof");
+            if (!File.Exists(Path.Combine(source, "MechPaintProof.dll"))) return;
+            string target = Path.Combine(dest, "Mods", "MechPaintProof");
+            const string marker = ".ucu-bundled";
+            if (Directory.Exists(target) &&
+                (((File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0) ||
+                 !File.Exists(Path.Combine(target, marker)))) return;
+            Directory.CreateDirectory(target);
+            foreach (string name in new[] { "MechPaintProof.dll", "mod.json", marker })
+                File.Copy(Path.Combine(source, name), Path.Combine(target, name), true);
+        }
+
+        // The paint jobs baked into the install (ModSupport\MechPainterPrep\Packs\<pack>) become content mods in Mods\<pack>,
+        // replaced on each install while they carry the bundled marker; a player's own copy or a link is left alone.
+        static void InstallBundledPaintPacks(string dest, string prep)
+        {
+            const string marker = ".ucu-bundled";
+            string packs = Path.Combine(prep, "Packs");
+            if (!Directory.Exists(packs)) return;
+            foreach (string pack in Directory.GetDirectories(packs))
+            {
+                string target = Path.Combine(dest, "Mods", Path.GetFileName(pack));
+                if (Directory.Exists(target))
+                {
+                    if ((File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0 || !File.Exists(Path.Combine(target, marker))) continue;
+                    Directory.Delete(target, true);
+                }
+                foreach (string file in Directory.GetFiles(pack, "*", SearchOption.AllDirectories))
+                {
+                    string to = Path.Combine(target, file.Substring(pack.Length).TrimStart(Path.DirectorySeparatorChar));
+                    Directory.CreateDirectory(Path.GetDirectoryName(to));
+                    File.Copy(file, to, true);
+                }
+                File.WriteAllText(Path.Combine(target, marker), "Maintained by the UCU installer.");
+            }
+        }
+
+        // Maps the installed mechs (base game, DLC and any mods already in Mods\) to paint-job families, so a mech added
+        // by a mod gets the paint jobs of its MW5 counterpart. Runs on every install and mod-support switch-on; Link BTA
+        // runs the same tool after linking a modpack. Without a map, paint jobs still match by chassis name.
+        static string PrepQuote(string path) { return "\"" + path.TrimEnd('\\') + "\""; }
+
+        static void PreparePaintTargets(string dest, string prep)
+        {
+            string tool = Path.Combine(prep, "MechPainterPrep.exe");
+            if (!File.Exists(tool)) return;
+            string args = "--game " + PrepQuote(dest) + " --mods " + PrepQuote(Path.Combine(dest, "Mods")) + " --after-link" +
+                " --catalog " + PrepQuote(Path.Combine(prep, "catalog.json.gz")) +
+                " --output " + PrepQuote(Path.Combine(dest, "MechPainter", "target-map.json"));
+            try
+            {
+                // Not waited on: a large modpack's scan takes minutes and this runs from the launcher's UI thread. The mod
+                // reads the map when the game starts and ignores one that is missing or half-written.
+                var psi = new System.Diagnostics.ProcessStartInfo(tool, args)
+                {
+                    UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = prep,
+                };
+                using (System.Diagnostics.Process.Start(psi)) { }
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException) { }
+        }
 
         static void InstallBundledModTek(string srcDir, string dstDir)
         {

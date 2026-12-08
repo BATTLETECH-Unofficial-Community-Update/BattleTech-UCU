@@ -215,13 +215,14 @@ namespace ReleaseGate
 
         // GitHub tab
         readonly TextBox _repo = Box("Repository"), _dataRepo = Box("DataRepository"), _token = Box("TokenFile"), _tag = Box("Tag"), _relName = Box("ReleaseName"),
-            _assets = Box("AssetsPath"), _partGib = Box("PartSize"), _changelog = Box("ChangelogFile");
+            _assets = Box("AssetsPath"), _partGib = Box("PartSize"), _changelog = Box("ChangelogFile"), _packageToken = Box("PackageTokenFile");
         readonly TextBox _notes = new TextBox { Name = "ReleaseNotes", Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, Height = 150, AcceptsReturn = true };
         readonly CheckBox _draft = new CheckBox { Text = "Draft (publish it on GitHub when you're ready)", AutoSize = true, Checked = true },
             _pre = new CheckBox { Text = "Pre-release", AutoSize = true };
         readonly Label _ghNote = Note(), _assetsNote = Note();
         readonly Button _prepare = Btn("Prepare assets"), _ghCheck = Btn("Check access"), _ghTest = Btn("Test install from assets"), _upload = Btn("Upload to GitHub"),
-            _publish = Btn("Publish both releases"), _counts = Btn("Download counts");
+            _publish = Btn("Publish both releases"), _counts = Btn("Download counts"), _publishManagedRefs = Btn("Publish U7 mod references");
+        readonly Label _managedRefsNote = Note();
 
         // Shared
         readonly ProgressBar _bar = new ProgressBar { Dock = DockStyle.Fill, Maximum = 1000 };
@@ -459,9 +460,15 @@ namespace ReleaseGate
             Wide(t, Buttons(_draft, _pre));
             Wide(t, _ghNote);
             Wide(t, Buttons(_ghCheck, _upload, _publish, _counts));
+            Heading(t, "Private Unity 7 mod references");
+            Para(t, "Publishes compile-only references from the selected CoreCLR player's root Managed folder to GitHub Packages. " +
+                "The package is versioned from the player's build label and is not added to the public release.");
+            Row(t, "Package token file", _packageToken, Browse(_packageToken, false, "Choose the GitHub token with write:packages for the private UCU package"));
+            Wide(t, _managedRefsNote);
+            Wide(t, Buttons(_publishManagedRefs));
             page.Controls.Add(t);
 
-            foreach (TextBox b in new[] { _repo, _dataRepo, _token, _tag, _assets, _partGib }) b.TextChanged += (s, e) => QueueChecks();
+            foreach (TextBox b in new[] { _repo, _dataRepo, _token, _tag, _assets, _partGib, _packageToken }) b.TextChanged += (s, e) => QueueChecks();
             _changelog.TextChanged += (s, e) => { if (!_settingVersion) UpdateDefaults(); };
             _publish.Click += (s, e) => GitHubPublish();
             _counts.Click += (s, e) =>
@@ -474,6 +481,7 @@ namespace ReleaseGate
             _ghTest.Click += (s, e) => TestInstall(_assets.Text.Trim(), _testDest.Text.Trim().TrimEnd('\\') + "-github");
             _ghCheck.Click += (s, e) => GitHubCheck();
             _upload.Click += (s, e) => GitHubUpload();
+            _publishManagedRefs.Click += (s, e) => PublishManagedReferences();
             return page;
         }
 
@@ -498,6 +506,7 @@ namespace ReleaseGate
             // Write access is the org token (secrets\btucu-mgmt-token.txt); a saved path to any other token file is replaced by it.
             string org = FindOrgToken(), savedToken = _settings.Get("token", "");
             _token.Text = org != null && !Path.GetFileName(savedToken).Equals(OrgTokenName, StringComparison.OrdinalIgnoreCase) ? org : savedToken;
+            _packageToken.Text = _settings.Get("packageToken", FindPackageToken() ?? "");
             _changelog.Text = PublicChangelog(_settings.Get("changelog", FindChangelog() ?? ""));
             _assets.Text = _settings.Get("assets", "");
             _partGib.Text = _settings.Get("partGib", "1.95");
@@ -519,6 +528,7 @@ namespace ReleaseGate
             _settings.Set("extra", _extra.Text); _settings.Set("package", Typed(_package)); _settings.Set("testDest", Typed(_testDest));
             _settings.Set("butler", _butler.Text); _settings.Set("butlerKey", _butlerKey.Text); _settings.Set("itchTarget", _itchTarget.Text);
             _settings.Set("itchChannel", _itchChannel.Text); _settings.Set("repo", _repo.Text); _settings.Set("dataRepo", _dataRepo.Text); _settings.Set("token", _token.Text); _settings.Set("changelog", _changelog.Text);
+            _settings.Set("packageToken", _packageToken.Text);
             _settings.Set("assets", Typed(_assets)); _settings.Set("partGib", _partGib.Text); _settings.Set("version", _versionEdited ? _version.Text : "");
             SaveBuildSettings();
             SaveMacSettings();
@@ -606,6 +616,25 @@ namespace ReleaseGate
         }
 
         const string OrgTokenName = "btucu-mgmt-token.txt";
+        const string PackageTokenName = "btucu-package-token.txt";
+
+        /// <summary>Finds the separately scoped GitHub Packages token without storing its contents.</summary>
+        static string FindPackageToken()
+        {
+            foreach (string start in new[] { AppDomain.CurrentDomain.BaseDirectory, Environment.CurrentDirectory })
+            {
+                try
+                {
+                    for (var d = new DirectoryInfo(start); d != null; d = d.Parent)
+                    {
+                        string path = Path.Combine(d.FullName, "secrets", PackageTokenName);
+                        if (File.Exists(path)) return path;
+                    }
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            }
+            return null;
+        }
 
         /// <summary>secrets\btucu-mgmt-token.txt in the nearest folder above this tool or the working directory.</summary>
         static string FindOrgToken()
@@ -855,6 +884,12 @@ namespace ReleaseGate
             _upload.Enabled = !_busy && repoOk && tokenOk && assetsReady && _tag.Text.Trim().Length > 0 && assetsProblem == null;
             _publish.Enabled = !_busy && repoOk && tokenOk && _tag.Text.Trim().Length > 0;
             _counts.Enabled = !_busy && repoOk && tokenOk;
+            bool coreClrPlayer = playerOk && _playerInfo.IsCoreClr;
+            bool packageTokenOk = _packageToken.Text.Trim().Length > 0 && File.Exists(_packageToken.Text.Trim());
+            if (!coreClrPlayer) Show(_managedRefsNote, "Choose a checked Unity 7 CoreCLR player to publish its managed references.", SystemColors.ControlText);
+            else if (!packageTokenOk) Show(_managedRefsNote, "Choose the separate GitHub Packages token file with write:packages. Its contents are read for this action and never logged.", Bad);
+            else Show(_managedRefsNote, "Will publish " + ManagedReferencePackage.Id + " " + _playerInfo.Version + " from the player's root Managed folder. Only compile-time references are included.", Good);
+            _publishManagedRefs.Enabled = !_busy && coreClrPlayer && packageTokenOk && _playerInfo.Version != null;
             UpdateMacButtons();
             UpdateBuildButtons();
         }
@@ -1499,6 +1534,57 @@ namespace ReleaseGate
             },
             () => total == 0 ? 0 : (double)Interlocked.Read(ref sent[0]) / total,
             () => string.Format("Uploading {0}... {1:F2} of {2:F2} GiB", current, Interlocked.Read(ref sent[0]) / 1073741824.0, total / 1073741824.0), null);
+        }
+
+        void PublishManagedReferences()
+        {
+            string player = _player.Text.Trim(), tokenFile = _packageToken.Text.Trim();
+            if (_playerInfo == null || _playerInfo.Problem != null || !_playerInfo.IsCoreClr || _playerInfo.Version == null)
+            {
+                MessageBox.Show(this, "Choose a checked Unity 7 CoreCLR player first.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (tokenFile.Length == 0 || !File.Exists(tokenFile))
+            {
+                MessageBox.Show(this, "Choose the GitHub Packages token file with write:packages.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string version = _playerInfo.Version;
+            RunJob("Publishing " + ManagedReferencePackage.Id + " " + version, stop =>
+            {
+                string apiKey = File.ReadAllText(tokenFile).Trim();
+                if (apiKey.Length == 0) throw new IOException("The GitHub Packages token file is empty.");
+                string package = Path.Combine(Path.GetTempPath(), ManagedReferencePackage.Id + "." + Guid.NewGuid().ToString("N") + ".nupkg");
+                try
+                {
+                    ManagedReferencePackage.Build(player, version, package);
+                    Log("Created private compile-reference package " + Path.GetFileName(package) + " (" + Checks.Gib(new FileInfo(package).Length) + ").");
+                    string args = "nuget push " + Checks.Quote(package) + " --api-key " + Checks.Quote(apiKey) +
+                        " --source " + Checks.Quote(ManagedReferencePackage.Source);
+                    string dotnet = FindDotnet();
+                    int code = RunProcess(dotnet, args, null, stop, line => Log(line.Replace(apiKey, "[REDACTED]")));
+                    if (code != 0) throw new IOException("NuGet package upload failed (dotnet exit " + code + "). Check the package token's write:packages permission and whether this version already exists.");
+                    return "Published " + ManagedReferencePackage.Id + " " + version + " to the private GitHub Packages feed.";
+                }
+                finally
+                {
+                    try { if (File.Exists(package)) File.Delete(package); }
+                    catch (IOException e) { Log("Couldn't remove temporary NuGet package " + package + ": " + e.Message); }
+                    catch (UnauthorizedAccessException e) { Log("Couldn't remove temporary NuGet package " + package + ": " + e.Message); }
+                }
+            }, null, null, null);
+        }
+
+        static string FindDotnet()
+        {
+            foreach (string dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
+            {
+                if (dir.Trim().Length == 0) continue;
+                string exe = Path.Combine(dir.Trim().Trim('"'), "dotnet.exe");
+                if (File.Exists(exe)) return exe;
+            }
+            throw new FileNotFoundException("dotnet.exe was not found on PATH; install the .NET SDK to publish the NuGet package.");
         }
 
         void OnClosing(object sender, FormClosingEventArgs e)

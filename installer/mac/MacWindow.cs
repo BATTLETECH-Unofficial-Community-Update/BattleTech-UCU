@@ -119,9 +119,9 @@ namespace ReleaseGate
         {
             Title = Title0;
             Width = 720;
-            Height = 600;
+            Height = 680;
             MinWidth = 560;
-            MinHeight = 420;
+            MinHeight = 480;
             try { using (Stream s = typeof(MacWindow).Assembly.GetManifestResourceStream("ucu.ico")) if (s != null) Icon = new WindowIcon(s); } catch (Exception) { }
             _homeTab = Tab("Home", BuildHome());
             _installTab = Tab("Install / Update", BuildInstall());
@@ -485,12 +485,22 @@ namespace ReleaseGate
 
         static string OfficialArg(ICollection<string> ids) { return ids.Count == 0 ? "none" : string.Join(",", ids); }
 
-        /// <summary>The install's official mods: the dialog's pending choice, else what the destination has.</summary>
+        /// <summary>The install's official mods: the dialog's pending choice, else the saved choice, else what the destination has, else all.</summary>
         void ShowOfficial()
         {
             string dest = CurrentInstall();
             Dictionary<string, string[]> recorded = dest != null ? OfficialMods.Recorded(dest) : new Dictionary<string, string[]>();
-            ICollection<string> ids = _officialChosen ?? (ICollection<string>)recorded.Keys;
+            OfficialMods.Pref pref = OfficialPref();
+            ICollection<string> ids;
+            if (_officialChosen != null) ids = _officialChosen;
+            else if (pref.Known != null) ids = pref.Chosen;
+            else if (recorded.Count > 0) ids = recorded.Keys;
+            else if (_officialIndex != null) ids = OfficialMods.Preferred(_officialIndex, Installer.Remote != null ? Installer.Remote.Version : null, null, null, null);
+            else
+            {
+                _officialNote.Text = "All official mods (the default). Applied when you install or update.";
+                return;
+            }
             var names = ids.Select(id =>
             {
                 OfficialMod m = _officialIndex == null ? null : _officialIndex.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
@@ -498,8 +508,23 @@ namespace ReleaseGate
                 return m != null ? m.Name : recorded.TryGetValue(id, out r) ? r[3] : id;
             }).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
             string text = names.Count == 0 ? "None chosen." : "Chosen: " + string.Join(", ", names) + ".";
-            if (_officialChosen != null) text += " Applied when you install or update.";
+            if (_officialChosen != null || (pref.Known == null && recorded.Count == 0)) text += " Applied when you install or update.";
             _officialNote.Text = text;
+        }
+
+        OfficialMods.Pref OfficialPref()
+        {
+            return new OfficialMods.Pref { Known = OfficialMods.SplitIds(_settings.OfficialKnown), Chosen = OfficialMods.SplitIds(_settings.OfficialChosen) ?? new string[0] };
+        }
+
+        void SaveOfficialPref(OfficialMods.Pref p)
+        {
+            if (p == null) return;
+            string known = string.Join(",", p.Known), chosen = string.Join(",", p.Chosen);
+            if (known == _settings.OfficialKnown && chosen == _settings.OfficialChosen) return;
+            _settings.OfficialKnown = known;
+            _settings.OfficialChosen = chosen;
+            SaveSettings();
         }
 
         /// <summary>The Official mods dialog. On OK an existing install gets the choice at once (ucu official-mods); a new one at Install.</summary>
@@ -508,16 +533,21 @@ namespace ReleaseGate
             if (_busy) return;
             string dest = CurrentInstall();
             Dictionary<string, string[]> recorded = dest != null ? OfficialMods.Recorded(dest) : new Dictionary<string, string[]>();
-            HashSet<string> chosen = await OfficialDialog(_officialChosen ?? (ICollection<string>)recorded.Keys, recorded, Installer.Remote != null ? Installer.Remote.Version : null);
+            string ucu = Installer.Remote != null ? Installer.Remote.Version : null;
+            OfficialMods.Pref pref = OfficialPref();
+            Func<List<OfficialMod>, ICollection<string>> initial = _officialChosen != null ? (Func<List<OfficialMod>, ICollection<string>>)null
+                : idx => OfficialMods.Preferred(idx, ucu, pref.Known, pref.Chosen, recorded.Keys);
+            HashSet<string> chosen = await OfficialDialog(_officialChosen ?? (ICollection<string>)recorded.Keys, recorded, ucu, initial);
             if (chosen == null) return;
             _officialChosen = chosen;
+            if (_officialIndex != null) SaveOfficialPref(OfficialMods.PrefFor(_officialIndex, chosen, ucu));
             ShowOfficial();
             if (dest != null && Installer.HasRecord(dest) && !Installer.Unfinished(dest))
                 RunCommand("Applying official mods", new[] { "official-mods", OfficialArg(chosen), "--dest", dest });
         }
 
-        /// <summary>One checkbox and one line per listed mod, none ticked unless already chosen; null when cancelled.</summary>
-        async Task<HashSet<string>> OfficialDialog(ICollection<string> chosen, Dictionary<string, string[]> recorded, string ucu)
+        /// <summary>One checkbox and one line per listed mod, all ticked unless the player's saved choice says otherwise; null when cancelled.</summary>
+        async Task<HashSet<string>> OfficialDialog(ICollection<string> chosen, Dictionary<string, string[]> recorded, string ucu, Func<List<OfficialMod>, ICollection<string>> initial = null)
         {
             var w = new Window { Title = "Official mods", Width = 520, Height = 420, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var list = new StackPanel { Spacing = 2, Margin = new Thickness(8) };
@@ -532,7 +562,7 @@ namespace ReleaseGate
             var scroll = new ScrollViewer { Content = list, Height = 250, BorderThickness = new Thickness(1), BorderBrush = Brushes.Gray };
             var root = new DockPanel { Margin = new Thickness(16, 12, 16, 12) };
             var intro = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10),
-                Text = "Optional mods that UCU checks with every release. Each stays its author's mod. None is installed unless you tick it; untick one to remove it." };
+                Text = "Optional mods that UCU checks with every release. Each stays its author's mod. All are installed by default; untick one to leave it out or remove it. Your choice is remembered." };
             DockPanel.SetDock(intro, Dock.Top);
             DockPanel.SetDock(buttons, Dock.Bottom);
             DockPanel.SetDock(status, Dock.Bottom);
@@ -560,6 +590,11 @@ namespace ReleaseGate
                 {
                     status.Text = "Couldn't read the list: " + x.Message;
                     status.Foreground = Bad;
+                }
+                if (initial != null && _officialIndex != null)
+                {
+                    want.Clear();
+                    foreach (string id in initial(_officialIndex)) want.Add(id);
                 }
                 foreach (OfficialMod m in _officialIndex ?? new List<OfficialMod>())
                 {
@@ -601,12 +636,16 @@ namespace ReleaseGate
             _stop = new CancellationTokenSource();
             MacMain.Progress = new InstallProgress();
             MacMain.Stop = _stop.Token;
+            MacMain.UseOfficialPref = true;
+            MacMain.OfficialIndexCache = _officialIndex;
             TextWriter o = Console.Out, e = Console.Error;
             var sink = new LineWriter(line => Dispatcher.UIThread.Post(() => { _log.Text += line + "\n"; _log.CaretIndex = _log.Text.Length; }));
             Console.SetOut(sink);
             Console.SetError(sink);
             Task.Run(() => MacMain.Command(args)).ContinueWith(t =>
             {
+                MacMain.UseOfficialPref = false;
+                if (MacMain.OfficialIndexCache != null) _officialIndex = MacMain.OfficialIndexCache;
                 sink.Flush();
                 Console.SetOut(o);
                 Console.SetError(e);
@@ -616,7 +655,13 @@ namespace ReleaseGate
                 _bar.Value = code == 0 ? _bar.Maximum : _bar.Value;
                 // The sink's own last line: its posts to the log box may still be queued behind this continuation.
                 string last = t.IsFaulted ? t.Exception.GetBaseException().Message : sink.Last;
-                if (code == 0) { Show(_status, last.Length > 0 ? last : "Done.", Good); Remember(dest); RememberRetail(args); _mods.IsChecked = dest != null && ReleaseGate.Launcher.IsInstall(dest) ? Installer.ModsWanted(dest) : _mods.IsChecked; }
+                if (code == 0)
+                {
+                    LauncherSettings saved = LauncherSettings.Load();
+                    _settings.OfficialKnown = saved.OfficialKnown;
+                    _settings.OfficialChosen = saved.OfficialChosen;
+                    Show(_status, last.Length > 0 ? last : "Done.", Good); Remember(dest); RememberRetail(args); _mods.IsChecked = dest != null && ReleaseGate.Launcher.IsInstall(dest) ? Installer.ModsWanted(dest) : _mods.IsChecked;
+                }
                 else Show(_status, code == (int)InstallResult.Cancelled ? "Cancelled. Run it again to pick up where it stopped." : (last.Length > 0 ? last : "It stopped (exit " + code + ")."), Bad);
                 // Applied: the install's record holds the choice from here on. A failure keeps it pending for the next try.
                 if (code == 0 && (args.Contains("--official-mods") || args[0] == "official-mods")) _officialChosen = null;

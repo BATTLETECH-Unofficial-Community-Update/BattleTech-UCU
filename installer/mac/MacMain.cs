@@ -41,6 +41,8 @@ namespace ReleaseGate
         /// <summary>The running command's progress and its cancel: the launcher window reads the one and sets the other.</summary>
         public static InstallProgress Progress = new InstallProgress();
         public static CancellationToken Stop = CancellationToken.None;
+        internal static bool UseOfficialPref;
+        internal static List<OfficialMod> OfficialIndexCache;
 
         static int Main(string[] a)
         {
@@ -179,7 +181,28 @@ namespace ReleaseGate
                 string m = MacMods.Apply(dest, mods ?? Installer.ModsWanted(dest));
                 if (m != null) Console.Out.WriteLine(m);
 #if !UCU_LINUX
-                string o = OfficialMods.Apply(dest, official, null, Installer.Remote != null ? Installer.Remote.Version : null, Stop);
+                string ucu = Installer.Remote != null ? Installer.Remote.Version : null;
+                string o;
+                if (UseOfficialPref)
+                {
+                    LauncherSettings ls = LauncherSettings.Load();
+                    var pref = new OfficialMods.Pref
+                    {
+                        Known = OfficialMods.SplitIds(ls.OfficialKnown),
+                        Chosen = OfficialMods.SplitIds(ls.OfficialChosen) ?? new string[0],
+                    };
+                    OfficialMods.Pref save;
+                    List<OfficialMod> read;
+                    o = OfficialMods.ApplyPreferred(dest, official, pref, OfficialIndexCache, ucu, Stop, out save, out read);
+                    if (read != null) OfficialIndexCache = read;
+                    if (save != null)
+                    {
+                        ls.OfficialKnown = string.Join(",", save.Known);
+                        ls.OfficialChosen = string.Join(",", save.Chosen);
+                        ls.Save();
+                    }
+                }
+                else o = OfficialMods.Apply(dest, official, null, ucu, Stop);
                 if (o != null) Console.Out.WriteLine(o);
 #endif
                 string l = MacLauncher.PlaceBundle(dest);

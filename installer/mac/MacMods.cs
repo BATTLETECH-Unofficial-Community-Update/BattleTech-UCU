@@ -38,6 +38,12 @@ namespace ReleaseGate
                     string target = new FileInfo(link).LinkTarget;   // a link's own text, dangling or not
                     if (target == null && !File.Exists(link) && !Directory.Exists(link)) File.CreateSymbolicLink(link, "Data");
                     else if (target != "Data") note = " " + Resources + "/" + DataLink + " already exists and isn't UCU's link to Data; it was kept.";
+                    string prep = Path.Combine(src, "MechPainterPrep");
+                    string prepSh = Path.Combine(prep, "mech-painter-prep.sh");
+                    if (File.Exists(prepSh)) MacPlatform.SetMode(prepSh, true);
+                    InstallBundledPaintReader(res, prep);
+                    InstallBundledPaintPacks(res, prep);
+                    PreparePaintTargets(dest, res, prep);
                     if (File.Exists(off)) File.Delete(off);
                     return "Mod support is on: put ModTek's Mods folder in " + Resources + " and start the game with \"" + Launcher
                          + "\" beside BattleTech.app (BattleTech.app on its own starts without mods)." + note;
@@ -52,6 +58,69 @@ namespace ReleaseGate
             {
                 return "Mod support couldn't be changed: " + e.Message;
             }
+        }
+
+        const string BundledMarker = ".ucu-bundled";
+
+        static void InstallBundledPaintReader(string res, string prep)
+        {
+            string source = Path.Combine(prep, "MechPaintProof");
+            if (!File.Exists(Path.Combine(source, "MechPaintProof.dll"))) return;
+            string target = Path.Combine(res, "Mods", "MechPaintProof");
+            if (Directory.Exists(target) &&
+                (new DirectoryInfo(target).LinkTarget != null || !File.Exists(Path.Combine(target, BundledMarker)))) return;
+            Directory.CreateDirectory(target);
+            foreach (string name in new[] { "MechPaintProof.dll", "mod.json", BundledMarker })
+                File.Copy(Path.Combine(source, name), Path.Combine(target, name), true);
+        }
+
+        static void InstallBundledPaintPacks(string res, string prep)
+        {
+            string packs = Path.Combine(prep, "Packs");
+            if (!Directory.Exists(packs)) return;
+            foreach (string pack in Directory.GetDirectories(packs))
+            {
+                string target = Path.Combine(res, "Mods", Path.GetFileName(pack));
+                if (Directory.Exists(target))
+                {
+                    if (new DirectoryInfo(target).LinkTarget != null || !File.Exists(Path.Combine(target, BundledMarker))) continue;
+                    Directory.Delete(target, true);
+                }
+                foreach (string file in Directory.GetFiles(pack, "*", SearchOption.AllDirectories))
+                {
+                    string rel = Path.GetRelativePath(pack, file);
+                    string to = Path.Combine(target, rel);
+                    Directory.CreateDirectory(Path.GetDirectoryName(to));
+                    File.Copy(file, to, true);
+                }
+                File.WriteAllText(Path.Combine(target, BundledMarker), "Maintained by the UCU installer.");
+            }
+        }
+
+        static void PreparePaintTargets(string dest, string res, string prep)
+        {
+            string tool = Path.Combine(prep, "mech-painter-prep.sh");
+            if (!File.Exists(tool)) return;
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo("/bin/bash")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WorkingDirectory = prep,
+                };
+                foreach (string arg in new[]
+                {
+                    tool,
+                    "--game", dest,
+                    "--mods", Path.Combine(res, "Mods"),
+                    "--after-link",
+                    "--catalog", Path.Combine(prep, "catalog.json.gz"),
+                    "--output", Path.Combine(res, "MechPainter", "target-map.json"),
+                }) psi.ArgumentList.Add(arg);
+                using (System.Diagnostics.Process.Start(psi)) { }
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException) { }
         }
     }
 }

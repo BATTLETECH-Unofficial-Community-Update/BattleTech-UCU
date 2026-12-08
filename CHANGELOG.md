@@ -1,35 +1,37 @@
 # Changelog
 
-The most recent public release is [2.3.18-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.3.18-4B).
+The most recent public release is [2.4.0-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.0-5B).
 
-## (Unreleased) 3.0.0 (BT-UCU Beta 5 / Unity 7)
+## (Unreleased) 3.0.0 (BT-UCU Beta 6 / Unity 7)
 
-Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-8A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-8A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
+Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-9A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-9A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
 
 The move to Unity 7 has two main pieces:
 
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
 
+Every 3.x build includes all fixes from UCU 2.x, so they are not repeated here.
+
+New in 3.0.0-9A (since 3.0.0-8A):
+
+- **Mech Painter.** Paint individual 'Mechs directly from Mech Bay with MW5-style paint jobs, custom `#RRGGBB` hex color input alongside metallic swatches, a per-'Mech option to leave bare metal surfaces unpainted, per-'Mech decals, and runtime MW5 pattern transfer maps (supporting up to four paint slots).
+- **Heraldry colour tiles render properly on Unity 7.** Fixed `UI/BT-ColorSwatch` so colour picker swatches no longer draw empty or black under URP.
+
 New in 3.0.0-8A (since 3.0.0-7A):
 
-- **The Star Map no longer gets stuck over other rooms.** Leaving the Navigation room through the left menu while the camera was still moving to the Star Map could open the Star Map on top of another room, such as Ship Upgrades, with the left menu gone and a back button that did nothing. ([issue #54](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/54))
 - **Quitting the game with mods no longer triggers the crash handler.** Ships the missing `.NET 10` forwarding assemblies so Mono-era mod libraries no longer load stale system assemblies from mod folders and crash on exit.
 - **Damage reduction combat floaties format cleanly as in retail.** Fixed floating-point formatting noise in damage-reduction popups during combat.
-- **Pacify Area and other combat-save objectives no longer soft-lock on dialogue triggers.** After loading an in-mission combat save, a dialogue trigger could fail to resolve and abort the rest of the objective response (such as the dropship landing or completing Pacify Area on Capture Base missions). ([issue #72](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/72))
 
 New in 3.0.0-7A (since 3.0.0-6A):
 
 - **Fixed mod UI crashes on Unity 7.** Several mods compiled for Unity 6 failed to load or broke the Star Map screen because a deprecated text-wrapping setting was removed in Unity 7; it has been restored for compatibility.
 - **Reduced rendering overhead and post-mission memory use.** Stopped unnecessary per-frame rendering setup and fixed a fog cache that kept finished battles in memory after returning to the Argo.
-- **Includes all UCU 2.3.17-4B fixes.** LAN game discovery on Windows, co-op vehicle miss desyncs, move-preview weapon hit-chance accuracy, duplicate SimGame screenshots, and post-mission memory leaks.
 
 New in 3.0.0-6A (since 3.0.0-5A):
 
-- **GOG DLC shader overlay patches (TAG magenta fix).** Added GOG-variant `.ucubp` patches for the Flashpoint, Urban Warfare, and Heavy Metal asset bundles so GOG installs patch DLC shaders properly instead of falling back to unpatched retail 2018 shaders (fixing magenta TAG VFX on firing).
 - **Sharp UI text under STP upscaling.** UI, portrait, and loading cameras now render at native 1:1 resolution with upscaling disabled so the HUD and modal popups such as Save & Quit stay crisp when STP upscaling is active.
 - **Removed HDR Output options.** Removed the experimental **HDR Output** and **HDR Paper White** video settings and HDR composite output path, which shifted the frame deep red while providing no visual benefit; existing saved settings files remain compatible.
-- **Includes the UCU 2.3.16-4B multiplayer fixes.** Multi-NIC LAN discovery for Campaign and Career Multiplayer, advancing co-op guests to the Argo right after salvage during host cutscenes/story dialogue, and local-only Reserve hover previews.
 
 New in 3.0.0-5A (since 3.0.0-4A):
 
@@ -45,7 +47,7 @@ New in 3.0.0-4A (since 3.0.0-3A):
 - **Retail combat light-probe lighting.** Carried over retail's live irradiance probe sets across 568 map and mood combinations so combat walls, building undersides, and `'Mech` paint brightness match retail.
 - **Argo orbit sun flare and planet occlusion.** The Argo exterior sun flare now draws cleanly around and behind planets with planet-disc depth occlusion.
 - **Combat, briefing, and Arctic parity fixes.** Restored lens/engine flares, retail terrain-detail rock shading, Arctic snow/rain environment overlays, ambient-only SSAO pass ordering, `'Mech` decal-bake normals and paint variants, and retail gamma-linear lighting for pre-mission Leopard briefing and SimGame authored lights.
-- **Faster loading and a 45% smaller shader bundle.** Removed the 1.5 s Surface Cache GI scene-load sweep hitch and empty-scene warnings, trimmed `Urban Cloth` shader variants (shrinking the Unity 7 shader bundle from 36.16 MB to 18.95 MB), cached camera sky lookups, and included the co-op Reserve hover fix from UCU 2.x.
+- **Faster loading and a 45% smaller shader bundle.** Removed the 1.5 s Surface Cache GI scene-load sweep hitch and empty-scene warnings, trimmed `Urban Cloth` shader variants (shrinking the Unity 7 shader bundle from 36.16 MB to 18.95 MB), and cached camera sky lookups.
 - **Updated universal ModTek (`coreclr10`).** Bundled universal ModTek PR #1 (`IgnoresAccessChecksTo` and read-only field compatibility fixes on CoreCLR / `.NET 10`) alongside updated CoreCLR loader and bootstrap resolution (`lib\coreclr10`).
 
 New in 3.0.0-3A (since 3.0.0-2A):
@@ -60,7 +62,6 @@ New in 3.0.0-3A (since 3.0.0-2A):
 - **Ice9 and ice.** The Ice9 fog-of-war grid takes retail's exposure, and ice planes draw again.
 - **URP post-processing is on.** Motion blur draws for the first time under URP, with retail's per-camera settings: light in combat, strong in the space view, off in the Argo rooms and portraits. The Antialiasing setting now takes effect: FXAA and TAA smooth edges. New installs start with TAA; players upgrading from UCU 2.x keep their previous choice (off unless it was enabled).
 - **Fog of war dims unexplored ground as in UCU 2.x, in the right place.** Distant unrevealed areas used to show almost no fog, and the fog was placed mirrored on screen.
-- **The combat map border is a thin dotted line again** (GitHub issue 64), as in retail, placed on the map's edge.
 - **Retail reflections in combat.** Retail's deferred reflections now run on the combat camera, so metal and wet surfaces reflect their surroundings as in retail, and the 'Mech heat glow takes retail's heat mask.
 - **The Reflections option works in combat.** It now drives retail's screen-space reflections, so water reflects trees and banks. As in retail, they run in combat only, and they're off by default.
 - **Sensor blips and the firing arc respect 'Mechs.** Blip lines and rings no longer draw through a 'Mech standing in front of them, and the firing arc fades up a 'Mech's body as in retail. Damaged and destroyed 'Mechs take retail's damage look.
@@ -69,7 +70,6 @@ New in 3.0.0-3A (since 3.0.0-2A):
 - **Surface Cache GI stays on after a terrain combat.** Its change tracking is rebuilt after every scene load, and decals stay out of it, so returning to the Argo or a skirmish no longer floods the log with errors.
 - **Mods load the Unity 7 shaders.** The CoreCLR bootstrap redirects mods to the Unity 7 shader bundle before ModTek starts.
 - **Faster boot.** The JIT warm-up is removed: it reduced compile counts but not hitches.
-- **Includes the Unity 6 fixes merged since 2A**, among them the short Steam Cloud read fix.
 
 Earlier changes in the Unity 7 build:
 
@@ -92,6 +92,14 @@ Known issues in the Unity 7 preview:
 - With mods enabled, the game can rarely fail at startup with a ModTek patching error; launch again.
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.
+
+## 2.4.0-5B (BT-UCU Beta 5.0)
+
+Beta 5.0 adds an in-game Mech Painter for per-'Mech custom paint jobs in Mech Bay, eliminates CustomAmmoCategories `_ColorBB` missing-property log spam during missile volleys, and fixes a crash on exit when ModTek 4.5.2+ unloads in-memory mod sound banks.
+
+- **Mech Painter.** Paint individual 'Mechs directly from Mech Bay using MW5-style paint jobs, custom `#RRGGBB` hex color codes alongside metallic swatches, a per-'Mech option to leave bare metal surfaces unpainted, and per-'Mech decals (saved per career). Ships with the bundled paint reader, paint-job library, and Atlas Marik scheme.
+- **BTA / CustomAmmoCategories: eliminated `_ColorBB` error spam during missile volleys.** Guarded CustomAmmoCategories' `_ColorBB` material property reads so firing missile volleys no longer floods the log with missing-property errors. ([issue #69](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/69))
+- **ModTek 4.5.2+: fixed crash when unloading mod sound banks on exit.** ModTek's in-memory Wwise sound banks are now unloaded with their memory address so quitting with modded audio no longer crashes. ([issue #73](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/73))
 
 ## 2.3.18-4B (BT-UCU Beta 4.18)
 

@@ -44,19 +44,19 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 ## Current Release
 
 <!-- release-version -->
-**Version 2.3.18-4B** (more simply: UCU Beta 4.18). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
+**Version 2.4.0-5B** (more simply: UCU Beta 5.0). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
 
 - **2**: Major release: 2.0 is defined as Unity 6-built feature parity with retail and its DLC along with bugfixes, optimizations, and the multiplayer changes below. When a Unity 7 build is released, it will be 3.0.
-- **3**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
-- **18**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
-- **4B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 4' in this example)
+- **4**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
+- **0**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
+- **5B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 5' in this example)
 <!-- /release-version -->
 
 The initial 2.0.0A line represented the development cycle from April 2026 to November 2026. Beta 1 was released publicly on November 13, 2026.
 
 ## Mission and Scope
 
-Since 'custodian' already has a specific meaning to Paradox Interactive, we can't use that word, but it's the correct word; so instead we'll use 'stewards.' It is our feeling that HBS did a fine job with BATTLETECH and that, for business reasons beyond our understanding, things just didn't work out in such a way that this title could get something like Stellaris' [Custodian Team](https://forum.paradoxplaza.com/forum/developer-diary/stellaris-dev-diary-214-announcing-the-custodians-initiative-and-the-free-lem-update.1477655/) -- but that a bit of polish and some multiplayer love could reinvigorate the project and bring people (and sales) to a title that deserves both. 
+Since 'custodian' already has a specific meaning to Paradox Interactive, we can't use that word, but it's the correct word; so instead we'll use 'stewards.' It is our feeling that HBS did a fine job with BATTLETECH and that, for business reasons, things just didn't work out in such a way that this title could get something like Stellaris' [Custodian Team](https://forum.paradoxplaza.com/forum/developer-diary/stellaris-dev-diary-214-announcing-the-custodians-initiative-and-the-free-lem-update.1477655/) -- but that a bit of polish and some multiplayer love could reinvigorate the project and bring people (and sales) to a title that deserves both. 
 
 We are not game designers and we are not here to impose our vision upon BATTLETECH. That's what mods are for, and we don't make mods. We support the people who do.
 
@@ -74,6 +74,7 @@ Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.c
 
 - **Campaign/Career multiplayer.** Career and campaign mode support the host inviting up to three other players and assigning permissions for each guest (mech bay, store, hiring, barracks, etc). Everyone sees the Argo, and each player controls the 'Mechs assigned to them. On a mission with fewer 'Mechs than players, anyone not assigned to a 'mech is an observer. 
 - **Faster loading and turn processing.** Saves load between 25 and 50 percent faster. AI thinking time is improved.
+- **Mech Painter.** MW5-style individual mech painting right from your mech bay.
 - **Retail bugs fixed.** Mechs spawning on non-routable tiles, loud Battlearmor sounds on modpacks, multiplayer deadlocks, mortar strikes that lost their targets or fired twice on other players' screens, and more.
 - **Modpack Compatibility Adapters.** UCU supports ModTek and adapts existing mods to Unity 6 and co-op MP support on-the-fly, and in some instances, fixes longstanding issues like Battle armor sounds. ModTek and Harmony mods run as they are. BTA, BEX:T, Hyades Rim, and xAI are supported (RogueTech is incompatible)
 - **Direct3D 12 with multicore rendering.** The launcher starts the game on Direct3D 12 with multi-core rendering by default, spreading the rendering work across several CPU cores.
@@ -168,6 +169,7 @@ UCU runs stock ModTek mods, and a few of them need help from UCU's mod loader. [
 - **Fixes in UCU's game code that help mods.** For example, the multiplayer content check now lets two players with the same mod pack join each other, and a retail bug that could leave a modded combat load running forever is fixed. These are described in words, because that code isn't published.
 - **Co-op with mods**, for the mods that need help staying in step between players.
 - **Combat saves.** Several adapters exist for the experimental in-mission saves option (launcher → *Mods*, off by default). A separate guide, [Combat saves: notes for mod authors](docs/mod-authors-combat-saves.md), explains why mod saves fail and what a mod can do so it saves and loads correctly without any help.
+- **Mech Painter paint jobs.** [Mech Painter: creating paint jobs](docs/mod-authors-mech-painter.md) covers creating standalone `UcuMechPaintScheme` mods and importing or transferring schemes with `MechPainterPrep`.
 
 ## Who I am, and why this project
 
@@ -225,6 +227,7 @@ BTUCU is entirely volunteer-driven.
 * [InternetDadCo](https://github.com/InternetDadCo), project lead and founder
 * [Wyaeld](https://github.com/wyaeld), project developer
 * [gkirkpatrick](https://github.com/gkirkpatrick), project developer
+* [drewpi](https://github.com/drewpi), project advisor, content creator
 
 ## Credits
 

@@ -1,6 +1,6 @@
 # Changelog
 
-The most recent public release is [2.4.0-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.0-5B).
+The most recent public release is [2.4.1-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.1-5B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 6 / Unity 7)
 
@@ -16,6 +16,7 @@ Every 3.x build includes all fixes from UCU 2.x, so they are not repeated here.
 New in 3.0.0-9A (since 3.0.0-8A):
 
 - **Mech Painter.** Paint individual 'Mechs directly from Mech Bay with MW5-style paint jobs, custom `#RRGGBB` hex color input alongside metallic swatches, a per-'Mech option to leave bare metal surfaces unpainted, per-'Mech decals, and runtime MW5 pattern transfer maps (supporting up to four paint slots).
+- **Mech Bay UI layout & BTA compatibility.** Adjusted Mech Bay unit info and hardpoint widget layout to clear the hardpoint panel cleanly, and added `CustomUnits` support in Mech Painter so custom 'Mechs paint reliably in BTA.
 - **Heraldry colour tiles render properly on Unity 7.** Fixed `UI/BT-ColorSwatch` so colour picker swatches no longer draw empty or black under URP.
 
 New in 3.0.0-8A (since 3.0.0-7A):
@@ -92,6 +93,13 @@ Known issues in the Unity 7 preview:
 - With mods enabled, the game can rarely fail at startup with a ModTek patching error; launch again.
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.
+
+## 2.4.1-5B (BT-UCU Beta 5.0.1)
+
+Beta 5.0.1 fixes Mech Bay UI layout overlapping the hardpoint summary and adds CustomUnits compatibility for BTA in Mech Painter.
+
+- **Mech Bay hardpoint layout clearance.** Adjusted the Mech Bay nav and unit-info widgets so the info panel and hardpoints no longer crowd or overlap.
+- **BTA / CustomUnits Mech Painter compatibility.** Updated `MechPaintProof` (`PaintCustomization`, `CustomUnits.CustomMechRepresentationSimGame`, and `CustomPropertyBlockManager` hooks) so Mech Painter works cleanly on CustomUnits 'Mechs in BTA.
 
 ## 2.4.0-5B (BT-UCU Beta 5.0)
 
@@ -301,7 +309,11 @@ This is a bugfix release that fixes a long-standing retail bug in which a mech c
 - **Bounced light now covers thin and overlapping surfaces on 20 maps.** The realtime GI bake left out thin strips and overlapping parts of props, so those parts took their bounced light from a nearby surface instead of their own; on Story mission 9 that cost the cement walls their light. 
 - **BEX:T's Expansion Pack loads again** ([issue #42](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/42)). The game showed an error popup at start and the mod's features did not load, because UCU's newer engine has a second, ambiguous version of a math function the mod looks up by name.
 - **Co-op: the guest returns to the Argo cleanly after a mission, including when the host leaves first.**
-- **'Mechs and vehicles no longer arrive on a hex they can't walk off.** An old bug in the original game: now and then a unit started a mission, or landed in one, on a spot it could leave only with jump jets. Such a unit now arrives on the nearest hex it can walk off; every other unit arrives where it always did. With BTA's wider hexes this could happen to your own lance.
+- **'Mechs and vehicles no longer arrive on a hex they can't walk off.** This is an old bug in the original game: now and then a unit starts a mission, or lands in one, on a spot it can leave only with jump jets, and without them it stands there until the mission ends.
+  - **Why it happened.** The game puts an arriving unit on the hex nearest its arrival point and never asks whether the unit can walk off that hex. Walking has a stricter rule than standing. The path finder looks at the nine 4-metre squares of ground under and around the unit, and if the step between two of them is too steep for that unit it can refuse every move off the hex, in every direction, however flat the ground a few metres away is. A ledge, a rock or the edge of a building inside those squares is enough. The game does make this check on the spot a jump would land on, which is why a unit with jump jets could get out, but it never made it for an arrival.
+  - **Why it was rare.** Of the 7,216 arrival points on the original game's maps, 31 of them, on 20 maps, trap a 'Mech, and they are always the same ones. A contract reaches one only if it uses that map, that mission layout and that place in the lance. All 31 belong to enemy or allied lances, so without mods it usually looked like an enemy or an ally that never moved. None of your own lance's drop points traps a 'Mech there, but 26 of them trap a tracked vehicle, which matters if a mod lets you field vehicles.
+  - **With BattleTech Advanced it could be your own 'Mechs.** BTA plays on wider hexes (28 metres; the original game's are 24), but arrival points still snap to the 24-metre ones. On BTA's hexes 13 of your own drop points, on 11 maps, trap a 'Mech. BTA's MissionControl usually picks and checks a landing site of its own, but not in flashpoints, story missions and some other contracts, and there your lance uses those points. If you drop more than four units in one of those, MissionControl puts each extra one on a random hex near the lance without checking the ground.
+  - **What changed.** When a unit arrives, UCU asks the game's own path finder, with that unit's own movement limits, whether it has at least one move. If it has, it stands exactly where the original game puts it. If it has none, it goes to the nearest hex it can walk off, usually the next one over, and never to a hex another unit arrives on. It works the same with BTA's hexes. This covers units there from the start, dropship landings and drop pods. It applies only to arrivals: a unit already stuck in a saved mission stays where it is.
 - **Shortened Release Notes**: It's a changelog, not a pulitzer entry. Pruned unnecessary explanation from all items.
 
 ## 2.3.0-4B (BT-UCU Beta 4)

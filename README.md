@@ -235,6 +235,8 @@ All of the original assets upon which this project is based come from, and belon
 
 Battletech is a registered trademark of Microsoft Gaming and the Topps Company (licensed to Catalyst Game Labs). 
 
+[CptMoore](https://github.com/CptMoore), for C# expertise, his work on ModTek over many years, and keeping the robots in line.
+
 LiAlH4, for gifting a GOG key to the project so we could add GOG support.
 
 [Jaroslav Stehlik](https://github.com/jaroslavstehlik) and other contributors to that project for the SVG Importer.

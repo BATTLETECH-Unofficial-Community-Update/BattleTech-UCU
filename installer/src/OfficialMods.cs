@@ -4,16 +4,16 @@
 // folder UCU owns inside ModTek's Mods folder (Sam, 2026-12-03, decision D-20261203-1 "A, the UCU Official Mods folder"):
 // <install>\Mods\UCU Official Mods\<folder>, on a Mac BattleTech.app/Contents/Resources/Mods/UCU Official Mods/<folder>.
 // ModTek finds them there because it searches Mods' subfolders for mod.json (its default). They are recorded in
-// .ucu-official-mods.tsv, not in the install record, so a UCU update keeps them; Link-BTA leaves that folder alone on a link,
+// .ucu-official-mods.tsv, not in the install record, so a UCU update keeps them; link-mods leaves that folder alone on a link,
 // -Copy and -Unlink. An official mod whose mod.json Name a mod already in Mods has (the pack's own copy) is skipped: the
 // pack's copy wins.
 //
 // ModTek (Sam, 2026-12-03): "we'd want the version of Modtek that goes with their modpack (if they have one), and only to
-// include ours if they don't have one otherwise." A Mods\ModTek with lib\ModTek.dll that UCU didn't write (a Link-BTA
+// include ours if they don't have one otherwise." A Mods\ModTek with lib\ModTek.dll that UCU didn't write (a link-mods
 // junction into the pack, a copied pack, a player's own) is used and never changed. Only when there is none, and an official
 // mod is installed, UCU adds the stock ModTek the list names, pinned by SHA-256, from ModTek's own GitHub releases or the
 // list's release: only the zip's Mods/ModTek folder (never its Doorstop files, which crash DirectX 12), with ModTek's own
-// LICENSE (LGPL-2.1) and a marker naming the exact version and its source. Link-BTA replaces that copy with the pack's.
+// LICENSE (LGPL-2.1) and a marker naming the exact version and its source. link-mods replaces that copy with the pack's.
 //
 // Source: the newest published release (not a draft or pre-release) of the repository that carries mods.json. The installer
 // reads only that release's assets, never a branch: mods.json names each mod's zip asset with its SHA-256, and a zip whose
@@ -446,7 +446,7 @@ namespace ReleaseGate
             if (!File.Exists(dll)) return "none";
             try { version = System.Diagnostics.FileVersionInfo.GetVersionInfo(dll).FileVersion; } catch (Exception e) when (e is IOException || e is ArgumentException) { }
             var info = new DirectoryInfo(dir);
-            // A link (Link-BTA's junction, a symlink) is the pack's even if the pack happens to hold our marker.
+            // A link (link-mods' junction, a symlink) is the pack's even if the pack happens to hold our marker.
             if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
             {
 #if NET

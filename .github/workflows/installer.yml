@@ -9,7 +9,7 @@ name: Installer
 on:
   push:
     branches: [main]
-    paths: ['installer/**', '.github/workflows/installer.yml']
+    paths: ['installer/**', 'mod-link/**', '.github/workflows/installer.yml']
     tags: ['v*']
   workflow_dispatch:
 

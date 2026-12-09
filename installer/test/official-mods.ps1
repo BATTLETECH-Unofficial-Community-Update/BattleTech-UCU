@@ -12,7 +12,7 @@ param(
     [string]$Setup,
     [string]$Ucu,
     [string]$Retail,
-    [string]$ModSupport,    # a release's ModSupport (Doorstop 4.6.0): also runs the install-then-link-a-pack sequence with Link-BTA.ps1
+    [string]$ModSupport,    # a release's ModSupport (Doorstop 4.6.0): also runs the install-then-link-a-pack sequence with link-mods.ps1
     [switch]$NoNetwork
 )
 $ErrorActionPreference = 'Stop'
@@ -134,7 +134,7 @@ Check 'pack drops ModA: A installed on the next run' ($code -eq 0 -and (Test-Pat
 Run $p $src @('none')
 Check "none with a pack's ModTek: ModTek untouched" ((Get-FileHash "$pm\ModTek\lib\ModTek.dll").Hash -eq $before)
 
-# A junction to a pack's ModTek (Link-BTA's layout), even one that holds a marker: the pack's, never changed.
+# A junction to a pack's ModTek (link-mods' layout), even one that holds a marker: the pack's, never changed.
 if (-not $Ucu) {
     $j = "$Root\junctioned"; New-Install $j
     New-Item -ItemType Directory -Force "$Root\pack\Mods\ModTek\lib", "$j\Mods" | Out-Null
@@ -150,7 +150,7 @@ if (-not $Ucu) {
 }
 
 # Sam, 2026-12-03: a player installs UCU with official mods (no ModTek yet, so UCU's is added), then links a mod pack: the
-# pack's ModTek must take over and UCU must never touch it again. The real installer and the real Link-BTA.ps1, in sequence.
+# pack's ModTek must take over and UCU must never touch it again. The real installer and the real link-mods.ps1, in sequence.
 if ($ModSupport -and -not $Ucu) {
     $k = "$Root\later-link"; New-Install $k
     Set-Content "$k\BattleTech.exe" 'x'; Copy-Item $ModSupport "$k\ModSupport" -Recurse
@@ -160,7 +160,7 @@ if ($ModSupport -and -not $Ucu) {
     Set-Content "$pk\Mods\PackMod\mod.json" '{"Name":"PackMod"}'
     $packTree = { (Get-ChildItem $pk -Recurse -File | Get-FileHash | ForEach-Object Hash) -join ',' }
     $pack0 = & $packTree
-    $link = Join-Path $UcuRepo 'tools\bta-link\Link-BTA.ps1'
+    $link = Join-Path $UcuRepo 'tools\mod-link\link-mods.ps1'
     function LinkRun([string[]]$a) { $script:lout = (& powershell -NoProfile -ExecutionPolicy Bypass -File $link @a 2>&1 | Out-String) -replace '\s+', ' '; $script:lcode = $LASTEXITCODE }
     Run $k $src @('B')
     Check "later link 1: install with no ModTek adds UCU's" ($code -eq 0 -and (Test-Path "$k\Mods\ModTek\UCU-INSTALLED-MODTEK.txt"))

@@ -400,7 +400,7 @@ namespace ReleaseGate
         {
             string folder = _packFolder.Text.Trim().Trim('"');
             string name = Launcher.PackName(PackKind());
-            string rt = PackKind() == Launcher.PackRogueTech || PackKind() == Launcher.PackBex ? " " + name + " hasn't been tested on UCU yet; report what you find." : "";
+            string rt = PackKind() == Launcher.PackRogueTech ? " " + name + " hasn't been tested on UCU yet; report what you find." : "";
             if (folder.Length == 0)
                 Show(_packNote, (PackKind() == Launcher.PackBta ? "Leave empty to search your Steam libraries for BTA, or choose its folder." : "Choose the " + name + " install (the folder that holds Mods\\ModTek), or its Mods folder" +
                     (PackKind() == Launcher.PackHyades ? ", such as BATTLETECH\\Mods or BATTLETECH\\Mods_HyadesRim." : ".")) + rt, SystemColors.ControlText);
@@ -449,13 +449,13 @@ namespace ReleaseGate
         {
             string dest = CurrentInstall();
             bool installed = Launcher.IsInstall(dest);
-            bool script = installed && File.Exists(Launcher.LinkScriptPath(dest));
+            bool script = installed && Launcher.CanLink(dest);
             string folder = _packFolder.Text.Trim().Trim('"');
             bool folderOk = folder.Length == 0 ? PackKind() == Launcher.PackBta : Launcher.IsModTekPack(folder);
             _packLink.Enabled = script && folderOk && !_installing;
             _packUnlink.Enabled = script && Launcher.ReadLink(dest) != null && !_installing;
             _modsOn.Enabled = !_installing;
-            if (installed && !script) Show(_packState, "This release has no " + Launcher.LinkScript + " in its ModSupport folder; update UCU to link a pack.", Bad);
+            if (installed && !script) Show(_packState, "This install has no ModSupport loader files; update UCU to link a pack.", Bad);
         }
 
         void ModsToggled()
@@ -532,7 +532,7 @@ namespace ReleaseGate
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
             Process p;
-            try { p = Launcher.RunLink(dest, folder, _packCopy.Checked, !_packSaves.Checked, unlink); }
+            try { p = Launcher.RunLink(dest, folder, _packCopy.Checked, !_packSaves.Checked, unlink, Launcher.PackName(PackKind())); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException)
             {
                 Show(_packState, "The link script couldn't be started: " + e.Message, Bad);

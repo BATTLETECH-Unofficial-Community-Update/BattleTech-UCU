@@ -1082,6 +1082,7 @@ namespace ReleaseGate
                     InstallBundledPaintReader(dest, src);
                     InstallBundledPaintPacks(dest, Path.Combine(src, "MechPainterPrep"));
                     PreparePaintTargets(dest, Path.Combine(src, "MechPainterPrep"));
+                    WritePlacedModsIndex(dest);
                     if (File.Exists(off)) File.Delete(off);
                     return hasBundledModTek
                         ? "Mod support is on: universal ModTek (CoreCLR) is installed in Mods\\ModTek."
@@ -1099,6 +1100,25 @@ namespace ReleaseGate
             {
                 return "Mod support couldn't be changed: " + e.Message;
             }
+        }
+
+        /// <summary>The installer's index of the Mods folders it can place, beside the install record (not in it).</summary>
+        public const string PlacedModsIndexName = ".ucu-placed-mods.txt";
+
+        /// <summary>
+        /// Writes PlacedModsIndexName: every Mods folder this installer can place (the official mods' folder, the Mech Painter
+        /// reader and each bundled paint pack), one name a line, whether or not it is there now. link-mods.ps1 and
+        /// link-mods.sh treat those folders as UCU's: never a reason to refuse a link, kept on -Copy and -Unlink. Mods\ModTek
+        /// is left out: the copy UCU adds carries its own marker (OfficialMods.ModTekMarker), and a pack's ModTek replaces it.
+        /// </summary>
+        public static void WritePlacedModsIndex(string dest)
+        {
+            // "UCU Official Mods" is OfficialMods.StoreName, which ReleaseManager (it compiles this file) doesn't carry.
+            var names = new List<string> { "UCU Official Mods", "MechPaintProof" };
+            string packs = Path.Combine(dest, "ModSupport", "MechPainterPrep", "Packs");
+            if (Directory.Exists(packs)) names.AddRange(Directory.GetDirectories(packs).Select(Path.GetFileName).OrderBy(n => n, StringComparer.OrdinalIgnoreCase));
+            try { File.WriteAllText(Path.Combine(dest, PlacedModsIndexName), string.Join("\r\n", names) + "\r\n"); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
 
         // ModTek's own injectors; a mod pack's other files in its ModTek\Injectors (CustomComponents' ccCustoms fields and the
@@ -1145,7 +1165,7 @@ namespace ReleaseGate
         }
 
         // Maps the installed mechs (base game, DLC and any mods already in Mods\) to paint-job families, so a mech added
-        // by a mod gets the paint jobs of its MW5 counterpart. Runs on every install and mod-support switch-on; Link BTA
+        // by a mod gets the paint jobs of its MW5 counterpart. Runs on every install and mod-support switch-on; link-mods.ps1
         // runs the same tool after linking a modpack. Without a map, paint jobs still match by chassis name.
         static string PrepQuote(string path) { return "\"" + path.TrimEnd('\\') + "\""; }
 
@@ -1171,7 +1191,7 @@ namespace ReleaseGate
 
         static void InstallBundledModTek(string srcDir, string dstDir)
         {
-            // A link (Link BTA's Unity 6 mode) points at the pack's own ModTek. Its injectors are read through the link before
+            // A link (link-mods' junction mode) points at the pack's own ModTek. Its injectors are read through the link before
             // it goes, and carried into UCU's ModTek, except ModTek's own and the DisabledInjectors of UCU's mod policy.
             var packInjectors = new List<KeyValuePair<string, byte[]>>();
             if (Directory.Exists(dstDir) && (File.GetAttributes(dstDir) & FileAttributes.ReparsePoint) != 0)

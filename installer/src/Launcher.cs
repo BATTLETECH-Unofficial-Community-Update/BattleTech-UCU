@@ -1,6 +1,7 @@
 // The launcher side of BattleTechUCUSetup.exe: what the window's Home, Mods, Settings and Tools tabs read and do for an
-// installed copy. Installing and updating stay in Installer.cs; linking a mod pack stays in the install's own
-// ModSupport\Link-BTA.ps1 (tools/bta-link), which the launcher runs with the folders and mode the player chose.
+// installed copy. Installing and updating stay in Installer.cs; linking a mod pack stays in link-mods.ps1 (tools/mod-link),
+// which this exe carries and runs with the folders and mode the player chose, so a replaced launcher brings its fixes to
+// an existing install without a new release.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -138,7 +139,7 @@ namespace ReleaseGate
         }
     }
 
-    /// <summary>How the install's mod pack is linked: .bta-link.json, which Link-BTA.ps1 writes. Null fields when unknown.</summary>
+    /// <summary>How the install's mod pack is linked: .mod-link.json, which link-mods.ps1 writes. Null fields when unknown.</summary>
     public sealed class PackLink
     {
         public string Source;
@@ -157,8 +158,10 @@ namespace ReleaseGate
 #else
         public const string FileName = "BattleTech UCU Launcher.exe";
 #endif
-        public const string LinkMarker = ".bta-link.json";
-        public const string LinkScript = "Link-BTA.ps1";
+        public const string LinkMarker = ".mod-link.json";
+        /// <summary>The marker's name before the rename (2026-12-09); link-mods.ps1 moves it to LinkMarker when it runs.</summary>
+        public const string LegacyLinkMarker = ".bta-link.json";
+        public const string LinkScript = "link-mods.ps1";
         public const string PackBta = "bta", PackRogueTech = "roguetech", PackBex = "bex", PackHyades = "hyadesrim", PackOther = "other";
         public static readonly string[] PackKinds = { PackBta, PackRogueTech, PackBex, PackHyades, PackOther };
         public const string IssuesPage = "https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/new/choose";
@@ -321,7 +324,7 @@ namespace ReleaseGate
 
         /// <summary>
         /// The pack's mods folder: folder\Mods for a pack install, or the folder itself when it is a Mods folder (a pack kept
-        /// beside retail's own, such as BATTLETECH\Mods_HyadesRim). Null when neither holds ModTek v4. What Link-BTA.ps1
+        /// beside retail's own, such as BATTLETECH\Mods_HyadesRim). Null when neither holds ModTek v4. What link-mods.ps1
         /// accepts (Pack-Mods).
         /// </summary>
         public static string PackMods(string folder)
@@ -372,6 +375,7 @@ namespace ReleaseGate
             try
             {
                 string path = Path.Combine(dest, LinkMarker);
+                if (!File.Exists(path)) path = Path.Combine(dest, LegacyLinkMarker);
                 if (!File.Exists(path)) return null;
                 var d = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(path)) as Dictionary<string, object>;
                 var l = new PackLink();
@@ -379,7 +383,7 @@ namespace ReleaseGate
                 object v;
                 if (d.TryGetValue("source", out v)) l.Source = v as string;
                 if (d.TryGetValue("linkedAt", out v)) l.LinkedAt = v as string;
-                // Markers from before junction mode have no "junction" field: those were copy runs (Link-BTA.ps1).
+                // Markers from before junction mode have no "junction" field: those were copy runs (link-mods.ps1).
                 l.Junction = d.TryGetValue("junction", out v) && true.Equals(v);
                 l.Saves = !d.TryGetValue("saves", out v) || !false.Equals(v);
                 if (d.TryGetValue("modtek", out v)) l.ModTek = v as string;
@@ -389,9 +393,23 @@ namespace ReleaseGate
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is InvalidOperationException) { return new PackLink(); }
         }
 
-        public static string LinkScriptPath(string dest) { return Path.Combine(dest, "ModSupport", LinkScript); }
+        /// <summary>True when the install's ModSupport folder holds what link-mods.ps1 places: Doorstop and its config, which
+        /// every release with mod support carries (Unity 6 adds BattleTechPortBootstrap.dll, Unity 7 its own ModTek).</summary>
+        public static bool CanLink(string dest) { return new[] { "winhttp.dll", "doorstop_config.ini" }.All(f => File.Exists(Path.Combine(dest, "ModSupport", f))); }
 
-        /// <summary>The loader files Link-BTA.ps1 places in the install's root, from the release's ModSupport folder.</summary>
+        /// <summary>Writes this exe's own link-mods.ps1 (an embedded resource) to a temp folder and returns its path.</summary>
+        static string WriteLinkScript()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "BattleTechUCU");
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, LinkScript);
+            using (Stream s = typeof(Launcher).Assembly.GetManifestResourceStream(LinkScript))
+            using (var f = File.Create(path))
+                s.CopyTo(f);
+            return path;
+        }
+
+        /// <summary>The loader files link-mods.ps1 places in the install's root, from the release's ModSupport folder.</summary>
         static readonly string[] LoaderFiles = { "winhttp.dll", "BattleTechPortBootstrap.dll", "doorstop_config.ini" };
         static readonly string[] CacheDirs = { ".modtek", ".port" };
 
@@ -441,7 +459,7 @@ namespace ReleaseGate
                     bad.Add(link.Source + " no longer holds a ModTek pack");
                     return bad;
                 }
-                // What Link-BTA.ps1 links: every folder of the pack's Mods but the caches and the mods the player skipped.
+                // What link-mods.ps1 links: every folder of the pack's Mods but the caches and the mods the player skipped.
                 var packNames = new HashSet<string>(Directory.GetDirectories(pack).Select(Path.GetFileName)
                     .Where(n => !CacheDirs.Contains(n, StringComparer.OrdinalIgnoreCase) && !link.Skipped.Contains(n, StringComparer.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
                 var have = Directory.Exists(mods) ? Directory.GetDirectories(mods) : new string[0];
@@ -466,13 +484,15 @@ namespace ReleaseGate
         static string Ps(string s) { return "'" + s.Replace("'", "''") + "'"; }
 
         /// <summary>
-        /// Runs the install's Link-BTA.ps1 in its own console window, which stays open on its result until Enter. An empty
+        /// Runs this exe's link-mods.ps1 on the install in its own console window, which stays open on its result until Enter. An empty
         /// pack lets the script search for BTA. The script makes every check itself (game running, NTFS, free space, a Mods
         /// folder it didn't make).
         /// </summary>
-        public static Process RunLink(string dest, string pack, bool copy, bool noSaves, bool unlink)
+        public static Process RunLink(string dest, string pack, bool copy, bool noSaves, bool unlink, string packName = null)
         {
-            var cmd = new StringBuilder("& ").Append(Ps(LinkScriptPath(dest))).Append(" -Ucu ").Append(Ps(dest.TrimEnd('\\')));
+            Installer.WritePlacedModsIndex(dest);
+            string script = WriteLinkScript();
+            var cmd = new StringBuilder("& ").Append(Ps(script)).Append(" -Ucu ").Append(Ps(dest.TrimEnd('\\')));
             if (unlink) cmd.Append(" -Unlink");
             else
             {
@@ -481,6 +501,7 @@ namespace ReleaseGate
                 if (pack.Length > 0) cmd.Append(" -Bta ").Append(Ps(pack.TrimEnd('\\')));
                 if (copy) cmd.Append(" -Copy");
                 if (noSaves) cmd.Append(" -NoSaves");
+                if (!string.IsNullOrEmpty(packName)) cmd.Append(" -PackName ").Append(Ps(packName));
             }
             cmd.Append("; $code = $LASTEXITCODE; Write-Host ''; Read-Host 'Press Enter to close this window' | Out-Null; exit $code");
             string ps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe");

@@ -180,7 +180,8 @@ namespace ReleaseGate
         /// <summary>Starts this tool again as the launcher (after it replaced itself).</summary>
         public static void Restart(string dest)
         {
-            var p = new ProcessStartInfo(Self) { UseShellExecute = false };
+            string exe = OwnApp != null ? Path.Combine(OwnApp, "Contents", "MacOS", Exe) : Self;
+            var p = new ProcessStartInfo(exe) { UseShellExecute = false };
             p.ArgumentList.Add("launcher");
             if (dest != null) { p.ArgumentList.Add("--dest"); p.ArgumentList.Add(dest); }
             Process.Start(p)?.Dispose();

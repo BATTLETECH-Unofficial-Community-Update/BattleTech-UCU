@@ -2,7 +2,7 @@
 // launcher"; toolkit Avalonia, decision D-20261129-2). The tabs of BattleTechUCUSetup.exe (../src/LauncherTabs.cs, SetupForm.cs):
 // Home, Install / Update, Mods, Settings, Tools. Install, update, verify and repair run the command-line tool's own code
 // (MacMain.Command), with its output shown in the window, so the window and `ucu` can't disagree. What a Mac doesn't have is left
-// out: the graphics API (Metal only), access codes (a Mac unlocks on its own game files) and mod-pack linking (Link-BTA.ps1 is
+// out: the graphics API (Metal only), access codes (a Mac unlocks on its own game files) and mod-pack linking (link-mods.ps1 is
 // Windows PowerShell with NTFS junctions); .hermes/reports/mac-launcher-20261129/inventory.md has the mapping.
 using System;
 using System.Collections.Generic;
@@ -340,7 +340,8 @@ namespace ReleaseGate
             if (_newLauncher != null || !MacLauncher.InInstalledLauncher) return;   // only an install's launcher replaces itself; ucu and the setup app are downloaded
             Task.Run(() => MacLauncher.Update(CancellationToken.None)).ContinueWith(async t =>
             {
-                if (t.IsFaulted || t.Result == null || _newLauncher != null) return;
+                if (t.IsFaulted) { Console.Error.WriteLine("Launcher update check failed: " + t.Exception.GetBaseException().Message); return; }
+                if (t.Result == null || _newLauncher != null) return;
                 _newLauncher = t.Result;
                 _homeLauncher.IsVisible = true;
                 if (_busy) return;
@@ -367,6 +368,7 @@ namespace ReleaseGate
 
         void HomeUpdate()
         {
+            if (string.Equals(_homeUpdate.Content as string, "Check for updates", StringComparison.Ordinal)) { CheckLatest(); return; }
             string dest = CurrentInstall();
             if (_latest == null || !ReleaseGate.Launcher.IsInstall(dest)) { if (_latest == null) CheckLatest(); else _tabs.SelectedItem = _installTab; return; }
             _tabs.SelectedItem = _installTab;

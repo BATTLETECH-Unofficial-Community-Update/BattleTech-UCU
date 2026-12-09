@@ -3,9 +3,11 @@
 name = "btucu-unlock"
 main = "src/worker.js"
 compatibility_date = "2026-10-01"
-# The Worker answers at its workers.dev address only; no per-version preview addresses.
+# The Worker answers at its workers.dev address (packages made before 2026-12-08 name it) and at unlock.btucu.org
+# (a Russian player's VPN reached btucu.org but no longer workers.dev, 2026-12-08); no per-version preview addresses.
 workers_dev = true
 preview_urls = false
+routes = [{ pattern = "unlock.btucu.org", custom_domain = true }]
 
 [[d1_databases]]
 binding = "DB"

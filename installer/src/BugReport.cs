@@ -102,7 +102,7 @@ namespace ReleaseGate
             if (Launcher.IsInstall(install))
             {
                 if (Installer.Unfinished(install)) notes.Add("The last install or update of this folder didn't finish (" + Installer.PendingName + " is there).");
-                foreach (string f in new[] { "BattleTechPortBootstrap.log", "doorstop_config.ini", Installer.LauncherLogName, Launcher.LinkMarker, "build-label.txt" })
+                foreach (string f in new[] { "BattleTechPortBootstrap.log", "doorstop_config.ini", Installer.LauncherLogName, Launcher.LinkMarker, Launcher.LegacyLinkMarker, "build-label.txt" })
                     list.Add(new Source { Path = Path.Combine(install, f), Entry = "install/" + f });
 #if UCU_MAC
                 // ModTek's Mac layout keeps Mods inside the app (MacMods.cs); the launcher with mods is beside the app.

@@ -1,10 +1,10 @@
 # Changelog
 
-The most recent public release is [2.4.1-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.1-5B).
+The most recent public release is [2.4.4-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.4-5B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 6 / Unity 7)
 
-Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-9A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-9A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
+Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-12A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-12A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
 
 The move to Unity 7 has two main pieces:
 
@@ -12,6 +12,31 @@ The move to Unity 7 has two main pieces:
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
 
 Every 3.x build includes all fixes from UCU 2.x, so they are not repeated here.
+
+New in 3.0.0-12A (since 3.0.0-11A):
+
+- **For mod authors:** mods can [keep their own data in the career save](docs/mod-authors-save-data.md).
+- **Combat Speed setting.** Gameplay settings now offer 1×, 2×, 3× or 5× combat speed. In co-op the host's setting applies to everyone.
+- **No more yellow flash at the start of a mission.**
+- **Mech Painter:** the crest picker no longer draws over the decal preview. ([issue #77](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/77))
+- **Mech Bay:** fixed the alignment of the Refit and Repair panel.
+- **Fixed a heraldry error** when first loading a save with a contract from the Magistracy of Canopus.
+- **BTA sounds:** weapon, engine and jump jet sound banks that failed to load now load.
+- **BTA Light:** fixed a crash when a reward popup showed a 'Mech, and error spam from missile fire.
+- **MissionControl:** fixed skirmishes that could hang on the loading screen.
+- **ModTek:** UCU now ships the newest release of its ModTek fork, and installs it over a mod pack's own ModTek.
+- **Support for alternate base ships.** UCU now has hooks to support ships besides the Argo and the Leopard (but it does not supply them).
+
+New in 3.0.0-11A (since 3.0.0-10A):
+
+- **Mech Painter UI upgrades (`HBS_Dropdown` previews, upward crest flyout, first-frame alignment, and `SaveAll` livery matching).** Replaced the horizontal paint-job selector with a scrollable dropdown showing inline colour/pattern preview icons (`4/frame` async loading), wider job labels, and boosted mouse-wheel scrolling; moved the crest caret and decal picker into an upward flyout above the emblem frame; fixed first-frame Paint button alignment when entering Mech Bay; and updated **Save and Apply to All Mechs** to resolve per-chassis paint schemes by livery name across different 'Mechs.
+- **ModTek `v5.0.0-UCU`.** Bundled the tagged `v5.0.0-UCU` universal ModTek build (`AssemblyVersion 5.0.0.0`, including `Newtonsoft.Json` 13.0.2 / `AdvJsonMerge` support).
+- **Code quality and housekeeping review inspired by @CptMoore.** Branch-wide code quality, simplification, and housekeeping pass across rendering, mod support, build tooling, and Mech Painter — fixing URP render-pass edge cases and texture/memory leaks, hardening the CoreCLR mod loader, and fixing Mech Painter weapon-housing persistence and Save and Apply to All Mechs slot handling.
+
+New in 3.0.0-10A (since 3.0.0-9A):
+
+- **Mech Painter bundled pattern pack, `(colors only)` labels, and Save and Apply to All Mechs.** Ships the `MechPaint-ucu-patterns` transfer pack with per-skin job mappings (fixing jobs falling back to stock textures), restricts bare-metal toggling to mapped patterns, clearly labels unmapped entries `(colors only)`, and adds a **Save and Apply to All Mechs** button for compatible active/readying 'Mechs.
+- **CoreCLR ModTek targeted-noinline fix for skipped Harmony callee patches.** Updated bundled CoreCLR ModTek so patched callees (such as `IRTweaks` StreamlinedMainMenu's `SGNavigationWidgetLeft.Init` when `CustomUnits` patches `SGLeftNavDrawer.Init` first) are no longer inlined away before their Harmony patches run, fixing the Argo left navigation menu overflowing off-screen in BTA Light.
 
 New in 3.0.0-9A (since 3.0.0-8A):
 
@@ -88,11 +113,34 @@ Earlier changes in the Unity 7 build:
 
 Known issues in the Unity 7 preview:
 
-- The Argo rooms have no depth of field yet (retail blurs the background in close-ups).
 - Mods: universal ModTek (CoreCLR) and compatibility adapters for Mono-era mod packs (including BTA Light injectors and shims) are bundled; full modpack gameplay verification on Unity 7 is in progress.
-- With mods enabled, the game can rarely fail at startup with a ModTek patching error; launch again.
 - Faint short white dashes can appear inside the combat map border.
-- Minor lighting and rendering parity polish is still in progress.
+
+## 2.4.4-5B (BT-UCU Beta 5.0.4)
+
+Beta 5.0.4 adds a Mod Options tab to the launcher, lets co-op players move together before contact, and fixes mod pack linking.
+
+- **Mod Options tab.** Change your mods' settings from the launcher, outside the game, on Windows, macOS and Linux. (UCU version of the publicly available mod options mod at modoptions.btucu.org)
+- **Co-op: move several 'Mechs at once before contact.** Players no longer wait for each other's moves until combat begins -- movement is only locked once engaged.
+- **Blocked Players has its own window.** The Multiplayer settings tab was removed for spacing; open **Blocked Players** from the game browser or the campaign multiplayer panel.
+- **Mod linking works on a fresh install.** Linking a mod pack no longer refuses because of the Mods folders UCU's own installer created. Link BTA is now **Link mods**, and names the pack you're linking. ([issue #76](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/76))
+- **No more error spam from PPC fire with CustomAmmoCategories.** ([issue #69](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/69))
+
+## 2.4.3-5B (BT-UCU Beta 5.0.3)
+
+Beta 5.0.3 improves the Mech Painter UI in Mech Bay, fixes the macOS launcher's "Check for updates" and self-update restart flow, and fixes a macOS ARM64 native Wwise audio bank release bug.
+
+- **Mech Painter UI upgrades.** Replaced the horizontal paint-job scroll selector with a scrollable dropdown showing inline colour/pattern preview icons, wider job labels, and boosted mouse-wheel scrolling; moved the crest caret and decal picker into an upward flyout above the emblem frame; fixed first-frame Paint button alignment when entering Mech Bay; and updated **Save and Apply to All Mechs** to resolve per-chassis paint schemes by livery name across different 'Mechs.
+- **macOS launcher update fidelity.** Fixed the Home screen's "Check for updates" button re-checking GitHub instead of re-running an update against stale release metadata, logged launcher self-update check errors, and targeted the replaced `.app` executable path on launcher restart.
+- **macOS ARM64 native audio fix (issue #75).** Stopped unloading a native Wwise bank that a retired audio snapshot still holds, preventing macOS audio from dropping out across bank transitions.
+
+## 2.4.2-5B (BT-UCU Beta 5.0.2)
+
+Beta 5.0.2 bundles the `MechPaint-ucu-patterns` transfer pack so MW5 patterns apply distinctly instead of falling back to stock textures, adds **Save and Apply to All Mechs**, and ships macOS Mech Painter staging and transfer support.
+
+- **Bundled Mech Painter pattern pack and clear job labels.** Includes `MechPaint-ucu-patterns` with per-skin job mappings, marks unmapped entries `(colors only)`, and limits the bare-metal option to jobs with mapped bare coverage.
+- **Save and Apply to All Mechs.** Bulk-applies the selected paint job and colors to compatible active/readying 'Mechs (preserving each recipient's decal) and reports any unsupported slots.
+- **macOS Mech Painter support.** Stages `MechPaintProof`, bundled paint packs, and the `mech-painter-prep.sh` transfer wrapper on macOS installs, plus a mod-author guide in `docs/mod-authors-mech-painter.md`.
 
 ## 2.4.1-5B (BT-UCU Beta 5.0.1)
 
@@ -309,11 +357,7 @@ This is a bugfix release that fixes a long-standing retail bug in which a mech c
 - **Bounced light now covers thin and overlapping surfaces on 20 maps.** The realtime GI bake left out thin strips and overlapping parts of props, so those parts took their bounced light from a nearby surface instead of their own; on Story mission 9 that cost the cement walls their light. 
 - **BEX:T's Expansion Pack loads again** ([issue #42](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/42)). The game showed an error popup at start and the mod's features did not load, because UCU's newer engine has a second, ambiguous version of a math function the mod looks up by name.
 - **Co-op: the guest returns to the Argo cleanly after a mission, including when the host leaves first.**
-- **'Mechs and vehicles no longer arrive on a hex they can't walk off.** This is an old bug in the original game: now and then a unit starts a mission, or lands in one, on a spot it can leave only with jump jets, and without them it stands there until the mission ends.
-  - **Why it happened.** The game puts an arriving unit on the hex nearest its arrival point and never asks whether the unit can walk off that hex. Walking has a stricter rule than standing. The path finder looks at the nine 4-metre squares of ground under and around the unit, and if the step between two of them is too steep for that unit it can refuse every move off the hex, in every direction, however flat the ground a few metres away is. A ledge, a rock or the edge of a building inside those squares is enough. The game does make this check on the spot a jump would land on, which is why a unit with jump jets could get out, but it never made it for an arrival.
-  - **Why it was rare.** Of the 7,216 arrival points on the original game's maps, 31 of them, on 20 maps, trap a 'Mech, and they are always the same ones. A contract reaches one only if it uses that map, that mission layout and that place in the lance. All 31 belong to enemy or allied lances, so without mods it usually looked like an enemy or an ally that never moved. None of your own lance's drop points traps a 'Mech there, but 26 of them trap a tracked vehicle, which matters if a mod lets you field vehicles.
-  - **With BattleTech Advanced it could be your own 'Mechs.** BTA plays on wider hexes (28 metres; the original game's are 24), but arrival points still snap to the 24-metre ones. On BTA's hexes 13 of your own drop points, on 11 maps, trap a 'Mech. BTA's MissionControl usually picks and checks a landing site of its own, but not in flashpoints, story missions and some other contracts, and there your lance uses those points. If you drop more than four units in one of those, MissionControl puts each extra one on a random hex near the lance without checking the ground.
-  - **What changed.** When a unit arrives, UCU asks the game's own path finder, with that unit's own movement limits, whether it has at least one move. If it has, it stands exactly where the original game puts it. If it has none, it goes to the nearest hex it can walk off, usually the next one over, and never to a hex another unit arrives on. It works the same with BTA's hexes. This covers units there from the start, dropship landings and drop pods. It applies only to arrivals: a unit already stuck in a saved mission stays where it is.
+- **'Mechs and vehicles no longer arrive on a hex they can't walk off.** An old bug in the original game: now and then a unit started a mission, or landed in one, on a spot it could leave only with jump jets. Such a unit now arrives on the nearest hex it can walk off; every other unit arrives where it always did. With BTA's wider hexes this could happen to your own lance.
 - **Shortened Release Notes**: It's a changelog, not a pulitzer entry. Pruned unnecessary explanation from all items.
 
 ## 2.3.0-4B (BT-UCU Beta 4)

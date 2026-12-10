@@ -44,11 +44,11 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 ## Current Release
 
 <!-- release-version -->
-**Version 2.4.4-5B** (more simply: UCU Beta 5.0.4). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
+**Version 2.4.5-5B** (more simply: UCU Beta 5.0.5). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
 
 - **2**: Major release: 2.0 is defined as Unity 6-built feature parity with retail and its DLC along with bugfixes, optimizations, and the multiplayer changes below. When a Unity 7 build is released, it will be 3.0.
 - **4**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
-- **4**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
+- **5**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
 - **5B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 5' in this example)
 <!-- /release-version -->
 
@@ -200,7 +200,7 @@ Our priorities:
 - **Your feedback.** This has been our pet project for the last seven months; now it's up to you to put the 'UC' in this update.
 - **Career and campaign co-op.** Since this is the flagship feature, we'd like to reduce any further barriers to people playing Battletech together!
 - **Scriptable Render Pipeline.** Now that we have D3D12 and multi-core rendering, the next step is replacing the rendering pipeline with the newer Scriptable Rendering Pipeline. This is underway as we bring the project into Unity 7.
-- **CoreCLR** Replacing the Mono runtime with CoreCLR in Unity 7 is already underway: developer preview builds (the latest is [3.0.0-3A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-3A)) are available to UCU developers, with a public release once the Unity 7 beta is stable enough to support it.
+- **CoreCLR** Replacing the Mono runtime with CoreCLR in Unity 7 is already underway: developer preview builds (the latest is [3.0.0-13A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-13A)) are available to UCU developers, with a public release once the Unity 7 beta is stable enough to support it.
 
 ## Rights and Licensing
 

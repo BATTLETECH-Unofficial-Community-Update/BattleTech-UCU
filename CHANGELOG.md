@@ -1,10 +1,10 @@
 # Changelog
 
-The most recent public release is [2.4.4-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.4-5B).
+The most recent public release is [2.4.5-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.5-5B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 6 / Unity 7)
 
-Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-12A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-12A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
+Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-13A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-13A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
 
 The move to Unity 7 has two main pieces:
 
@@ -13,10 +13,16 @@ The move to Unity 7 has two main pieces:
 
 Every 3.x build includes all fixes from UCU 2.x, so they are not repeated here.
 
+New in 3.0.0-13A (since 3.0.0-12A):
+
+- **Mods on the first launch after an install or update:** mods no longer fail that one session with input errors, missing textures and missing portraits.
+- **BEX:T:** its ship-change events now work with UCU's alternate base ship support.
+- **ModTek:** UCU now ships ModTek-BTUCU 5.0.4, which fixes a rare hang at startup with mods.
+
 New in 3.0.0-12A (since 3.0.0-11A):
 
 - **For mod authors:** mods can keep their own data in the career save.
-- **Combat Speed setting.** Gameplay settings now offer 1×, 2×, 3× or 5× combat speed. In co-op the host's setting applies to everyone.
+- **Combat Speed setting.** Gameplay settings now offer 1×, 2×, 3× or 5× combat speed. Co-op games use the host's setting.
 - **No more yellow flash at the start of a mission.**
 - **Mech Painter:** the crest picker no longer draws over the decal preview. ([issue #77](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/77))
 - **Mech Bay:** fixed the alignment of the Refit and Repair panel.
@@ -24,7 +30,7 @@ New in 3.0.0-12A (since 3.0.0-11A):
 - **BTA sounds:** weapon, engine and jump jet sound banks that failed to load now load.
 - **BTA Light:** fixed a crash when a reward popup showed a 'Mech, and error spam from missile fire.
 - **MissionControl:** fixed skirmishes that could hang on the loading screen.
-- **ModTek:** UCU now ships the newest release of its ModTek fork, and installs it over a mod pack's own ModTek.
+- **ModTek:** UCU now ships the newest release of its ModTek fork and prefers it to a modpack's version (required for CoreCLR)
 - **Support for alternate base ships.** UCU now has hooks to support ships besides the Argo and the Leopard (but it does not supply them).
 
 New in 3.0.0-11A (since 3.0.0-10A):
@@ -113,8 +119,18 @@ Earlier changes in the Unity 7 build:
 
 Known issues in the Unity 7 preview:
 
+- The Argo rooms have no depth of field yet (retail blurs the background in close-ups).
 - Mods: universal ModTek (CoreCLR) and compatibility adapters for Mono-era mod packs (including BTA Light injectors and shims) are bundled; full modpack gameplay verification on Unity 7 is in progress.
 - Faint short white dashes can appear inside the combat map border.
+- Minor lighting and rendering parity polish is still in progress.
+
+## 2.4.5-5B (BT-UCU Beta 5.0.5)
+
+Beta 5.0.5 brings a new step-by-step installer and launcher, and hardens DLAA (NVIDIA DLSS anti-aliasing) on DirectX 12.
+
+- **New installer and launcher layout (Windows).** Installing now goes one step at a time: check your BATTLETECH copy, choose the folder and options, install, then pick a mod pack. Once UCU is installed, the launcher opens on Home, with Mods, Mod Options, Settings and Tools tabs; Update now works in place from Home, and Verify files, Repair and Install again are on Tools. The buttons stay inside the window on small and high-DPI screens, and the file check shows its progress.
+- **Mod Options: defaults and reset.** On Windows and macOS, set a mod back to its defaults, or reset every mod at once.
+- **DLAA on DirectX 12.** Hardened DLAA against screen flashing on DirectX 12. ([issue #67](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/67))
 
 ## 2.4.4-5B (BT-UCU Beta 5.0.4)
 

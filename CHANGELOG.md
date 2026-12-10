@@ -15,7 +15,7 @@ Every 3.x build includes all fixes from UCU 2.x, so they are not repeated here.
 
 New in 3.0.0-12A (since 3.0.0-11A):
 
-- **For mod authors:** mods can [keep their own data in the career save](docs/mod-authors-save-data.md).
+- **For mod authors:** mods can keep their own data in the career save.
 - **Combat Speed setting.** Gameplay settings now offer 1×, 2×, 3× or 5× combat speed. In co-op the host's setting applies to everyone.
 - **No more yellow flash at the start of a mission.**
 - **Mech Painter:** the crest picker no longer draws over the decal preview. ([issue #77](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/77))

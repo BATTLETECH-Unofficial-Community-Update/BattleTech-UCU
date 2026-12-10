@@ -16,11 +16,12 @@
 // LICENSE (LGPL-2.1) and a marker naming the exact version and its source. link-mods replaces that copy with the pack's.
 //
 // Source: the newest published release (not a draft or pre-release) of the repository that carries mods.json. The installer
-// reads only that release's assets, never a branch: mods.json names each mod's zip asset with its SHA-256, and a zip whose
+// reads only that release's assets, never a branch: mods.json names each mod's zip asset (or a release download url under
+// BATTLETECH-Unofficial-Community-Update/ for mods hosted in their own org repository) with its SHA-256, and a zip whose
 // bytes don't match is refused before anything is written.
-//   {"schema":1,"mods":[{"id","name","description","author","version","asset","sha256","folder","ucu"}]}
+//   {"schema":1,"mods":[{"id","name","description","author","version","asset","url","sha256","folder","ucu"}]}
 // A zip holds one top-level folder named `folder` with the mod's mod.json. `ucu` (optional) is the lowest UCU version the
-// mod runs on.
+// mod runs on. `url` (optional) replaces `asset` when the zip is hosted in another repository of the UCU GitHub org.
 //
 //   "modtek": {"version", "url" (https://github.com/BattletechModders/ModTek/releases/download/...) or "asset", "sha256", "source"}
 using System;
@@ -59,6 +60,7 @@ namespace ReleaseGate
         const string Skipped = "skipped";
         const string Eol = "\r\n";
         const string UpstreamModTek = "https://github.com/BattletechModders/ModTek/releases/download/";
+        const string OrgReleases = "https://github.com/BATTLETECH-Unofficial-Community-Update/";
         const string Agent = "BattleTechUCU-Setup";
         const long MaxZip = 64L << 20, MaxIndex = 1L << 20;
         static readonly Regex SafeName = new Regex(@"^[A-Za-z0-9][A-Za-z0-9 ._()+-]{0,79}$");
@@ -74,7 +76,7 @@ namespace ReleaseGate
         /// <summary>ModTek's Mods folder: beside the exe on Windows, inside the app on a Mac (MacMods.cs).</summary>
         public static string ModsDir(string dest)
         {
-#if UCU_MAC
+#if UCU_MAC && !UCU_LINUX
             return Path.Combine(dest, "BattleTech.app", "Contents", "Resources", "Mods");
 #else
             return Path.Combine(dest, "Mods");
@@ -152,9 +154,21 @@ namespace ReleaseGate
                     Id = Text(d, "id"), Name = Text(d, "name"), Description = Text(d, "description"), Author = Text(d, "author"),
                     Version = Text(d, "version"), Asset = Text(d, "asset"), Sha256 = Text(d, "sha256"), Folder = Text(d, "folder"), Ucu = Text(d, "ucu"),
                 };
-                string url;
+                string rawUrl = Text(d, "url"), url = null;
                 // A malformed entry is left out rather than failing the list: the rest still install.
-                if (!SafeName.IsMatch(m.Id) || !SafeName.IsMatch(m.Folder) || m.Name.Length == 0 || !Hex64.IsMatch(m.Sha256) || !assets.TryGetValue(m.Asset, out url)) continue;
+                // External URLs are pinned both by SHA-256 and to the UCU GitHub organization.
+                if (rawUrl.Length > 0)
+                {
+                    if (!rawUrl.StartsWith(OrgReleases, StringComparison.Ordinal) ||
+                        rawUrl.IndexOf("/releases/download/", OrgReleases.Length, StringComparison.Ordinal) <= OrgReleases.Length)
+                        continue;
+                    url = rawUrl;
+                }
+                else if (!assets.TryGetValue(m.Asset, out url))
+                {
+                    continue;
+                }
+                if (!SafeName.IsMatch(m.Id) || !SafeName.IsMatch(m.Folder) || m.Name.Length == 0 || !Hex64.IsMatch(m.Sha256)) continue;
                 if (list.Any(o => string.Equals(o.Id, m.Id, StringComparison.OrdinalIgnoreCase) || string.Equals(o.Folder, m.Folder, StringComparison.OrdinalIgnoreCase))) continue;
                 m.Url = url;
                 list.Add(m);
@@ -475,6 +489,9 @@ namespace ReleaseGate
         /// </summary>
         static string ApplyModTek(string dest, OfficialModList index, CancellationToken stop)
         {
+            // Unity 7 CoreCLR bundles UCU's ModTek fork in ModSupport\ModTek and installs it via Installer.ApplyMods; never
+            // download stock ModTek 4.x over or into a Unity 7 install.
+            if (File.Exists(Path.Combine(dest, "ModSupport", "ModTek", "lib", "ModTek.Preloader.dll"))) return null;
             bool any = Recorded(dest).Values.Any(v => v[0] != Skipped);
             string version, where;
             string state = ModTekState(dest, out version, out where);

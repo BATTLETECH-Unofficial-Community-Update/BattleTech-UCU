@@ -20,6 +20,7 @@ namespace ReleaseGate
         readonly TabPage _homeTab = new TabPage("Home") { Name = "HomeTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
         readonly TabPage _installTab = new TabPage("Install / Update") { Name = "InstallTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
         readonly TabPage _modsTab = new TabPage("Mods") { Name = "ModsTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
+        readonly TabPage _modOptionsTab = new TabPage("Mod Options") { Name = "ModOptionsTab", UseVisualStyleBackColor = false, BackColor = PageColor };
         readonly TabPage _settingsTab = new TabPage("Settings") { Name = "SettingsTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
         readonly TabPage _toolsTab = new TabPage("Tools") { Name = "ToolsTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
 
@@ -89,11 +90,16 @@ namespace ReleaseGate
             _installTab.Controls.Add(install);
             BuildHome();
             BuildMods();
+            BuildModOptions();
             BuildSettings();
             BuildTools();
-            _tabs.TabPages.AddRange(new[] { _homeTab, _installTab, _modsTab, _settingsTab, _toolsTab });
+            _tabs.TabPages.AddRange(new[] { _homeTab, _installTab, _modsTab, _modOptionsTab, _settingsTab, _toolsTab });
             _homeSettle.Tick += (s, e) => { _homeSettle.Stop(); RefreshHome(); };
-            _tabs.SelectedIndexChanged += (s, e) => { if (_tabs.SelectedTab == _modsTab) RefreshMods(); };
+            _tabs.SelectedIndexChanged += (s, e) =>
+            {
+                if (_tabs.SelectedTab == _modsTab) RefreshMods();
+                else if (_tabs.SelectedTab == _modOptionsTab) RefreshModOptions();
+            };
             return _tabs;
         }
 

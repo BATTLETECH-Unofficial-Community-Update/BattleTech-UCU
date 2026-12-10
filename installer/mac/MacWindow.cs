@@ -40,7 +40,7 @@ namespace ReleaseGate
         }
     }
 
-    sealed class MacWindow : Window
+    sealed partial class MacWindow : Window
     {
         public const string Title0 = "BattleTech: Unofficial Community Update (UCU) Launcher";
         static readonly IBrush Good = new SolidColorBrush(Color.FromRgb(30, 140, 70)), Bad = new SolidColorBrush(Color.FromRgb(200, 50, 50));
@@ -53,7 +53,7 @@ namespace ReleaseGate
         }
 
         readonly TabControl _tabs = new TabControl();
-        readonly TabItem _homeTab, _installTab, _modsTab, _settingsTab, _toolsTab;
+        readonly TabItem _homeTab, _installTab, _modsTab, _modOptionsTab, _settingsTab, _toolsTab;
 
         // Home
         readonly TextBlock _homeInstall = Note(), _homeVersion = Note(), _homeMods = Note(), _homeLatest = Note(), _homeStatus = Note();
@@ -126,11 +126,16 @@ namespace ReleaseGate
             _homeTab = Tab("Home", BuildHome());
             _installTab = Tab("Install / Update", BuildInstall());
             _modsTab = Tab("Mods", BuildMods());
+            _modOptionsTab = new TabItem { Header = "Mod Options", Content = BuildModOptions() };
             _settingsTab = Tab("Settings", BuildSettings());
             _toolsTab = Tab("Tools", BuildTools());
-            foreach (TabItem t in new[] { _homeTab, _installTab, _modsTab, _settingsTab, _toolsTab }) _tabs.Items.Add(t);
+            foreach (TabItem t in new[] { _homeTab, _installTab, _modsTab, _modOptionsTab, _settingsTab, _toolsTab }) _tabs.Items.Add(t);
             Content = _tabs;
-            _tabs.SelectionChanged += (s, e) => { if (_tabs.SelectedItem == _modsTab) RefreshMods(); };
+            _tabs.SelectionChanged += (s, e) =>
+            {
+                if (_tabs.SelectedItem == _modsTab) RefreshMods();
+                else if (_tabs.SelectedItem == _modOptionsTab) RefreshModOptions();
+            };
             _tick.Tick += (s, e) => ShowProgress();
             _homeSettle.Tick += (s, e) => { _homeSettle.Stop(); RefreshHome(); };
             Closing += (s, e) =>

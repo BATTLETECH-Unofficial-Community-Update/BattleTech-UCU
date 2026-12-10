@@ -441,10 +441,14 @@ namespace ReleaseGate
             try
             {
                 string mods = Path.Combine(dest, "Mods");
-                if (!File.Exists(Path.Combine(mods, "ModTek", "lib", "ModTek.Preloader.dll")))
-                    bad.Add(link.Junction ? "ModTek can't be reached through the link: the mod pack may have been moved, renamed or uninstalled" : "Mods\\ModTek is missing");
-                // The release's own loader files: the installer updates ModSupport but leaves the root's copies alone.
                 string support = Path.Combine(dest, "ModSupport");
+                bool bundledModTek = File.Exists(Path.Combine(support, "ModTek", "lib", "ModTek.Preloader.dll"));
+                string ucuModTek = Path.Combine(mods, "ModTek");
+                if (!File.Exists(Path.Combine(ucuModTek, "lib", "ModTek.Preloader.dll")))
+                    bad.Add(link.Junction && !bundledModTek ? "ModTek can't be reached through the link: the mod pack may have been moved, renamed or uninstalled" : "Mods\\ModTek is missing");
+                else if (bundledModTek && (File.GetAttributes(ucuModTek) & FileAttributes.ReparsePoint) != 0)
+                    bad.Add("Mods\\ModTek is linked to the pack's ModTek instead of UCU's ModTek (CoreCLR)");
+                // The release's own loader files: the installer updates ModSupport but leaves the root's copies alone.
                 foreach (string f in LoaderFiles)
                 {
                     string mine = Path.Combine(dest, f), want = Path.Combine(support, f);
@@ -461,7 +465,8 @@ namespace ReleaseGate
                 }
                 // What link-mods.ps1 links: every folder of the pack's Mods but the caches and the mods the player skipped.
                 var packNames = new HashSet<string>(Directory.GetDirectories(pack).Select(Path.GetFileName)
-                    .Where(n => !CacheDirs.Contains(n, StringComparer.OrdinalIgnoreCase) && !link.Skipped.Contains(n, StringComparer.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
+                    .Where(n => !CacheDirs.Contains(n, StringComparer.OrdinalIgnoreCase) && !link.Skipped.Contains(n, StringComparer.OrdinalIgnoreCase)
+                        && (!bundledModTek || !string.Equals(n, "ModTek", StringComparison.OrdinalIgnoreCase))), StringComparer.OrdinalIgnoreCase);
                 var have = Directory.Exists(mods) ? Directory.GetDirectories(mods) : new string[0];
                 var haveNames = new HashSet<string>(have.Select(Path.GetFileName), StringComparer.OrdinalIgnoreCase);
                 List<string> added = packNames.Where(n => !haveNames.Contains(n)).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
@@ -470,8 +475,11 @@ namespace ReleaseGate
                     .Select(Path.GetFileName).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
                 if (added.Count > 0) bad.Add(added.Count + " mod(s) in the pack aren't linked: " + string.Join(", ", added.Take(5)) + (added.Count > 5 ? ", ..." : ""));
                 if (gone.Count > 0) bad.Add(gone.Count + " linked mod(s) are gone from the pack: " + string.Join(", ", gone.Take(5)) + (gone.Count > 5 ? ", ..." : ""));
-                string now = ModTekVersion(pack);
-                if (link.ModTek != null && now != null && now != link.ModTek) bad.Add("the pack's ModTek changed from " + link.ModTek + " to " + now);
+                if (!bundledModTek)
+                {
+                    string now = ModTekVersion(pack);
+                    if (link.ModTek != null && now != null && now != link.ModTek) bad.Add("the pack's ModTek changed from " + link.ModTek + " to " + now);
+                }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
             {

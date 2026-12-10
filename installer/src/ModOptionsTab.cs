@@ -1,0 +1,255 @@
+// Mod Options tab (SCOPE.md entry 16): out-of-game editor sharing ModOptions.Core discovery, author-ignore rules,
+// and JSON/INI persistence with the standalone BATTLETECH-Unofficial-Community-Update/Mod-Options mod.
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Windows.Forms;
+using ModOptions.Core;
+
+namespace ReleaseGate
+{
+    sealed partial class SetupForm
+    {
+        static readonly Font ModOptSectionFont = new Font(SystemFonts.MessageBoxFont, FontStyle.Bold);
+
+        readonly ListBox _modOptList = new ListBox { Name = "ModOptionsList", Dock = DockStyle.Fill, IntegralHeight = false };
+        readonly Button _modOptRefresh = new UcuButton(UcuButton.Look.Compact) { Name = "ModOptionsRefresh", Text = "Refresh" };
+        readonly Label _modOptHeader = new Label { Name = "ModOptionsHeader", AutoSize = true, Font = ModOptSectionFont, Margin = new Padding(3, 2, 3, 4) };
+        readonly Label _modOptInfo = Note("ModOptionsInfo");
+        readonly Panel _modOptScroll = new Panel { Name = "ModOptionsScroll", Dock = DockStyle.Fill, AutoScroll = true, BorderStyle = BorderStyle.FixedSingle, BackColor = Color.White };
+        readonly TableLayoutPanel _modOptFields = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(8) };
+        readonly Button _modOptSave = new UcuButton(UcuButton.Look.Primary) { Name = "ModOptionsSave", Text = "Save", Enabled = false };
+        readonly Button _modOptRevert = new UcuButton { Name = "ModOptionsRevert", Text = "Revert", Enabled = false };
+        readonly Label _modOptStatus = Note("ModOptionsStatus");
+        readonly ToolTip _modOptTip = new ToolTip();
+
+        List<ModOptionsManifest> _modOptManifests = new List<ModOptionsManifest>();
+        ModOptionsManifest _modOptSelected;
+        readonly Dictionary<string, object> _modOptEdits = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+
+        void BuildModOptions()
+        {
+            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(12) };
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 210));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(0, 0, 8, 0) };
+            left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            var leftTop = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, WrapContents = false, Margin = new Padding(0, 0, 0, 4) };
+            leftTop.Controls.Add(Heading("Mods"));
+            leftTop.Controls.Add(_modOptRefresh);
+            left.Controls.Add(leftTop, 0, 0);
+            left.Controls.Add(_modOptList, 0, 1);
+
+            var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+            right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            right.Controls.Add(_modOptHeader, 0, 0);
+            right.Controls.Add(_modOptInfo, 0, 1);
+
+            _modOptFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+            _modOptFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
+            _modOptScroll.Controls.Add(_modOptFields);
+            right.Controls.Add(_modOptScroll, 0, 2);
+
+            var footer = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(0, 6, 0, 0) };
+            footer.Controls.Add(_modOptSave);
+            footer.Controls.Add(_modOptRevert);
+            footer.Controls.Add(_modOptStatus);
+
+            root.Controls.Add(left, 0, 0);
+            root.Controls.Add(right, 1, 0);
+            root.Controls.Add(footer, 0, 1);
+            root.SetColumnSpan(footer, 2);
+
+            _modOptionsTab.Controls.Add(root);
+
+            _modOptRefresh.Click += (s, e) => RefreshModOptions();
+            _modOptList.SelectedIndexChanged += (s, e) => SelectModOptionIndex(_modOptList.SelectedIndex);
+            _modOptSave.Click += (s, e) => SaveModOptions();
+            _modOptRevert.Click += (s, e) => RevertModOptions();
+        }
+
+        void RefreshModOptions()
+        {
+            _modOptEdits.Clear();
+            _modOptSelected = null;
+            _modOptList.Items.Clear();
+            ClearModOptionControls();
+            _modOptSave.Enabled = _modOptRevert.Enabled = false;
+
+            string dest = CurrentInstall();
+            if (string.IsNullOrEmpty(dest) || !Directory.Exists(dest))
+            {
+                _modOptHeader.Text = "No UCU install selected";
+                Show(_modOptInfo, "Choose an installed UCU folder on the Install / Update tab first.", SystemColors.GrayText);
+                Show(_modOptStatus, "", SystemColors.ControlText);
+                return;
+            }
+
+            string modsDir = OfficialMods.ModsDir(dest);
+            string profilesDir = Path.Combine(OfficialMods.StoreDir(dest), "ModOptions", "profiles");
+            if (!Directory.Exists(profilesDir))
+                profilesDir = Path.Combine(modsDir, "ModOptions", "profiles");
+
+            _modOptManifests = ModOptionsDiscovery.ScanMods(modsDir, Directory.Exists(profilesDir) ? profilesDir : null);
+            if (_modOptManifests.Count == 0)
+            {
+                _modOptHeader.Text = "No configurable mods found";
+                Show(_modOptInfo, "Looked in " + modsDir + ".", SystemColors.GrayText);
+                Show(_modOptStatus, "", SystemColors.ControlText);
+                return;
+            }
+
+            for (int i = 0; i < _modOptManifests.Count; i++)
+                _modOptList.Items.Add(_modOptManifests[i].ModName + " (" + _modOptManifests[i].Options.Count + ")");
+
+            _modOptList.SelectedIndex = 0;
+        }
+
+        void SelectModOptionIndex(int index)
+        {
+            if (index < 0 || index >= _modOptManifests.Count) return;
+            _modOptSelected = _modOptManifests[index];
+            _modOptEdits.Clear();
+            ModOptionsStore.LoadValues(_modOptSelected);
+            _modOptHeader.Text = _modOptSelected.ModName;
+            string desc = string.IsNullOrWhiteSpace(_modOptSelected.Description) ? _modOptSelected.ModId : _modOptSelected.Description;
+            Show(_modOptInfo, desc + "  |  " + _modOptSelected.SettingsFile + " (" + _modOptSelected.SourceKind + ")", SystemColors.GrayText);
+            RebuildModOptionFields();
+            _modOptSave.Enabled = _modOptRevert.Enabled = false;
+            Show(_modOptStatus, "", SystemColors.ControlText);
+        }
+
+        void ClearModOptionControls()
+        {
+            for (int i = _modOptFields.Controls.Count - 1; i >= 0; i--)
+            {
+                Control c = _modOptFields.Controls[i];
+                _modOptFields.Controls.RemoveAt(i);
+                c.Dispose();
+            }
+        }
+
+        void RebuildModOptionFields()
+        {
+            _modOptFields.SuspendLayout();
+            ClearModOptionControls();
+            _modOptFields.RowStyles.Clear();
+            _modOptFields.RowCount = 0;
+            if (_modOptSelected == null) { _modOptFields.ResumeLayout(); return; }
+
+            string section = null;
+            for (int i = 0; i < _modOptSelected.Options.Count; i++)
+            {
+                OptionDescriptor opt = _modOptSelected.Options[i];
+                if (!string.Equals(section, opt.Section, StringComparison.Ordinal))
+                {
+                    section = opt.Section;
+                    var secLbl = new Label
+                    {
+                        Text = section ?? "General",
+                        AutoSize = true,
+                        Font = ModOptSectionFont,
+                        ForeColor = Color.FromArgb(40, 70, 110),
+                        Margin = new Padding(3, 8, 3, 2)
+                    };
+                    _modOptFields.Controls.Add(secLbl);
+                    _modOptFields.SetColumnSpan(secLbl, 2);
+                }
+
+                var lbl = new Label { Text = opt.Label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 6, 4) };
+                if (!string.IsNullOrWhiteSpace(opt.Tooltip)) _modOptTip.SetToolTip(lbl, opt.Tooltip);
+
+                Control editor = CreateOptionEditor(opt);
+                _modOptFields.Controls.Add(lbl);
+                _modOptFields.Controls.Add(editor);
+            }
+            _modOptFields.ResumeLayout();
+        }
+
+        Control CreateOptionEditor(OptionDescriptor opt)
+        {
+            object cur;
+            if (!_modOptEdits.TryGetValue(opt.Key, out cur)) cur = opt.Value;
+            if (opt.Type == OptionType.Bool)
+            {
+                var cb = new CheckBox { Checked = cur is bool && (bool)cur, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 4, 3, 4) };
+                if (!string.IsNullOrWhiteSpace(opt.Tooltip)) _modOptTip.SetToolTip(cb, opt.Tooltip);
+                cb.CheckedChanged += (s, e) => RecordModOptEdit(opt, cb.Checked);
+                return cb;
+            }
+            if (opt.Type == OptionType.Enum && opt.Choices != null && opt.Choices.Length > 0)
+            {
+                var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Margin = new Padding(3, 3, 3, 3) };
+                for (int i = 0; i < opt.Choices.Length; i++) combo.Items.Add(opt.Choices[i]);
+                string curStr = Convert.ToString(cur ?? opt.Choices[0], CultureInfo.InvariantCulture);
+                int idx = Array.FindIndex(opt.Choices, c => string.Equals(c, curStr, StringComparison.OrdinalIgnoreCase));
+                combo.SelectedIndex = idx >= 0 ? idx : 0;
+                if (!string.IsNullOrWhiteSpace(opt.Tooltip)) _modOptTip.SetToolTip(combo, opt.Tooltip);
+                combo.SelectedIndexChanged += (s, e) =>
+                {
+                    if (combo.SelectedItem != null) RecordModOptEdit(opt, combo.SelectedItem.ToString());
+                };
+                return combo;
+            }
+            var tb = new TextBox { Text = Convert.ToString(cur ?? "", CultureInfo.InvariantCulture), Dock = DockStyle.Fill, Margin = new Padding(3, 3, 3, 3) };
+            if (!string.IsNullOrWhiteSpace(opt.Tooltip)) _modOptTip.SetToolTip(tb, opt.Tooltip);
+            tb.TextChanged += (s, e) => RecordModOptEdit(opt, tb.Text);
+            return tb;
+        }
+
+        void RecordModOptEdit(OptionDescriptor opt, object value)
+        {
+            _modOptEdits[opt.Key] = value;
+            _modOptSave.Enabled = _modOptRevert.Enabled = _modOptEdits.Count > 0;
+        }
+
+        void SaveModOptions()
+        {
+            if (_modOptSelected == null || _modOptEdits.Count == 0) return;
+            try
+            {
+                var validated = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < _modOptSelected.Options.Count; i++)
+                {
+                    OptionDescriptor opt = _modOptSelected.Options[i];
+                    object raw;
+                    if (!_modOptEdits.TryGetValue(opt.Key, out raw)) continue;
+                    object coerced;
+                    string err;
+                    if (!ModOptionsStore.TryCoerceValue(raw, opt.Type, out coerced, out err))
+                    {
+                        Show(_modOptStatus, opt.Label + ": " + err, Bad);
+                        return;
+                    }
+                    validated[opt.Key] = coerced;
+                }
+                ModOptionsStore.SaveValues(_modOptSelected, validated);
+                _modOptEdits.Clear();
+                _modOptSave.Enabled = _modOptRevert.Enabled = false;
+                Show(_modOptStatus, "Saved " + validated.Count + " setting(s) to " + _modOptSelected.SettingsFile + ".", Good);
+            }
+            catch (Exception ex)
+            {
+                Show(_modOptStatus, "Couldn't save: " + ex.Message, Bad);
+            }
+        }
+
+        void RevertModOptions()
+        {
+            if (_modOptSelected == null) return;
+            _modOptEdits.Clear();
+            ModOptionsStore.LoadValues(_modOptSelected);
+            RebuildModOptionFields();
+            _modOptSave.Enabled = _modOptRevert.Enabled = false;
+            Show(_modOptStatus, "Reverted unsaved changes.", SystemColors.ControlText);
+        }
+    }
+}

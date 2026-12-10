@@ -68,6 +68,7 @@ $CacheDirs = '.modtek', '.port'
 # the installer added because there was no other ModTek: the pack's own ModTek replaces it, never the other way round.
 $OfficialDir = 'UCU Official Mods'
 $UcuModTekMarker = 'UCU-INSTALLED-MODTEK.txt'
+$ForkMarker = 'UCU-MODTEK-FORK.txt'
 $Marker = '.mod-link.json'
 # The marker's name before the rename (2026-12-09): moved to $Marker when the script starts.
 $LegacyMarker = '.bta-link.json'
@@ -196,8 +197,12 @@ $markerPath = Join-Path $Ucu $Marker
 $legacyPath = Join-Path $Ucu $LegacyMarker
 if (-not (Test-Path $markerPath) -and (Test-Path $legacyPath)) { Move-Item -LiteralPath $legacyPath $markerPath }
 $linked = Test-Path $markerPath
+# The release's ModSupport folder, and whether this is a Unity 7 CoreCLR install (bundled universal ModTek).
+$Payload = Join-Path $Ucu 'ModSupport'
+$CoreClr = Test-Path -LiteralPath (Join-Path $Payload 'ModTek\lib\ModTek.Preloader.dll')
 # The Mods folders that are UCU's own, never the pack's: kept on a link, -Copy and -Unlink, and never "someone else's".
 $ucuOwn = @($OfficialDir)
+if ($CoreClr) { $ucuOwn += 'ModTek' }
 $indexPath = Join-Path $Ucu $PlacedIndex
 if (Test-Path -LiteralPath $indexPath) { $ucuOwn += @(Get-Content -LiteralPath $indexPath | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '[\\/]' }) }
 $ucuModsDir = Join-Path $Ucu 'Mods'
@@ -215,19 +220,29 @@ if ($linked) {
 # --- unlink ---
 if ($Unlink) {
     if (-not $linked) { Fail "Nothing to remove: $Ucu was not linked by this script." }
+    if ($CoreClr) {
+        $ucuInj = Join-Path $Ucu 'Mods\ModTek\Injectors'
+        try { foreach ($f in @((Get-Content $markerPath -Raw | ConvertFrom-Json).injectors)) { if ($f) { Remove-Item -LiteralPath (Join-Path $ucuInj $f) -Force -ErrorAction SilentlyContinue } } } catch { }
+    }
     # With a ModSupport folder the installer owns the loader files (its mod support setting); with no Mods they do nothing.
     if (-not (Test-Path (Join-Path $Ucu 'ModSupport'))) {
         foreach ($f in $LoaderFiles) { Remove-Item -LiteralPath (Join-Path $Ucu $f) -Force -ErrorAction SilentlyContinue }
     }
     foreach ($d in $CopyDirs) {
         $p = Join-Path $Ucu $d
-        # Mods keeps UCU's own folders (official mods, Mech Painter); everything else the link brought goes.
+        # Mods keeps UCU's own folders (official mods, Mech Painter, and on Unity 7 UCU's ModTek); everything else the link brought goes.
         if ($d -eq 'Mods' -and (Test-Path -LiteralPath $p) -and @(Get-ChildItem -LiteralPath $p -Force | Where-Object { Is-UcuOwn $_ }).Count) {
             Get-ChildItem -LiteralPath $p -Force | Where-Object { -not (Is-UcuOwn $_) } | ForEach-Object { if ($_.PSIsContainer) { Remove-Dir $_.FullName } else { Remove-Item -LiteralPath $_.FullName -Force } }
         } else { Remove-Dir $p }
     }
     Remove-Item -LiteralPath $markerPath -Force
-    if (Test-Path -LiteralPath (Join-Path $Ucu "Mods\$OfficialDir")) {
+    $hasOff = Test-Path -LiteralPath (Join-Path $Ucu "Mods\$OfficialDir")
+    $hasCoreClrModTek = $CoreClr -and (Test-Path -LiteralPath (Join-Path $Ucu 'Mods\ModTek'))
+    if ($hasCoreClrModTek -and $hasOff) {
+        Say "`nUnlinked. The pack's mods are gone; UCU's ModTek and the official mods in Mods\$OfficialDir were kept. BTASaves and ModSaves, if any, were left in place."
+    } elseif ($hasCoreClrModTek) {
+        Say "`nUnlinked. The pack's mods are gone; UCU's ModTek in Mods\ModTek was kept. BTASaves and ModSaves, if any, were left in place."
+    } elseif ($hasOff) {
         Say "`nUnlinked. The pack's mods are gone; the official mods in Mods\$OfficialDir were kept. They need ModTek: run the installer's Update, or OK in its Official mods window, to add UCU's. BTASaves and ModSaves, if any, were left in place."
     } else {
         Say "`nUnlinked. $Ucu has no mods now. BTASaves and ModSaves, if any, were left in place."
@@ -258,11 +273,9 @@ $btaRoot = if ($btaMods -ieq $Bta) { $null } else { $Bta }
 # --- checks before anything is written ---
 # The loader files come from the install's own ModSupport folder when its release carries one (they match that release's
 # game), else from the payload folder beside this script (Beta 1 and earlier).
-$Payload = Join-Path $Ucu 'ModSupport'
 # Unity 7 (CoreCLR): the release's ModSupport bundles UCU's universal ModTek and UCU's own CoreCLR loader (no Doorstop, no
 # BattleTechPortBootstrap). The pack's Mono ModTek can't run there, so UCU's ModTek stays in Mods\ModTek and the pack's
 # own injectors are carried into it (below); the pack's ModTek folder is neither linked nor copied.
-$CoreClr = Test-Path -LiteralPath (Join-Path $Payload 'ModTek\lib\ModTek.Preloader.dll')
 if ($CoreClr) {
     $LoaderFiles = 'winhttp.dll', 'doorstop_config.ini'
     foreach ($f in $LoaderFiles) { if (-not (Test-Path (Join-Path $Payload $f))) { Fail "$Payload has no $f. Run the UCU installer with mod support ticked." } }
@@ -330,7 +343,6 @@ if ($Junction) {
     $linkedN = 0; $kept = @()
     foreach ($e in Get-ChildItem -LiteralPath $btaMods -Force) {
         if ($CacheDirs -contains $e.Name -or $Skip -contains $e.Name -or $ucuOwn -contains $e.Name) { continue }
-        if ($CoreClr -and $e.Name -eq 'ModTek') { $want['ModTek'] = $true; continue }
         $want[$e.Name] = $true
         $dst = Join-Path $ucuMods $e.Name
         if ($e.PSIsContainer) {
@@ -385,9 +397,28 @@ if ($CoreClr) {
     # UCU's ModTek: a link left by an earlier (Unity 6) run points at the pack's Mono ModTek; replace it with the bundled one.
     $ucuModTek = Join-Path $ucuMods 'ModTek'
     if (Is-Link $ucuModTek) { Remove-Link $ucuModTek }
-    if (-not (Test-Path -LiteralPath (Join-Path $ucuModTek 'lib\ModTek.Preloader.dll'))) {
+    $payloadModTek = Join-Path $Payload 'ModTek'
+    $payloadMarker = Join-Path $payloadModTek $ForkMarker
+    $haveMarker = Join-Path $ucuModTek $ForkMarker
+    $needModTek = -not (Test-Path -LiteralPath (Join-Path $ucuModTek 'lib\ModTek.Preloader.dll'))
+    if (-not $needModTek -and (Test-Path -LiteralPath $payloadMarker)) {
+        $needModTek = (-not (Test-Path -LiteralPath $haveMarker)) -or
+            ((Get-FileHash $payloadMarker -Algorithm SHA256).Hash -ne (Get-FileHash $haveMarker -Algorithm SHA256).Hash)
+    }
+    if ($needModTek) {
         Say 'Installing UCU''s ModTek ...'
-        Robo (Join-Path $Payload 'ModTek') $ucuModTek @()
+        $roboExtra = @('/IS') + $(if (Test-Path -LiteralPath (Join-Path $ucuModTek 'config.json')) { @('/XF', 'config.json') } else { @() })
+        Robo $payloadModTek $ucuModTek $roboExtra
+        # Remove stale files left in lib\ (e.g. stock ModTek 4.x DLLs) that UCU's ModTek fork does not carry.
+        $ucuLib = Join-Path $ucuModTek 'lib'
+        $payloadLib = Join-Path $payloadModTek 'lib'
+        if ((Test-Path -LiteralPath $ucuLib) -and (Test-Path -LiteralPath $payloadLib)) {
+            $libRoot = (Resolve-Path -LiteralPath $ucuLib).ProviderPath.TrimEnd('\') + '\'
+            foreach ($f in @(Get-ChildItem -LiteralPath $ucuLib -Recurse -File -Force)) {
+                $rel = $f.FullName.Substring($libRoot.Length)
+                if (-not (Test-Path -LiteralPath (Join-Path $payloadLib $rel))) { Remove-Item -LiteralPath $f.FullName -Force }
+            }
+        }
     }
     # The pack's injectors (its ModTek\Injectors) are what add fields such as CustomComponents' ccCustoms; ModTek runs only
     # the ones in its own Injectors folder. ModTek's own two stay UCU's; DisabledInjectors in UCU's mod policy belong to
@@ -428,9 +459,9 @@ foreach ($f in $LoaderFiles) {
 if (-not (Is-Bta $Ucu)) { $bad += 'Mods\ModTek\lib\ModTek.Preloader.dll' }
 if ($bad) { Fail ('These did not arrive intact: ' + ($bad -join ', ')) }
 
-# modtek: ModTek.dll's file version, so the launcher can tell a pack update from the link it made.
+# modtek: ModTek.dll's file version, so the launcher can tell a pack update from the link it made (null on CoreCLR, where UCU's ModTek runs).
 $modtekDll = Join-Path $Ucu 'Mods\ModTek\lib\ModTek.dll'
-$modtek = if (Test-Path -LiteralPath $modtekDll) { (Get-Item -LiteralPath $modtekDll).VersionInfo.FileVersion } else { $null }
+$modtek = if (-not $CoreClr -and (Test-Path -LiteralPath $modtekDll)) { (Get-Item -LiteralPath $modtekDll).VersionInfo.FileVersion } else { $null }
 @{ linkedAt = (Get-Date).ToString('s'); source = $Bta; skipped = @($Skip); saves = (-not $NoSaves) -and [bool]$btaRoot; junction = [bool]$Junction; modtek = $modtek; injectors = @($carried) } | ConvertTo-Json | Set-Content -Path $markerPath -Encoding ASCII
 
 # Link completed successfully. Use the active Mods directory, before ModTek rebuilds its cache.

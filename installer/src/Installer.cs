@@ -1232,6 +1232,12 @@ namespace ReleaseGate
                 Directory.CreateDirectory(Path.GetDirectoryName(dst));
                 File.Copy(file, dst, true);
             }
+            // lib\ is ModTek's own code: a stock 4.x ModTek's Mono.Cecil, MonoMod and 0Harmony left beside the fork's coreclr10
+            // ones stop HarmonyX at start, so only this release's files stay there.
+            string lib = Path.Combine(dstDir, "lib");
+            if (Directory.Exists(lib))
+                foreach (string f in Directory.EnumerateFiles(lib, "*", SearchOption.AllDirectories).ToList())
+                    if (!File.Exists(Path.Combine(root, "lib", f.Substring(lib.Length + 1)))) File.Delete(f);
         }
 
         public const string LauncherLogName = "ucu-launcher.log";

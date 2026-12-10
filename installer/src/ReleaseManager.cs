@@ -218,10 +218,11 @@ namespace ReleaseGate
             _assets = Box("AssetsPath"), _partGib = Box("PartSize"), _changelog = Box("ChangelogFile"), _packageToken = Box("PackageTokenFile");
         readonly TextBox _notes = new TextBox { Name = "ReleaseNotes", Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, Height = 150, AcceptsReturn = true };
         readonly CheckBox _draft = new CheckBox { Text = "Draft (publish it on GitHub when you're ready)", AutoSize = true, Checked = true },
-            _pre = new CheckBox { Text = "Pre-release", AutoSize = true };
-        readonly Label _ghNote = Note(), _assetsNote = Note();
+            _pre = new CheckBox { Text = "Pre-release", AutoSize = true },
+            _devOnly = new CheckBox { Text = "Developer only (Unity 7 pre-release)", AutoSize = true, Checked = true };
+        readonly Label _ghNote = Note(), _assetsNote = Note(), _devNote = Note();
         readonly Button _prepare = Btn("Prepare assets"), _ghCheck = Btn("Check access"), _ghTest = Btn("Test install from assets"), _upload = Btn("Upload to GitHub"),
-            _publish = Btn("Publish both releases"), _counts = Btn("Download counts"), _publishManagedRefs = Btn("Publish U7 mod references");
+            _devOnlyStep = Btn("Developer only"), _publish = Btn("Publish both releases"), _counts = Btn("Download counts"), _publishManagedRefs = Btn("Publish U7 mod references");
         readonly Label _managedRefsNote = Note();
 
         // Shared
@@ -457,9 +458,10 @@ namespace ReleaseGate
             Row(t, "Release title", _relName, null);
             Row(t, "Changelog file", _changelog, Browse(_changelog, false, "Choose PUBLIC-CHANGELOG.md (the player-facing one): the selected release's section is appended to the notes"));
             Row(t, "Notes", _notes, null);
-            Wide(t, Buttons(_draft, _pre));
+            Wide(t, Buttons(_draft, _pre, _devOnly));
             Wide(t, _ghNote);
-            Wide(t, Buttons(_ghCheck, _upload, _publish, _counts));
+            Wide(t, _devNote);
+            Wide(t, Buttons(_ghCheck, _upload, _devOnlyStep, _publish, _counts));
             Heading(t, "Private Unity 7 mod references");
             Para(t, "Publishes compile-only references from the selected CoreCLR player's root Managed folder to GitHub Packages. " +
                 "The package is versioned from the player's build label and is not added to the public release.");
@@ -481,6 +483,8 @@ namespace ReleaseGate
             _ghTest.Click += (s, e) => TestInstall(_assets.Text.Trim(), _testDest.Text.Trim().TrimEnd('\\') + "-github");
             _ghCheck.Click += (s, e) => GitHubCheck();
             _upload.Click += (s, e) => GitHubUpload();
+            _devOnlyStep.Click += (s, e) => DevOnlyStep();
+            _devOnly.CheckedChanged += (s, e) => UpdateButtons();
             _publishManagedRefs.Click += (s, e) => PublishManagedReferences();
             return page;
         }
@@ -557,7 +561,7 @@ namespace ReleaseGate
             }
             if (_notes.Text.Length == 0 || _notes.Tag as string == _notes.Text)
             {
-                _notes.Text = DefaultNotes(v, _changelog.Text.Trim());
+                _notes.Text = DefaultNotes(v, _changelog.Text.Trim(), _playerInfo != null && _playerInfo.IsCoreClr);
                 _notes.Tag = _notes.Text;
             }
         }
@@ -576,8 +580,9 @@ namespace ReleaseGate
         static string Typed(TextBox box) { return box.Text == box.Tag as string ? "" : box.Text; }
 
         // Notes open with what a player needs, then carry the selected release's CHANGELOG.md section.
-        internal static string DefaultNotes(string version, string changelogPath = null)
+        internal static string DefaultNotes(string version, string changelogPath = null, bool unity7 = false)
         {
+            if (unity7) return U7Notes(version, PublicChangelog(changelogPath));
             string text = "You need two things: the BattleTech UCU launcher (download BattleTechUCUSetup.exe below) and a Steam or GOG install of BATTLETECH. " +
                 "The launcher finds your copy and uses it to install UCU to a new folder. No changes are made to your existing BATTLETECH installation. " +
                 "To update, run the launcher again: it keeps a copy of itself in your install folder as BattleTech UCU Launcher.exe.";
@@ -592,13 +597,45 @@ namespace ReleaseGate
 
         internal const string DefaultContributor = "InternetDadCo";
 
+        const string U7NotesHeader = "**Unity 7 developer preview. UCU developers only.** This prerelease unlocks only with a UCU developer access code; Steam, GOG and player codes are refused. " +
+            "Regular launchers never offer it. Install it with `BattleTechUCUSetup-u7.exe`, which keeps its own install folder and settings apart from UCU 2.x.\r\n\r\n" +
+            "What it is: UCU built on Unity 7 with CoreCLR and the Universal Render Pipeline. It is a test build for developers, not a release for players.";
+        const string U7KnownIssues = "Known issues in the Unity 7 preview:";
+
+        /// <summary>
+        /// The notes of a Unity 7 developer preview: the preview header, the changelog's "New in &lt;version&gt; ..." subsection, then its "Known issues in the
+        /// Unity 7 preview" list. 3.x builds have no "## &lt;version&gt;" section: both blocks sit under the "## (Unreleased) 3.0.0" heading of PUBLIC-CHANGELOG.md,
+        /// where the known issues are edited once for every preview.
+        /// </summary>
+        internal static string U7Notes(string version, string changelog)
+        {
+            string v = version == null ? "" : version.Trim(), label = Checks.SafeLabel(v);
+            string[] lines = ReadChangelog(changelog);
+            Func<string, bool> news = l => v.Length > 0 && (l.StartsWith("New in " + v + " ") || l.StartsWith("New in " + label + " "));
+            return string.Join("\r\n\r\n", new[] { U7NotesHeader, ChangelogBlock(lines, news), ChangelogBlock(lines, l => l.StartsWith(U7KnownIssues)) }.Where(s => s.Length > 0));
+        }
+
+        /// <summary>The lines from the first one <paramref name="opens"/> accepts to the next "New in", Known issues or "## " line; empty when none opens.</summary>
+        static string ChangelogBlock(string[] lines, Func<string, bool> opens)
+        {
+            int start = Array.FindIndex(lines, l => opens(l)), end = start + 1;
+            if (start < 0) return "";
+            while (end < lines.Length && !lines[end].StartsWith("## ") && !lines[end].StartsWith("New in ") && !lines[end].StartsWith(U7KnownIssues)) end++;
+            return string.Join("\r\n", lines.Skip(start).Take(end - start)).Trim();
+        }
+
+        static string[] ReadChangelog(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return new string[0];
+            try { return File.ReadAllLines(path); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException) { return new string[0]; }
+        }
+
         /// <summary>The CHANGELOG.md section whose "## " heading starts with the version (or its label); empty when there is none.</summary>
         internal static string ChangelogSection(string path, string version)
         {
-            if (string.IsNullOrEmpty(path) || string.IsNullOrWhiteSpace(version)) return "";
-            string[] lines;
-            try { lines = File.ReadAllLines(path); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException) { return ""; }
+            if (string.IsNullOrWhiteSpace(version)) return "";
+            string[] lines = ReadChangelog(path);
             string v = version.Trim(), label = Checks.SafeLabel(v);
             int start = -1;
             for (int i = 0; i < lines.Length && start < 0; i++)
@@ -883,6 +920,14 @@ namespace ReleaseGate
             _ghCheck.Enabled = !_busy && repoOk && tokenOk;
             _upload.Enabled = !_busy && repoOk && tokenOk && assetsReady && _tag.Text.Trim().Length > 0 && assetsProblem == null;
             _publish.Enabled = !_busy && repoOk && tokenOk && _tag.Text.Trim().Length > 0;
+            // Unity 7 pre-releases: the unlock server hands them only to developer codes (admin.ps1 dev-only <release id>).
+            bool u7Assets = assetsReady && Gate.IsU7Package(assets) && LockOf(assets) != null, adminOk = File.Exists(DevOnlyAdmin);
+            if (!u7Assets) Show(_devNote, "", SystemColors.ControlText);
+            else if (!_devOnly.Checked) Show(_devNote, "Developer only is unticked: Publish will make this Unity 7 preview installable by Steam and GOG owners.", Warn);
+            else if (!adminOk) Show(_devNote, "keyserver\\admin.ps1 isn't beside this tool (build.ps1 -Deploy copies it): Developer only can't run.", Bad);
+            else Show(_devNote, "Unity 7 preview: Upload first, then Developer only (marks the release for developer codes; checked with the test code), then Publish. " +
+                "Publish refuses until the server refuses the test code.", Good);
+            _devOnlyStep.Enabled = !_busy && u7Assets && adminOk && _devOnly.Checked && _master.Text.Trim().Length > 0;
             _counts.Enabled = !_busy && repoOk && tokenOk;
             bool coreClrPlayer = playerOk && _playerInfo.IsCoreClr;
             bool packageTokenOk = _packageToken.Text.Trim().Length > 0 && File.Exists(_packageToken.Text.Trim());
@@ -1169,7 +1214,11 @@ namespace ReleaseGate
             Unlock.ShareOverride = null;
             byte[] got;
             try { got = Unlock.Get(lk); }
-            catch (UnlockException e) { throw new IOException("The unlock server at " + lk.Url + " didn't unlock release " + lk.Id + ": " + e.Message + " Players couldn't install it, so nothing was pushed."); }
+            catch (UnlockException e)
+            {
+                throw new IOException("The unlock server at " + lk.Url + " didn't unlock release " + lk.Id + ": " + e.Message + " Players couldn't install it, so nothing was pushed." +
+                    (e.Message.IndexOf("developer access code", StringComparison.OrdinalIgnoreCase) >= 0 ? " The release is already developer-only: run keyserver\\admin.ps1 dev-only-off " + lk.Id + ", upload again, then Developer only." : ""));
+            }
             if (!got.SequenceEqual(want))
                 throw new IOException("The unlock server at " + lk.Url + " holds a different master secret from " + masterFile + ". Players couldn't install this release, so nothing was pushed.");
             log("The unlock server at " + (Unlock.UrlOverride ?? lk.Url) + " unlocks release " + lk.Id + ".");
@@ -1453,10 +1502,97 @@ namespace ReleaseGate
         {
             GitHub main = Client(), data = DataClient();
             string tag = _tag.Text.Trim(), mainName = _repo.Text.Trim(), dataName = _dataRepo.Text.Trim();
-            if (MessageBox.Show(this, string.Format("Publish release {0} in {1} and {2}?\n\nBoth become public, and installers start installing it.", tag, dataName, mainName),
+            string assets = _assets.Text.Trim(), masterFile = _master.Text.Trim();
+            bool gate = _devOnly.Checked;
+            if (MessageBox.Show(this, string.Format("Publish release {0} in {1} and {2}?\n\nBoth become public, and installers start installing it.", tag, dataName, mainName) +
+                    (!gate && Gate.IsU7Package(assets) ? "\n\nThis Unity 7 preview is published with Developer only unticked: any Steam or GOG owner can install it." : ""),
                     Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
-            RunJob("Publishing " + tag, token => GitHubReleases.PublishBoth(main, data, mainName, dataName, tag, Log), null, null, null);
+            RunJob("Publishing " + tag, token =>
+            {
+                if (gate)
+                {
+                    string problem = U7PublishProblem(data, tag, assets, masterFile, Log);
+                    if (problem != null)
+                        throw new IOException(problem + " Press Developer only first (after Upload), or untick Developer only to publish it to everyone. Nothing was published.");
+                }
+                return GitHubReleases.PublishBoth(main, data, mainName, dataName, tag, Log);
+            }, null, null, null);
+        }
+
+        /// <summary>
+        /// Null when the release may be published: it isn't Unity 7 (the assets folder isn't a Unity 7 package and its data release carries
+        /// no package-u7.vault), or it is and the unlock server already refuses it to non-developer codes. Shared by the window and the CLI.
+        /// </summary>
+        internal static string U7PublishProblem(GitHub data, string tag, string assets, string masterFile, Action<string> log)
+        {
+            bool u7Assets = !string.IsNullOrEmpty(assets) && Gate.IsU7Package(assets);
+            if (!u7Assets)
+            {
+                var d = data.FindRelease(tag);
+                if (d == null || !GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, Gate.U7VaultName, StringComparison.OrdinalIgnoreCase))) return null;
+                return "Unity 7 preview " + tag + " can't be checked for developer-only: the assets folder isn't its package, so its release id can't be read.";
+            }
+            string problem = DevOnlyProblem(assets, masterFile ?? "");
+            if (problem != null) return "Unity 7 preview " + tag + " isn't developer-only: " + problem + ".";
+            log("Release " + tag + " is developer-only on the unlock server.");
+            return null;
+        }
+
+        /// <summary>The deployed keyserver\admin.ps1 beside this tool, which runs wrangler with the account's login. Never the repository's keyserver folder.</summary>
+        static string DevOnlyAdmin { get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "keyserver", "admin.ps1"); } }
+
+        /// <summary>
+        /// Null when the unlock server refuses the test code (keys\test-code.txt, an ordinary non-developer code) for this package's release,
+        /// which is what a dev_only row does (worker.js isDevOnly: 403 "dev-only"); else what the server did instead. Needs no new secret.
+        /// </summary>
+        internal static string DevOnlyProblem(string assets, string masterFile)
+        {
+            VaultLock lk = LockOf(assets);
+            if (lk == null) return "the package has no unlock server release id";
+            string codeFile = masterFile.Length == 0 ? "" : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(masterFile)), "test-code.txt");
+            if (!File.Exists(codeFile)) return "there's no test code to ask the server with (choose the master secret file; test-code.txt sits beside it)";
+            // Asked directly: Unlock.Get caches each share per release and code, so after CheckServer's unlock it would never ask again.
+            var body = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "release", lk.Id }, { "code", Unlock.Normalize(Unlock.ReadFile(codeFile)) }, { "installer", "release-manager" } }));
+            var req = (HttpWebRequest)WebRequest.Create((Unlock.UrlOverride ?? lk.Url).TrimEnd('/') + "/v1/unlock");
+            req.Method = "POST"; req.ContentType = "application/json"; req.UserAgent = "BattleTechUCU-ReleaseManager"; req.Timeout = 30000;
+            try
+            {
+                using (Stream s = req.GetRequestStream()) s.Write(body, 0, body.Length);
+                using (var resp = (HttpWebResponse)req.GetResponse()) return "the unlock server still unlocks release " + lk.Id + " for the test code (no dev_only row)";
+            }
+            catch (WebException e) when (e.Response is HttpWebResponse)
+            {
+                using (var resp = (HttpWebResponse)e.Response)
+                using (var rd = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    string text = rd.ReadToEnd();
+                    Dictionary<string, object> answer = null;
+                    try { answer = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(text); } catch (ArgumentException) { } catch (InvalidOperationException) { }
+                    object error;
+                    return answer != null && answer.TryGetValue("error", out error) && "dev-only".Equals(error) ? null : "the unlock server answered " + (int)resp.StatusCode + ": " + text;
+                }
+            }
+            catch (WebException e) { return "the unlock server can't be reached (" + e.Message + ")"; }
+        }
+
+        /// <summary>Runs keyserver\admin.ps1 dev-only &lt;release id&gt; (hidden window, output to the log), then checks the server refuses the test code.</summary>
+        void DevOnlyStep()
+        {
+            string assets = Path.GetFullPath(_assets.Text.Trim()), masterFile = _master.Text.Trim(), admin = DevOnlyAdmin;
+            VaultLock lk = LockOf(assets);
+            if (lk == null) { MessageBox.Show(this, "The assets folder holds no locked package: nothing to mark.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (MessageBox.Show(this, "Mark release " + lk.Id + " developer-only on the unlock server?\n\nOnly developer access codes will unlock it. Upload first: " +
+                    "once marked, Upload can no longer unlock it with the master secret (admin.ps1 dev-only-off lifts it).", Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            RunJob("Developer only " + lk.Id, token =>
+            {
+                int code = RunProcess("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File " + Checks.Quote(admin) + " dev-only " + lk.Id, null, token, Log);
+                if (code != 0) throw new IOException("admin.ps1 dev-only exited " + code + " (see the lines above; wrangler needs its Cloudflare login in " + Path.GetDirectoryName(admin) + ").");
+                string problem = DevOnlyProblem(assets, masterFile);
+                if (problem != null) throw new IOException("admin.ps1 ran, but " + problem + ".");
+                return "Release " + lk.Id + " is developer-only: the unlock server refuses the test code. Publish when ready.";
+            }, null, null, null);
         }
 
         void GitHubUpload()
@@ -1503,6 +1639,7 @@ namespace ReleaseGate
             var sent = new long[1];
             string current = "";
             string masterFile = _master.Text.Trim();
+            bool devNext = u7 && _devOnly.Checked;
             string dataBody = "Package data for " + name + ". Players: download " + setupName + " from https://github.com/" + mainName + "/releases instead; " +
                 "it downloads these files itself.";
             RunJob("Uploading to GitHub " + tag, token =>
@@ -1530,7 +1667,7 @@ namespace ReleaseGate
                 }
                 bool drafts = true.Equals(d["draft"]) || true.Equals(m["draft"]);
                 return string.Format("{0} uploaded, {1} already there. {2}", uploaded, skipped,
-                    drafts ? "Drafts: press Publish both releases to make them public." : "Both releases are live.") + " " + m["html_url"];
+                    devNext ? "Next: press Developer only, then Publish both releases." : drafts ? "Drafts: press Publish both releases to make them public." : "Both releases are live.") + " " + m["html_url"];
             },
             () => total == 0 ? 0 : (double)Interlocked.Read(ref sent[0]) / total,
             () => string.Format("Uploading {0}... {1:F2} of {2:F2} GiB", current, Interlocked.Read(ref sent[0]) / 1073741824.0, total / 1073741824.0), null);

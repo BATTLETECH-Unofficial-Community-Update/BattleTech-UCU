@@ -8,6 +8,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using ModOptions.Core;
 
 namespace ReleaseGate
@@ -21,6 +22,9 @@ namespace ReleaseGate
         readonly StackPanel _modOptFields = new StackPanel { Spacing = 6, Margin = new Thickness(8) };
         readonly Button _modOptSave = Primary("Save");
         readonly Button _modOptRevert = new Button { Content = "Revert", IsEnabled = false };
+        readonly Button _modOptDefaults = new Button { Content = "Mod defaults", IsEnabled = false };
+        readonly Button _modOptResetAll = new Button { Content = "Reset all mods", IsEnabled = false };
+        bool _modOptResetAllArmed;
         readonly TextBlock _modOptStatus = Note();
 
         List<ModOptionsManifest> _modOptManifests = new List<ModOptionsManifest>();
@@ -39,7 +43,7 @@ namespace ReleaseGate
             };
 
             var left = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 6 };
-            var leftTop = Row(Heading("Mods"), _modOptRefresh);
+            var leftTop = Row(Heading("Mods"), _modOptRefresh, _modOptResetAll);
             leftTop.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetRow(_modOptList, 1);
             left.Children.Add(leftTop);
@@ -59,7 +63,7 @@ namespace ReleaseGate
             right.Children.Add(scroll);
             Grid.SetColumn(right, 1);
 
-            var footer = Row(_modOptSave, _modOptRevert, _modOptStatus);
+            var footer = Row(_modOptSave, _modOptRevert, _modOptDefaults, _modOptStatus);
             _modOptStatus.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetRow(footer, 1);
             Grid.SetColumnSpan(footer, 2);
@@ -72,6 +76,8 @@ namespace ReleaseGate
             _modOptList.SelectionChanged += (s, e) => SelectModOptionIndex(_modOptList.SelectedIndex);
             _modOptSave.Click += (s, e) => SaveModOptions();
             _modOptRevert.Click += (s, e) => RevertModOptions();
+            _modOptDefaults.Click += (s, e) => StageModOptionDefaults();
+            _modOptResetAll.Click += (s, e) => ResetAllModOptions();
 
             return root;
         }
@@ -82,7 +88,8 @@ namespace ReleaseGate
             _modOptSelected = null;
             _modOptList.Items.Clear();
             _modOptFields.Children.Clear();
-            _modOptSave.IsEnabled = _modOptRevert.IsEnabled = false;
+            _modOptSave.IsEnabled = _modOptRevert.IsEnabled = _modOptDefaults.IsEnabled = _modOptResetAll.IsEnabled = false;
+            DisarmResetAll();
 
             string dest = CurrentInstall();
             if (string.IsNullOrEmpty(dest) || !Directory.Exists(dest))
@@ -107,6 +114,7 @@ namespace ReleaseGate
                 return;
             }
 
+            _modOptResetAll.IsEnabled = true;
             for (int i = 0; i < _modOptManifests.Count; i++)
                 _modOptList.Items.Add(_modOptManifests[i].ModName + " (" + _modOptManifests[i].Options.Count + ")");
 
@@ -124,6 +132,7 @@ namespace ReleaseGate
             Show(_modOptInfo, desc + "  |  " + _modOptSelected.SettingsFile + " (" + _modOptSelected.SourceKind + ")", Plain);
             RebuildModOptionFields();
             _modOptSave.IsEnabled = _modOptRevert.IsEnabled = false;
+            _modOptDefaults.IsEnabled = true;
             Show(_modOptStatus, "", Plain);
         }
 
@@ -235,6 +244,63 @@ namespace ReleaseGate
             RebuildModOptionFields();
             _modOptSave.IsEnabled = _modOptRevert.IsEnabled = false;
             Show(_modOptStatus, "Reverted unsaved changes.", Plain);
+        }
+
+        // Fills the selected mod's defaults in as unsaved edits, so Save writes them and Revert drops them.
+        void StageModOptionDefaults()
+        {
+            if (_modOptSelected == null) return;
+            Dictionary<string, object> defaults = ModOptionsDefaults.GetResetChanges(_modOptSelected);
+            _modOptEdits.Clear();
+            foreach (var kv in defaults) _modOptEdits[kv.Key] = kv.Value;
+            RebuildModOptionFields();
+            _modOptSave.IsEnabled = _modOptRevert.IsEnabled = _modOptEdits.Count > 0;
+            Show(_modOptStatus, defaults.Count == 0
+                ? "Already at this mod's defaults."
+                : "Set " + defaults.Count + " option(s) to default. Save to keep them or Revert to undo.", Plain);
+        }
+
+        // First click arms the button for five seconds; a second click saves every mod's defaults.
+        void ResetAllModOptions()
+        {
+            if (_modOptManifests.Count == 0) return;
+            if (!_modOptResetAllArmed)
+            {
+                _modOptResetAllArmed = true;
+                Show(_modOptStatus, "Restores default values for all mods. Click 'Reset all mods' again to confirm.", Bad);
+                DispatcherTimer.RunOnce(DisarmResetAll, TimeSpan.FromSeconds(5));
+                return;
+            }
+            DisarmResetAll();
+
+            int mods = 0, settings = 0;
+            var failed = new List<string>();
+            for (int i = 0; i < _modOptManifests.Count; i++)
+            {
+                ModOptionsManifest m = _modOptManifests[i];
+                try
+                {
+                    ModOptionsStore.LoadValues(m);
+                    int n = ModOptionsStore.ResetToDefaults(m).Count;
+                    if (n > 0) { mods++; settings += n; }
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+                {
+                    failed.Add(m.ModName);
+                }
+            }
+
+            _modOptEdits.Clear();
+            RebuildModOptionFields();
+            _modOptSave.IsEnabled = _modOptRevert.IsEnabled = false;
+            string msg = mods == 0 ? "All mods are already at their defaults." : "Reset " + settings + " setting(s) across " + mods + " mod(s).";
+            if (failed.Count > 0) msg += " Couldn't save: " + string.Join(", ", failed) + ".";
+            Show(_modOptStatus, msg, failed.Count > 0 ? Bad : Good);
+        }
+
+        void DisarmResetAll()
+        {
+            _modOptResetAllArmed = false;
         }
     }
 }

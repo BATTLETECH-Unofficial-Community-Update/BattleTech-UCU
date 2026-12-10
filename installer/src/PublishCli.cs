@@ -12,6 +12,8 @@
 //   verify  --assets <dir> --repo <owner/name> [--data-repo <owner/name>] --token <file> --tag <tag>
 //           every asset of both releases against the local file: name, size, GitHub's sha256 digest (all sizes)
 //   publish --repo <owner/name> [--data-repo <owner/name>] --token <file> --tag <tag> [--no-prune]
+//           [--assets <dir> --master-secret <file> | --public]: a Unity 7 release is refused until the unlock server keeps it
+//           developer-only (keyserverdmin.ps1 dev-only after upload); --public publishes it to everyone instead
 //           also prunes: the data repository keeps the data parts of its newest 6 published releases (the maintainer, 2026-11-15; 10 until 2026-11-26)
 //   prune   [--data-repo <owner/name>] --token <file> [--keep 6] [--dry-run]
 // Tests point the API at a local stand-in with BTUCU_GITHUB_API=http://127.0.0.1:<port>/repos/ (test/github-standin.py).
@@ -53,7 +55,7 @@ namespace ReleaseGate
                 for (int i = 1; i < a.Length; i++)
                 {
                     if (!a[i].StartsWith("--")) throw new ArgumentException("Unexpected " + a[i]);
-                    if (a[i] == "--no-draft" || a[i] == "--no-prune" || a[i] == "--dry-run" || a[i] == "--prerelease") { flags.Add(a[i]); continue; }
+                    if (a[i] == "--no-draft" || a[i] == "--no-prune" || a[i] == "--dry-run" || a[i] == "--prerelease" || a[i] == "--public") { flags.Add(a[i]); continue; }
                     if (i + 1 >= a.Length) throw new ArgumentException("Missing value for " + a[i]);
                     o[a[i]] = a[++i];
                 }
@@ -72,7 +74,7 @@ namespace ReleaseGate
                     case "upload":
                         Console.WriteLine(Upload(need("--assets"), need("--repo"), opt("--data-repo", dataDefault), need("--token"), need("--master-secret"), need("--tag"),
                             need("--name"), o.ContainsKey("--notes") ? File.ReadAllText(need("--notes")) : platform == "mac"
-                                ? MacDefaultNotes(need("--label"), opt("--changelog", null)) : ManagerForm.DefaultNotes(need("--label"), opt("--changelog", null)), !flags.Contains("--no-draft"),
+                                ? MacDefaultNotes(need("--label"), opt("--changelog", null)) : ManagerForm.DefaultNotes(need("--label"), opt("--changelog", null), Gate.IsU7Package(need("--assets"))), !flags.Contains("--no-draft"),
                             platform == "mac", flags.Contains("--prerelease"), log));
                         break;
                     case "verify":
@@ -82,6 +84,12 @@ namespace ReleaseGate
                     case "publish":
                         string main = need("--repo"), data = opt("--data-repo", dataDefault);
                         CheckDataRepo(data, platform == "mac");
+                        if (!flags.Contains("--public"))
+                        {
+                            string devOnly = ManagerForm.U7PublishProblem(new GitHub(data, need("--token")), need("--tag"), opt("--assets", null), opt("--master-secret", null), log);
+                            if (devOnly != null)
+                                throw new IOException(devOnly + " Run keyserver\\admin.ps1 dev-only <release id> after upload and pass --assets and --master-secret, or pass --public to publish it to everyone. Nothing was published.");
+                        }
                         Console.WriteLine(GitHubReleases.PublishBoth(new GitHub(main, need("--token")), new GitHub(data, need("--token")), main, data, need("--tag"), log, !flags.Contains("--no-prune"), platform == "mac"));
                         break;
                     case "prune":

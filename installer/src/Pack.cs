@@ -179,6 +179,9 @@ namespace ReleaseGate
             "winhttp.dll", "doorstop_config.ini", "BattleTechPortBootstrap.dll", "doorstop_config.off.ini", ".doorstop_version",
             // Probe left in full-6 by the visual track's build checks.
             "VisualBuildProbe.dll" };
+        // Unity's own "<name>_BackUpThisFolder_ButDontShipItWithYourGame" folder at the player root (a Unity 7 build writes
+        // BattleTech_BackUpThisFolder_ButDontShipItWithYourGame/); Unity says not to ship it (3.0.0-12A's first pack carried it).
+        const string UnityBackUpSuffix = "_BackUpThisFolder_ButDontShipItWithYourGame";
         // Present in a dev retail folder but not in Steam's depot, so they can't be copied from a user's install.
         static readonly string[] NeverFromRetail = { "steam_appid.txt" };
         // HBS's settings and logger overrides, which players and mod installers edit in retail (GitHub issue 40: BEX turns
@@ -346,6 +349,8 @@ namespace ReleaseGate
             if (Gate.Platform != null && (Layout.IsMacJunk(rel) || rel.StartsWith(Layout.Mac.AssetsSkip + "/", StringComparison.OrdinalIgnoreCase))) return false;
 #endif
             if (rel.StartsWith("ModSupport/", StringComparison.OrdinalIgnoreCase)) return true;
+            int slash = rel.IndexOf('/');
+            if (slash > 0 && rel.Substring(0, slash).EndsWith(UnityBackUpSuffix, StringComparison.OrdinalIgnoreCase)) return false;
             if (SkipDirs.Any(d => rel.StartsWith(d + "/", StringComparison.OrdinalIgnoreCase))) return false;
             return !SkipFiles.Contains(Path.GetFileName(rel), StringComparer.OrdinalIgnoreCase);
         }

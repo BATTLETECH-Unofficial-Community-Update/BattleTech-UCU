@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace ModOptions.Core
@@ -22,6 +23,8 @@ namespace ModOptions.Core
         public string Section { get; set; }
         public OptionType Type { get; set; }
         public object DefaultValue { get; set; }
+        /// <summary>True when an author or profile descriptor supplied "default"; otherwise the default comes from the snapshot in ModOptionsDefaults.</summary>
+        public bool HasDeclaredDefault { get; set; }
         public object Value { get; set; }
         public string[] Choices { get; set; }
         public ApplyMode ApplyMode { get; set; }
@@ -42,6 +45,8 @@ namespace ModOptions.Core
         public HashSet<string> IgnoreKeys { get; private set; }
         public List<OptionDescriptor> Options { get; private set; }
         public string SourceKind { get; set; }     // "author", "profile", "auto"
+        public string ModVersion { get; set; }     // mod.json "Version"
+        public string DefaultsFile { get; set; }   // <Mods>/.modoptions/defaults/<ModId>.json, set by ScanMods
 
         public ModOptionsManifest()
         {
@@ -487,6 +492,7 @@ namespace ModOptions.Core
                 if (manifest == null || manifest.IgnoreAll || manifest.Options.Count == 0 || !seenIds.Add(manifest.ModId))
                     continue;
                 ModOptionsStore.LoadValues(manifest);
+                ModOptionsDefaults.Track(manifest, modsDir);
                 results.Add(manifest);
             }
 
@@ -525,6 +531,7 @@ namespace ModOptions.Core
                 ModId = modId,
                 ModName = modId,
                 Description = modJson != null ? modJson.GetString("Description") : null,
+                ModVersion = modJson != null ? modJson.GetString("Version") : null,
                 ModFolder = modFolder
             };
 
@@ -725,7 +732,7 @@ namespace ModOptions.Core
                 }
 
                 object defVal;
-                d.TryGetValue("default", out defVal);
+                bool hasDefault = d.TryGetValue("default", out defVal) && defVal != null;
                 manifest.Options.Add(new OptionDescriptor
                 {
                     Key = key,
@@ -734,6 +741,7 @@ namespace ModOptions.Core
                     Section = d.GetString("section") ?? SectionFromKey(key),
                     Type = type,
                     DefaultValue = defVal,
+                    HasDeclaredDefault = hasDefault,
                     Value = defVal,
                     Choices = choices,
                     ApplyMode = ParseApplyMode(d.GetString("applyMode")),
@@ -882,7 +890,7 @@ namespace ModOptions.Core
             return sb.ToString();
         }
 
-        private static string SanitizeFileName(string name)
+        internal static string SanitizeFileName(string name)
         {
             if (string.IsNullOrEmpty(name)) return "mod";
             char[] invalid = Path.GetInvalidFileNameChars();
@@ -981,6 +989,15 @@ namespace ModOptions.Core
                 if (changes.TryGetValue(opt.Key, out newVal))
                     opt.Value = CoerceValue(newVal, opt.Type, opt.DefaultValue);
             }
+            ModOptionsDefaults.RecordSave(manifest);
+        }
+
+        /// <summary>Saves every option of the mod back to its default. Returns the changes written (empty if already at defaults).</summary>
+        public static Dictionary<string, object> ResetToDefaults(ModOptionsManifest manifest)
+        {
+            Dictionary<string, object> changes = ModOptionsDefaults.GetResetChanges(manifest);
+            if (changes.Count > 0) SaveValues(manifest, changes);
+            return changes;
         }
 
         public static bool TryCoerceValue(object raw, OptionType type, out object coerced, out string error)
@@ -1065,7 +1082,7 @@ namespace ModOptions.Core
             return cur;
         }
 
-        private static void WriteAtomicUtf8(string path, string content)
+        internal static void WriteAtomicUtf8(string path, string content)
         {
             string dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
@@ -1078,6 +1095,123 @@ namespace ModOptions.Core
                 { File.Delete(path); }
             }
             File.Move(tmp, path);
+        }
+    }
+
+    /// <summary>
+    /// Keeps each mod's original setting values in &lt;Mods&gt;/.modoptions/defaults/&lt;ModId&gt;.json, so that options without an
+    /// author- or profile-declared "default" (auto-discovered settings) can still be reset. The snapshot is taken the first
+    /// time Mod Options sees a mod, before anything is saved. When the mod's version changes and its settings file no longer
+    /// matches what Mod Options last wrote, the update shipped a new file, so the snapshot is taken again.
+    /// </summary>
+    public static class ModOptionsDefaults
+    {
+        public const string FolderName = ".modoptions";
+
+        public static string DefaultsDir(string modsDir)
+        {
+            return string.IsNullOrEmpty(modsDir) ? null : Path.Combine(Path.Combine(modsDir, FolderName), "defaults");
+        }
+
+        /// <summary>Loads (or first creates) the mod's default snapshot and fills DefaultValue for options without a declared default.</summary>
+        public static void Track(ModOptionsManifest manifest, string modsDir)
+        {
+            string dir = DefaultsDir(modsDir);
+            if (manifest == null || dir == null || string.IsNullOrEmpty(manifest.ModId)) return;
+            manifest.DefaultsFile = Path.Combine(dir, ModOptionsDiscovery.SanitizeFileName(manifest.ModId) + ".json");
+
+            string settingsHash = HashSettingsFile(manifest);
+            JsonObject snap = ModOptionsDiscovery.TryParseJsonFile(manifest.DefaultsFile);
+            JsonObject values = snap != null ? snap.GetObject("values") : null;
+            bool dirty = false;
+            if (values == null || !string.Equals(snap.GetString("settingsFile"), manifest.SettingsFile, StringComparison.OrdinalIgnoreCase))
+            {
+                values = new JsonObject();
+                dirty = true;
+            }
+            else if (!string.Equals(snap.GetString("modVersion") ?? "", manifest.ModVersion ?? "", StringComparison.Ordinal))
+            {
+                if (!string.Equals(snap.GetString("settingsHash"), settingsHash, StringComparison.Ordinal))
+                    values = new JsonObject();
+                dirty = true;
+            }
+
+            for (int i = 0; i < manifest.Options.Count; i++)
+            {
+                OptionDescriptor opt = manifest.Options[i];
+                object stored;
+                if (!values.TryGetValue(opt.Key, out stored))
+                {
+                    if (opt.Value == null) continue;
+                    stored = opt.Value;
+                    values.Set(opt.Key, stored);
+                    dirty = true;
+                }
+                if (!opt.HasDeclaredDefault && stored != null)
+                    opt.DefaultValue = ModOptionsStore.CoerceValue(stored, opt.Type, opt.Value);
+            }
+
+            if (dirty) Write(manifest, values, settingsHash);
+        }
+
+        /// <summary>Called after Mod Options writes a mod's settings file, so a later mod update can tell whether it replaced that file.</summary>
+        public static void RecordSave(ModOptionsManifest manifest)
+        {
+            if (manifest == null || string.IsNullOrEmpty(manifest.DefaultsFile)) return;
+            JsonObject snap = ModOptionsDiscovery.TryParseJsonFile(manifest.DefaultsFile);
+            JsonObject values = snap != null ? snap.GetObject("values") : null;
+            if (values != null) Write(manifest, values, HashSettingsFile(manifest));
+        }
+
+        /// <summary>The options whose current value differs from their default, mapped to that default. Options with no known default are left out.</summary>
+        public static Dictionary<string, object> GetResetChanges(ModOptionsManifest manifest)
+        {
+            var changes = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            if (manifest == null) return changes;
+            for (int i = 0; i < manifest.Options.Count; i++)
+            {
+                OptionDescriptor opt = manifest.Options[i];
+                object def;
+                string err;
+                if (opt.DefaultValue == null || !ModOptionsStore.TryCoerceValue(opt.DefaultValue, opt.Type, out def, out err)) continue;
+                object cur;
+                if (opt.Value != null && ModOptionsStore.TryCoerceValue(opt.Value, opt.Type, out cur, out err) && Equals(cur, def)) continue;
+                changes[opt.Key] = def;
+            }
+            return changes;
+        }
+
+        private static void Write(ModOptionsManifest manifest, JsonObject values, string settingsHash)
+        {
+            var snap = new JsonObject();
+            snap.Set("modId", manifest.ModId);
+            snap.Set("modVersion", manifest.ModVersion ?? "");
+            snap.Set("settingsFile", manifest.SettingsFile ?? "");
+            snap.Set("settingsHash", settingsHash);
+            snap.Set("values", values);
+            try
+            {
+                ModOptionsStore.WriteAtomicUtf8(manifest.DefaultsFile, MiniJson.Serialize(snap));
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                // Read-only install: options without a declared default keep the value they loaded with.
+            }
+        }
+
+        private static string HashSettingsFile(ModOptionsManifest manifest)
+        {
+            string path = manifest.SettingsFullPath;
+            try
+            {
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return "";
+                using (SHA256 sha = SHA256.Create())
+                    return BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-", "");
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return "";
+            }
         }
     }
 }

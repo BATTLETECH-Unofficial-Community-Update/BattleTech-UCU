@@ -1,7 +1,8 @@
-// The launcher's tabs around the Install tab (SetupForm.cs): Home (version, update check, Play), Mods (mod support and a
-// linked mod pack: BTA, RogueTech, BEX:T, Hyades Rim or another ModTek v4 pack), Settings (how the game starts, update check) and Tools
-// (verify, folders, shortcuts, reporting a problem). Every tab works on the install named in the Install tab's
-// "Install to" box: the folder this exe sits in for the launcher copy, otherwise the last install the launcher managed.
+// The launcher's tabs for an installed copy: Home (version, update, Play), Mods (mod support and a linked mod pack: BTA,
+// RogueTech, BEX:T, Hyades Rim or another ModTek v4 pack), Settings (how the game starts, update check) and Tools (verify,
+// repair, another folder, folders, shortcuts, reporting a problem). Installing and updating run in the step flow
+// (InstallWizard.cs). Every tab works on the install named in its "Install to" box: the folder this exe sits in for the
+// launcher copy, otherwise the last install the launcher managed.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -18,7 +19,6 @@ namespace ReleaseGate
 
         readonly TabControl _tabs = new TabControl { Name = "Tabs", Dock = DockStyle.Top, Size = new Size(660, 430) };
         readonly TabPage _homeTab = new TabPage("Home") { Name = "HomeTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
-        readonly TabPage _installTab = new TabPage("Install / Update") { Name = "InstallTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
         readonly TabPage _modsTab = new TabPage("Mods") { Name = "ModsTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
         readonly TabPage _modOptionsTab = new TabPage("Mod Options") { Name = "ModOptionsTab", UseVisualStyleBackColor = false, BackColor = PageColor };
         readonly TabPage _settingsTab = new TabPage("Settings") { Name = "SettingsTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
@@ -58,6 +58,8 @@ namespace ReleaseGate
         readonly Button _packLink = new UcuButton { Name = "PackLink", Text = "Link pack" };
         readonly Button _packUnlink = new UcuButton { Name = "PackUnlink", Text = "Unlink" };
         readonly Label _packState = Note("PackState");
+        // The pack's choices, which the install flow's mod pack step borrows (InstallWizard.cs BorrowPack).
+        readonly TableLayoutPanel _packPanel = new TableLayoutPanel { Name = "PackPanel", ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
 
         // Settings
         readonly ComboBox _api = new ComboBox { Name = "GraphicsApi", AccessibleName = "Graphics API", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
@@ -80,20 +82,20 @@ namespace ReleaseGate
         byte[] _newLauncher;        // a newer published launcher, downloaded and checked; null when there is none
         int _homeId;
         bool _loadingSettings;
+        bool _updateAvailable;      // Home knows of a newer release than the installed one
 
         static readonly int[] AiThinkingValues = { 30, 20 };
         static readonly string[] DlssValues = { LauncherSettings.DlssOff, LauncherSettings.DlssDlaa };
         static readonly string[] ApiValues = { LauncherSettings.D3D12, LauncherSettings.D3D11 };
 
-        TabControl BuildTabs(TableLayoutPanel install)
+        TabControl BuildTabs()
         {
-            _installTab.Controls.Add(install);
             BuildHome();
             BuildMods();
             BuildModOptions();
             BuildSettings();
             BuildTools();
-            _tabs.TabPages.AddRange(new[] { _homeTab, _installTab, _modsTab, _modOptionsTab, _settingsTab, _toolsTab });
+            _tabs.TabPages.AddRange(new[] { _homeTab, _modsTab, _modOptionsTab, _settingsTab, _toolsTab });
             _homeSettle.Tick += (s, e) => { _homeSettle.Stop(); RefreshHome(); };
             _tabs.SelectedIndexChanged += (s, e) =>
             {
@@ -105,8 +107,9 @@ namespace ReleaseGate
 
         static TableLayoutPanel Page(TabPage page)
         {
+            // The first column takes what the window leaves, so nothing on a tab reaches past its right edge at any width or DPI.
             var t = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(14) };
-            t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 480));
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             page.Controls.Add(t);
             return t;
@@ -174,7 +177,8 @@ namespace ReleaseGate
             _play.Enabled = installed && !_installing;
             if (!installed)
             {
-                Show(_homeInstall, dest == null ? "No install folder chosen." : "UCU isn't installed in " + dest + " yet. Use the Install / Update tab.", SystemColors.ControlText);
+                Show(_homeInstall, dest == null ? "No install folder chosen." : "UCU isn't installed in " + dest + " yet. Install sets it up.", SystemColors.ControlText);
+                _homeUpdate.Text = "Install";
                 Show(_homeVersion, "", Good);
                 Show(_homeMods, "", Good);
             }
@@ -203,6 +207,7 @@ namespace ReleaseGate
             if (installed != null) Show(_homeVersion, "Installed version: " + installed, SystemColors.ControlText);
             string latest = Installer.Remote != null ? Installer.Remote.Version : _latest != null ? _latest.Version : null;
             _homeNotes.Enabled = latest != null;
+            _updateAvailable = false;
             if (latest == null)
             {
                 Show(_homeLatest, _latestProblem ?? "Not checked yet.", _latestProblem != null ? Bad : SystemColors.ControlText);
@@ -220,8 +225,9 @@ namespace ReleaseGate
             }
             else
             {
-                Show(_homeLatest, "Release " + latest + " is available. Update installs only the files that changed.", Bad);
-                _homeUpdate.Text = "Update";
+                Show(_homeLatest, "Release " + latest + " is available. Update downloads only the files that changed.", Bad);
+                _homeUpdate.Text = "Update now";
+                _updateAvailable = true;
             }
         }
 
@@ -287,13 +293,15 @@ namespace ReleaseGate
             Close();
         }
 
-        /// <summary>Update (or install, or repair): reads the release's package and hands over to the Install tab.</summary>
+        /// <summary>
+        /// Home's one update button: with no install it starts the install flow; with a newer release known it updates in place
+        /// (InstallWizard.cs StartUpdate); otherwise it checks for one.
+        /// </summary>
         void HomeUpdate()
         {
-            _tabs.SelectedTab = _installTab;
-            if (_opening) return;
-            if (Installer.Remote == null) OpenRemote(_source);
-            else QueueCheck();
+            if (!Launcher.IsInstall(CurrentInstall())) ShowWizardFresh();
+            else if (_updateAvailable) StartUpdate(false);
+            else CheckLatest();
         }
 
         void Play()
@@ -313,7 +321,7 @@ namespace ReleaseGate
             {
                 DialogResult r = MessageBox.Show(this, "The last install or update of this folder didn't finish, so it may mix files of two versions and graphics or saves may go wrong.\n\nRepair it now? No starts the game as it is.",
                     Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
-                if (r == DialogResult.Yes) HomeUpdate();
+                if (r == DialogResult.Yes) StartUpdate(true);
                 if (r != DialogResult.No) return;
             }
             var link = Launcher.LinkProblems(dest);
@@ -358,14 +366,19 @@ namespace ReleaseGate
                 Text = "Uses a mod pack you already installed for retail BATTLETECH. The pack's own install stays as it is; UCU links or copies its Mods folder.",
             };
             Span(t, intro);
-            Span(t, Row(_packBta, _packRt, _packBex, _packHr, _packOther));
-            t.Controls.Add(_packFolder);
-            t.Controls.Add(_packBrowse);
-            Span(t, _packNote);
+            _packPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _packPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            Span(_packPanel, Row(_packBta, _packRt, _packBex, _packHr, _packOther));
+            _packPanel.Controls.Add(_packFolder);
+            _packPanel.Controls.Add(_packBrowse);
+            Span(_packPanel, _packNote);
             var mode = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Margin = new Padding(0, 0, 0, 4) };
             mode.Controls.AddRange(new Control[] { _packJunction, _packCopy });
-            Span(t, mode);
-            Span(t, _packSaves);
+            Span(_packPanel, mode);
+            Span(_packPanel, _packSaves);
+            _packSlot = Slot("PackSlot");
+            _packSlot.Controls.Add(_packPanel);
+            Span(t, _packSlot);
             Span(t, _combatSaves);
             Span(t, _combatSavesNote);
             Span(t, Row(_packLink, _packUnlink));
@@ -434,7 +447,7 @@ namespace ReleaseGate
             _combatSaves.Checked = combatSavesEnabled;
             _settings.CombatSavesEnabled = combatSavesEnabled;
             _loadingSettings = false;
-            if (!installed) Show(_modsNote, "Install UCU first; the choice here is then applied to it. Until then it is the Install tab's setting.", SystemColors.ControlText);
+            if (!installed) Show(_modsNote, "Install UCU first; the choice here is then applied to it. Until then it is the install steps' setting.", SystemColors.ControlText);
             else if (!hasSupport) Show(_modsNote, "This release has no ModSupport folder, so mod support can't be turned on here.", Bad);
             else Show(_modsNote, "Takes effect the next time the game starts.", SystemColors.ControlText);
             _combatSaves.Enabled = installed && hasSupport && Installer.ModsWanted(dest) && !_installing;
@@ -456,12 +469,20 @@ namespace ReleaseGate
             string dest = CurrentInstall();
             bool installed = Launcher.IsInstall(dest);
             bool script = installed && Launcher.CanLink(dest);
-            string folder = _packFolder.Text.Trim().Trim('"');
-            bool folderOk = folder.Length == 0 ? PackKind() == Launcher.PackBta : Launcher.IsModTekPack(folder);
-            _packLink.Enabled = script && folderOk && !_installing;
+            _packLink.Enabled = PackReady();
             _packUnlink.Enabled = script && Launcher.ReadLink(dest) != null && !_installing;
             _modsOn.Enabled = !_installing;
             if (installed && !script) Show(_packState, "This install has no ModSupport loader files; update UCU to link a pack.", Bad);
+            if (_wizard.Visible && _step == Step.ModPack) ShowFooter();
+        }
+
+        /// <summary>Whether Link can run: an install with the link script's files, and a pack folder that holds ModTek v4 (or BTA's search).</summary>
+        bool PackReady()
+        {
+            string dest = CurrentInstall();
+            string folder = _packFolder.Text.Trim().Trim('"');
+            bool folderOk = folder.Length == 0 ? PackKind() == Launcher.PackBta : Launcher.IsModTekPack(folder);
+            return Launcher.IsInstall(dest) && Launcher.CanLink(dest) && folderOk && !_installing;
         }
 
         void ModsToggled()
@@ -529,10 +550,11 @@ namespace ReleaseGate
             RunLink(false);
         }
 
-        void RunLink(bool unlink)
+        /// <summary>Runs the link script in its own window; done (optional) gets its exit code, -1 when it couldn't run.</summary>
+        void RunLink(bool unlink, Action<int> done = null)
         {
             string dest = CurrentInstall();
-            if (!Launcher.IsInstall(dest)) return;
+            if (!Launcher.IsInstall(dest)) { if (done != null) done(-1); return; }
             string folder = _packFolder.Text.Trim().Trim('"');
             if (unlink && MessageBox.Show(this, "Remove the linked or copied mods from this install? The mod pack's own install isn't touched, and saves stay.", Title,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
@@ -542,6 +564,7 @@ namespace ReleaseGate
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException)
             {
                 Show(_packState, "The link script couldn't be started: " + e.Message, Bad);
+                if (done != null) done(-1);
                 return;
             }
             Show(_packState, (unlink ? "Unlinking" : "Linking") + " in the window that opened. Follow it there, then press Enter in it to close it.", SystemColors.ControlText);
@@ -553,6 +576,7 @@ namespace ReleaseGate
                 RefreshMods();
                 QueueHome();
                 if (code != 0) Show(_packState, "The link script stopped with an error (exit " + code + "); its window said why. " + _packState.Text, Bad);
+                if (done != null) done(code);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
@@ -674,7 +698,9 @@ namespace ReleaseGate
             Span(t, Heading("Check and repair"));
             var verify = new UcuButton { Name = "ToolsVerify", Text = "Verify files" };
             var repair = new UcuButton { Name = "ToolsRepair", Text = "Repair / update" };
-            Span(t, Row(verify, repair));
+            var elsewhere = new UcuButton { Name = "InstallElsewhere", Text = "Install again..." };
+            Span(t, Row(verify, repair, elsewhere));
+            Span(t, new Label { Text = "Install again runs the install steps from the start: into another folder, or with other options.", AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 0, 3, 6) });
             Span(t, Heading("Folders"));
             var folder = new UcuButton { Name = "OpenInstall", Text = "Install folder" };
             var logs = new UcuButton { Name = "OpenLogs", Text = "Game logs" };
@@ -691,16 +717,15 @@ namespace ReleaseGate
             var releases = new UcuButton { Name = "AllReleases", Text = "All releases" };
             Span(t, Row(collect, report, releases));
             Span(t, _toolsStatus);
-            _toolButtons = new[] { verify, repair, folder, mods, desktop, start };
+            _toolButtons = new[] { verify, repair, elsewhere, folder, mods, desktop, start };
 
             verify.Click += (s, e) =>
             {
-                ShowVerify();
-                if (!_verify.Visible) { Show(_toolsStatus, "This folder has no " + PublicManifest.FileName + " to check against. Update it first.", Bad); return; }
-                _tabs.SelectedTab = _installTab;
+                if (!HasManifest()) { Show(_toolsStatus, "This folder has no " + PublicManifest.FileName + " to check against. Update it first.", Bad); return; }
                 StartVerify();
             };
-            repair.Click += (s, e) => { _tabs.SelectedTab = _installTab; if (!_opening) OpenRemote(_source); };
+            repair.Click += (s, e) => StartUpdate(true);
+            elsewhere.Click += (s, e) => ShowWizardFresh();
             folder.Click += (s, e) => OpenFolder(CurrentInstall());
             mods.Click += (s, e) => { string d = CurrentInstall(); OpenFolder(d == null ? null : Path.Combine(d, "Mods")); };
             logs.Click += (s, e) => OpenFolder(Launcher.LogFolder());
@@ -784,7 +809,10 @@ namespace ReleaseGate
                 _settingDest = false;
                 _mods.Checked = Installer.ModsWanted(install);
             }
-            _tabs.SelectedTab = install != null ? _homeTab : _installTab;
+            // An installer (a package beside it, or a release to read) opens on the install steps, aimed at the known install
+            // when there is one, so running a new installer updates it; the launcher copy opens on Home.
+            if (install != null && (home != null || (!Installer.HasPackage && !_opening))) ShowLauncher(_homeTab);
+            else ShowStep(Step.Confirm);
             Shown += (s, e) =>
             {
                 RefreshHome();

@@ -436,7 +436,17 @@ namespace ReleaseGate
         /// </summary>
         public static string CheckDest(string dest, RetailCheck c, out long space)
         {
-            space = 0;
+            Plan plan;
+            string problem = CheckDest(dest, c, out plan, null);
+            space = plan != null ? plan.Space : 0;
+            return problem;
+        }
+
+        /// <summary>As above, giving the whole plan (null when the folder is refused before it is read); progress counts the package files read.</summary>
+        public static string CheckDest(string dest, RetailCheck c, out Plan plan, InstallProgress progress)
+        {
+            plan = null;
+            long space = 0;
             if (string.IsNullOrWhiteSpace(dest)) return "Choose a folder to install to.";
             string full, root;
             try
@@ -486,7 +496,7 @@ namespace ReleaseGate
             if (holdsPackage && real.StartsWith(RealPath(PackageFolder).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
                 return "Install somewhere outside this package folder.";
 #endif
-            try { space = PlanInstall(c, full).Space; }
+            try { plan = PlanInstall(c, full, progress); space = plan.Space; }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 return "That folder can't be read: " + e.Message;
@@ -888,6 +898,7 @@ namespace ReleaseGate
         /// <summary>Volume serial and file index; equal for two names of one file.</summary>
         static string FileId(string path)
         {
+#if UCU_MAC
             try
             {
                 using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -897,6 +908,16 @@ namespace ReleaseGate
                 }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return null; }
+#else
+            // FILE_READ_ATTRIBUTES (0x80) only, every share mode, OPEN_EXISTING: the file's id needs no read access, and a
+            // handle without it isn't scanned by the antivirus, which an install-folder check opening ~6,600 large game files
+            // for reading had to wait on.
+            using (var h = CreateFileW(path, 0x80, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero))
+            {
+                FileInfoByHandle i;
+                return !h.IsInvalid && GetFileInformationByHandle(h, out i) ? i.VolumeSerial + ":" + i.IndexHigh + ":" + i.IndexLow : null;
+            }
+#endif
         }
 
         static bool SameFile(string a, string b)
@@ -978,15 +999,19 @@ namespace ReleaseGate
         /// download folder need no more room. Asking for the whole game again made a run stopped by a full disk unresumable
         /// (GitHub issue 1).
         /// </summary>
-        public static Plan PlanInstall(RetailCheck c, string dest)
+        public static Plan PlanInstall(RetailCheck c, string dest, InstallProgress progress = null)
         {
             var plan = new Plan();
             Dictionary<string, string[]> old = ReadRecord(dest);
             var fetch = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             string downloads = Path.Combine(dest, DownloadName);
             bool link = CanLink(c.Folder, dest);
+            // Progress counts what costs time: beside retail on its volume, the files checked against retail for a link
+            // (each opened twice); the rest is a metadata read and nearly free. Elsewhere every file counts.
+            if (progress != null) Interlocked.Exchange(ref progress.Total, link ? c.Entries.Count(e => e.RetailPath.Length > 0) : c.Entries.Count);
             foreach (Entry e in c.Entries)
             {
+                if (progress != null && (!link || e.RetailPath.Length > 0)) Interlocked.Increment(ref progress.Done);
                 bool linked = link && Linkable(e);
                 if (IsCurrent(dest, old, e) && !NeedsRelink(c.Folder, dest, e, link, linked)) { plan.Same++; continue; }
                 plan.Files++;

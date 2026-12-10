@@ -22,6 +22,10 @@ namespace ReleaseGate
         readonly TableLayoutPanel _modOptFields = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(8) };
         readonly Button _modOptSave = new UcuButton(UcuButton.Look.Primary) { Name = "ModOptionsSave", Text = "Save", Enabled = false };
         readonly Button _modOptRevert = new UcuButton { Name = "ModOptionsRevert", Text = "Revert", Enabled = false };
+        // Resets (Mod-Options 0.3.0): defaults come from each option's declared "default", else the snapshot Mod Options
+        // took of the mod's settings before anything was saved (ModOptionsDefaults).
+        readonly Button _modOptDefaults = new UcuButton { Name = "ModOptionsDefaults", Text = "Mod defaults", Enabled = false };
+        readonly Button _modOptResetAll = new UcuButton(UcuButton.Look.Compact) { Name = "ModOptionsResetAll", Text = "Reset all mods", Enabled = false };
         readonly Label _modOptStatus = Note("ModOptionsStatus");
         readonly ToolTip _modOptTip = new ToolTip();
 
@@ -43,8 +47,12 @@ namespace ReleaseGate
             var leftTop = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, WrapContents = false, Margin = new Padding(0, 0, 0, 4) };
             leftTop.Controls.Add(Heading("Mods"));
             leftTop.Controls.Add(_modOptRefresh);
+            left.RowCount = 3;
+            left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.Controls.Add(leftTop, 0, 0);
             left.Controls.Add(_modOptList, 0, 1);
+            _modOptResetAll.Margin = new Padding(0, 6, 0, 0);
+            left.Controls.Add(_modOptResetAll, 0, 2);
 
             var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
             right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -61,6 +69,7 @@ namespace ReleaseGate
             var footer = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(0, 6, 0, 0) };
             footer.Controls.Add(_modOptSave);
             footer.Controls.Add(_modOptRevert);
+            footer.Controls.Add(_modOptDefaults);
             footer.Controls.Add(_modOptStatus);
 
             root.Controls.Add(left, 0, 0);
@@ -74,6 +83,8 @@ namespace ReleaseGate
             _modOptList.SelectedIndexChanged += (s, e) => SelectModOptionIndex(_modOptList.SelectedIndex);
             _modOptSave.Click += (s, e) => SaveModOptions();
             _modOptRevert.Click += (s, e) => RevertModOptions();
+            _modOptDefaults.Click += (s, e) => StageModDefaults();
+            _modOptResetAll.Click += (s, e) => ResetAllModOptions();
         }
 
         void RefreshModOptions()
@@ -82,13 +93,13 @@ namespace ReleaseGate
             _modOptSelected = null;
             _modOptList.Items.Clear();
             ClearModOptionControls();
-            _modOptSave.Enabled = _modOptRevert.Enabled = false;
+            _modOptSave.Enabled = _modOptRevert.Enabled = _modOptDefaults.Enabled = _modOptResetAll.Enabled = false;
 
             string dest = CurrentInstall();
             if (string.IsNullOrEmpty(dest) || !Directory.Exists(dest))
             {
                 _modOptHeader.Text = "No UCU install selected";
-                Show(_modOptInfo, "Choose an installed UCU folder on the Install / Update tab first.", SystemColors.GrayText);
+                Show(_modOptInfo, "Install UCU first.", SystemColors.GrayText);
                 Show(_modOptStatus, "", SystemColors.ControlText);
                 return;
             }
@@ -109,6 +120,7 @@ namespace ReleaseGate
 
             for (int i = 0; i < _modOptManifests.Count; i++)
                 _modOptList.Items.Add(_modOptManifests[i].ModName + " (" + _modOptManifests[i].Options.Count + ")");
+            _modOptResetAll.Enabled = true;
 
             _modOptList.SelectedIndex = 0;
         }
@@ -124,6 +136,7 @@ namespace ReleaseGate
             Show(_modOptInfo, desc + "  |  " + _modOptSelected.SettingsFile + " (" + _modOptSelected.SourceKind + ")", SystemColors.GrayText);
             RebuildModOptionFields();
             _modOptSave.Enabled = _modOptRevert.Enabled = false;
+            _modOptDefaults.Enabled = true;
             Show(_modOptStatus, "", SystemColors.ControlText);
         }
 
@@ -250,6 +263,55 @@ namespace ReleaseGate
             RebuildModOptionFields();
             _modOptSave.Enabled = _modOptRevert.Enabled = false;
             Show(_modOptStatus, "Reverted unsaved changes.", SystemColors.ControlText);
+        }
+
+        /// <summary>Stages the selected mod's defaults as unsaved edits: Save writes them, Revert drops them (as the in-game MOD DEFAULTS).</summary>
+        void StageModDefaults()
+        {
+            if (_modOptSelected == null) return;
+            ModOptionsStore.LoadValues(_modOptSelected);
+            Dictionary<string, object> defaults = ModOptionsDefaults.GetResetChanges(_modOptSelected);
+            _modOptEdits.Clear();
+            foreach (var kv in defaults) _modOptEdits[kv.Key] = kv.Value;
+            RebuildModOptionFields();
+            _modOptSave.Enabled = _modOptRevert.Enabled = _modOptEdits.Count > 0;
+            Show(_modOptStatus, defaults.Count == 0 ? "Already at this mod's defaults."
+                : "Set " + defaults.Count + " option(s) to their defaults. Save keeps them; Revert undoes.", SystemColors.ControlText);
+        }
+
+        /// <summary>Saves every mod's defaults, after asking. Not while the game runs: it reads the files only at start.</summary>
+        void ResetAllModOptions()
+        {
+            string dest = CurrentInstall();
+            if (dest != null && Launcher.GameRunning(dest))
+            {
+                Show(_modOptStatus, "Close the game first.", Bad);
+                return;
+            }
+            if (MessageBox.Show(this, "Restores default values for all mods. This saves right away and can't be undone here.\n\nReset all mods?",
+                    Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+            int mods = 0, saved = 0;
+            var failed = new List<string>();
+            foreach (ModOptionsManifest m in _modOptManifests)
+            {
+                try
+                {
+                    ModOptionsStore.LoadValues(m);
+                    int n = ModOptionsStore.ResetToDefaults(m).Count;
+                    if (n > 0) { mods++; saved += n; }
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is FormatException || ex is InvalidOperationException)
+                {
+                    failed.Add(m.ModName + " (" + ex.Message + ")");
+                }
+            }
+            _modOptEdits.Clear();
+            if (_modOptSelected != null) { ModOptionsStore.LoadValues(_modOptSelected); RebuildModOptionFields(); }
+            _modOptSave.Enabled = _modOptRevert.Enabled = false;
+            string msg = mods == 0 ? "All mods were already at their defaults." : "Reset " + saved + " setting(s) across " + mods + " mod(s).";
+            if (failed.Count > 0) msg += " Failed: " + string.Join("; ", failed) + ".";
+            Show(_modOptStatus, msg, failed.Count > 0 ? Bad : Good);
         }
     }
 }

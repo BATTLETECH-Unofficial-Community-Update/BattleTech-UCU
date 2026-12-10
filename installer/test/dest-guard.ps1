@@ -216,39 +216,50 @@ Check 'every retail copy is as it was' ((@('steam-copy', 'steam-copy2', 'gog-cop
 # is unchanged. Typing is by window message (win.ps1), so it takes no focus and sends no physical input.
 function WindowLeg {
 . (Join-Path $PSScriptRoot 'win.ps1')
-Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);' -Name Tab -Namespace Dg
 $ini = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'BattleTechUCU\launcher.ini'
 function IniState { if (Test-Path $ini) { (Get-FileHash $ini).Hash + (Get-Item $ini).LastWriteTimeUtc.Ticks } else { 'none' } }
 $iniBefore = IniState
+# A passed retail check is remembered (RememberRetail, 1.0.15.0), so step 1 writes launcher.ini: keep the user's bytes and put them back.
+$iniSave = if (Test-Path $ini) { [IO.File]::ReadAllBytes($ini) } else { $null }; $iniTime = if (Test-Path $ini) { (Get-Item $ini).LastWriteTimeUtc } else { $null }
 $treeBefore = Tree "$Root\v\gog-copy"
 $wp = [Win]::Start("$Root\pkg\setup-under-test.exe", '--no-detect', "$Root\pkg")
 try {
     Start-Sleep 5
     $top = [Win]::Tops($wp) | Where-Object { [Win]::Class($_) -like 'WindowsForms10.Window*' } | Select-Object -First 1
-    $tabs = [Win]::Children($top) | Where-Object { [Win]::Class($_) -like '*SysTabControl32*' } | Select-Object -First 1
-    [Dg.Tab]::SendMessage([IntPtr]$tabs, 0x1330, [IntPtr]1, [IntPtr]::Zero) | Out-Null   # Install / Update
-    Start-Sleep 2
+    # An installer beside a package opens on the install steps (InstallWizard.cs): step 1 shows the BATTLETECH folder box,
+    # Next shows step 2's Install to box. Each step's box is the only visible EDIT while its step shows.
     function Kids { [Win]::Children($top) }
-    function Edit([int]$n) { @(Kids | Where-Object { [Win]::Class($_) -like '*EDIT*' })[$n] }
+    function Edit { Kids | Where-Object { [Win]::Class($_) -like '*EDIT*' -and [Win]::Visible($_) } | Select-Object -First 1 }
     function Texts { (Kids | ForEach-Object { [Win]::Text($_) }) -join "`n" }
-    function InstallButton { Kids | Where-Object { [Win]::Class($_) -like '*BUTTON*' -and [Win]::Text($_) -eq 'Install' } | Select-Object -First 1 }
-    [Win]::SetText((Edit 0), "$Root\src\steam")
+    function Button([string]$text) { Kids | Where-Object { [Win]::Class($_) -like '*BUTTON*' -and [Win]::Text($_) -eq $text } | Select-Object -First 1 }
+    function InstallButton { Button 'Install' }
+    [Win]::SetText((Edit), "$Root\src\steam")
     $found = WaitFor { (Texts) -match 'BATTLETECH found\.' } 60
     Check 'window: the BATTLETECH folder is accepted' $found
+    $next = WaitFor { [Win]::IsWindowEnabled((Button 'Next')) } 30
+    Check 'window: Next is enabled once the folder is accepted' $next
+    [Win]::Click((Button 'Next'))
+    $options = WaitFor { $b = InstallButton; $b -and [Win]::Visible($b) } 30
+    Check 'window: Next shows the install options (step 2)' $options
     foreach ($case in @(@('another BATTLETECH copy', "$Root\v\gog-copy"), @('inside a copy', "$Root\v\steam-copy\ucu"), @('a junction to a copy', "$Root\ok\to-gog"))) {
-        [Win]::SetText((Edit 1), $case[1])
+        [Win]::SetText((Edit), $case[1])
         $shown = WaitFor { (Texts) -match "didn.t install" } 60
         Check "window, $($case[0]): the box names the refusal" $shown
         Check "window, $($case[0]): Install stays disabled" (-not [Win]::IsWindowEnabled((InstallButton)))
     }
-    [Win]::SetText((Edit 1), "$Root\ok\window-fresh")
+    [Win]::SetText((Edit), "$Root\ok\window-fresh")
     $ready = WaitFor { [Win]::IsWindowEnabled((InstallButton)) } 60
     Check 'window, control, a fresh folder: Install is enabled' $ready
     Check 'window, control, a fresh folder: no refusal showing' ((Texts) -notmatch "didn.t install")
 }
-finally { Stop-Process -Id $wp -Force -ErrorAction SilentlyContinue }
+finally {
+    Stop-Process -Id $wp -Force -ErrorAction SilentlyContinue; Start-Sleep 1
+    $remembered = (Test-Path $ini) -and ((Get-Content $ini) -contains "RetailFolder=$Root\src\steam")
+    if ($null -ne $iniSave) { [IO.File]::WriteAllBytes($ini, $iniSave); (Get-Item $ini).LastWriteTimeUtc = $iniTime } elseif (Test-Path $ini) { Remove-Item $ini -Force }
+}
+Check 'window: the accepted BATTLETECH folder was remembered in launcher.ini' $remembered
 Check 'window: nothing was written to the copy' ((Tree "$Root\v\gog-copy") -eq $treeBefore)
-Check 'window: the user''s launcher.ini is unchanged' ((IniState) -eq $iniBefore)
+Check 'window: the user''s launcher.ini is restored byte for byte' ((IniState) -eq $iniBefore)
 }
 
 function RefusedLegs {

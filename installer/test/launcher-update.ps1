@@ -24,6 +24,8 @@ function Build([string]$version) {
     New-Item -ItemType Directory -Force $d | Out-Null
     Copy-Item "$gate\src" $d -Recurse
     Copy-Item "$gate\build.ps1" $d
+    # build.ps1 embeds ..\mod-link\link-mods.ps1 (7db667fc0b); a copied source tree needs it beside src-<version>
+    New-Item -ItemType Directory -Force "$Root\mod-link" | Out-Null; Copy-Item (Join-Path (Split-Path $gate) 'mod-link\link-mods.ps1') "$Root\mod-link\" -Force
     $f = "$d\src\AssemblyInfo.cs"
     [IO.File]::WriteAllText($f, ([IO.File]::ReadAllText($f) -replace 'AssemblyFileVersion\("[\d.]+"\)', "AssemblyFileVersion(`"$version`")"))
     $f = "$d\src\Remote.cs"

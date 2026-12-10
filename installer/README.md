@@ -48,7 +48,7 @@ and makes desktop or Start menu shortcuts, or a bug report zip on your Desktop, 
   - `data`: anything else.
 
   The installer refuses a package that doesn't match its manifest.
-- **An install on your disk.** Use *Verify install* in the installer window, `BattleTechUCUSetup.exe --verify <install
+- **An install on your disk.** Use *Verify files* on the launcher's Tools tab, `BattleTechUCUSetup.exe --verify <install
   folder>`, or, with nothing but PowerShell:
   ```
   powershell -ExecutionPolicy Bypass -File verify.ps1 -Install <install folder> [-Manifest <file or URL>]

@@ -1,10 +1,10 @@
 # Changelog
 
-The most recent public release is [2.4.5-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.5-5B).
+The most recent public release is [2.4.6-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.6-5B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 6 / Unity 7)
 
-Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-13A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-13A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
+Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-14A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-14A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
 
 The move to Unity 7 has two main pieces:
 
@@ -12,6 +12,13 @@ The move to Unity 7 has two main pieces:
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
 
 Every 3.x build includes all fixes from UCU 2.x, so they are not repeated here.
+
+New in 3.0.0-14A (since 3.0.0-13A):
+
+- **New installer and launcher.** A simplified step-by-step installer and launcher, with Mod Options defaults and reset and the Official mods chooser on the Mods tab.
+- **BTA: burning forests no longer draw magenta.** Mod effects that bring their own copies of Unity's old built-in shaders (such as CustomAmmoCategories' forest fires) now draw with UCU's replacement shaders.
+- **BTA: CustomAmmoCategories, CustomActivatableEquipment and AIM show their text** instead of raw `__/CAC...__` and `__/AIM...__` keys.
+- **NVIDIA DLAA in the game's Video settings.** DLAA is now a choice under Upscaling (NVIDIA RTX graphics cards; off by default), using Unity 7's own NVIDIA DLSS support. It replaces the launcher's DLSS setting, which did nothing on Unity 7.
 
 New in 3.0.0-13A (since 3.0.0-12A):
 
@@ -123,6 +130,15 @@ Known issues in the Unity 7 preview:
 - Mods: universal ModTek (CoreCLR) and compatibility adapters for Mono-era mod packs (including BTA Light injectors and shims) are bundled; full modpack gameplay verification on Unity 7 is in progress.
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.
+
+## 2.4.6-5B (BT-UCU Beta 5.0.6)
+
+Beta 5.0.6 brings the step-by-step launcher to macOS and makes a second fix for DLAA on DirectX 12.
+
+- **Mac launcher in steps (macOS).** The Mac launcher now installs one step at a time, like the Windows one: validate your BATTLETECH copy, choose the folder and options, then install. Once UCU is installed, it opens on Home, with Mods, Mod Options, Settings and Tools tabs; Update, Repair and Verify files return to Home, and Install again is on Tools.
+- **Official mods from the Mods tab.** On Windows and macOS, choose which official mods to use after UCU is installed, from the Mods tab.
+- **Updating a damaged install.** The installer no longer stops with an error when its record of your install is damaged; it checks the files and updates as usual.
+- **DLAA on DirectX 12.** Additional support for some hardware configurations with Unity 6 and DLAA on DirectX 12. ([issue #67](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/67))
 
 ## 2.4.5-5B (BT-UCU Beta 5.0.5)
 

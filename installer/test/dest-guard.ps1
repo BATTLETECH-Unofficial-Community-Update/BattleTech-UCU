@@ -120,6 +120,7 @@ function Shape([string]$name, [scriptblock]$make, [string]$retail = $steam) {
 Shape 'no record (a restored backup)'  { param($d) Remove-Item "$d\.btu6-install.tsv" }
 Shape 'a damaged record'               { param($d) [IO.File]::WriteAllBytes("$d\.btu6-install.tsv", [byte[]](1..200 | ForEach-Object { Get-Random -Maximum 256 })) }
 Shape 'an empty record'                { param($d) Set-Content "$d\.btu6-install.tsv" '' }
+Shape 'a record row with characters illegal in a path' { param($d) Add-Content "$d\.btu6-install.tsv" "bad`"<|>path.bin`t1`t2`t3" }
 Shape 'an older Unity 6 exe, no record' { param($d) Remove-Item "$d\.btu6-install.tsv"; Copy-Item "$Root\stub-ucu-old.exe" "$d\BattleTech.exe" -Force }
 Shape 'the unfinished marker, no record, no exe (killed first install)' { param($d) Remove-Item "$d\.btu6-install.tsv", "$d\BattleTech.exe"; [IO.File]::WriteAllText("$d\.btu6-updating", 'x') }
 Shape 'a record and the exe gone'      { param($d) Remove-Item "$d\BattleTech.exe" }

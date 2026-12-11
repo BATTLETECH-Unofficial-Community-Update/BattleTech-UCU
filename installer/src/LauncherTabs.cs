@@ -635,6 +635,9 @@ namespace ReleaseGate
                 + "On any other card the game keeps its own anti-aliasing.";
             tip.SetToolTip(dlssLabel, dlssTip);
             tip.SetToolTip(_dlss, dlssTip);
+#else
+            // Unity 7: DLAA is the game's own Video > Upscaling choice (URP's DLSS upscaler); the credit stays here (D-20261129-3).
+            Span(t, new Label { Text = "DLAA (Video > Upscaling in the game) uses NVIDIA DLSS, a technology of NVIDIA Corporation. NVIDIA and DLSS are trademarks of NVIDIA Corporation.", AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 3) });
 #endif
             Span(t, new Label { Text = "Extra launch options, passed to BattleTech.exe (for example -screen-fullscreen 0)", AutoSize = true, MaximumSize = new Size(590, 0), Margin = new Padding(3, 8, 3, 3) });
             Span(t, _extraArgs);

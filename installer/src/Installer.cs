@@ -781,7 +781,8 @@ namespace ReleaseGate
             foreach (string line in File.ReadAllLines(p))
             {
                 string[] c = line.Split('\t');
-                if (c.Length == 4) r[c[0]] = new[] { c[1], c[2], c[3] };
+                // A damaged record can hold a path with characters Path.Combine refuses; such a row is dropped like a short one.
+                if (c.Length == 4 && c[0].IndexOfAny(Path.GetInvalidPathChars()) < 0) r[c[0]] = new[] { c[1], c[2], c[3] };
             }
             return r;
         }

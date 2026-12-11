@@ -786,7 +786,7 @@ namespace ReleaseGate
                 _officialChosen = null;
                 ShowOfficial();
                 string m = t.IsFaulted ? "Official mods couldn't be changed: " + t.Exception.GetBaseException().Message : t.Result;
-                if (m != null) Show(_status, m, t.IsFaulted || m.Contains("couldn't") ? Bad : Good);
+                if (m != null) Show(_tabs.Visible ? _modsOfficialState : _status, m, t.IsFaulted || m.Contains("couldn't") ? Bad : Good);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 

@@ -42,6 +42,10 @@ namespace ReleaseGate
         readonly CheckBox _modsOn = new CheckBox { Name = "ModsOn", Text = "Mod support: load ModTek mods from the install's Mods folder", AutoSize = true, Margin = new Padding(3, 0, 3, 8) };
 #endif
         readonly Label _modsNote = Note("ModsNote");
+        // Official mods for the installed copy: the install steps' chooser (ChooseOfficial), which applies an OK at once.
+        readonly Button _modsOfficial = new UcuButton { Name = "ModsOfficialMods", Text = "Official mods..." };
+        readonly Label _modsOfficialNote = new Label { Name = "ModsOfficialModsNote", AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(6, 9, 3, 3) };
+        readonly Label _modsOfficialState = Note("ModsOfficialState");
         readonly RadioButton _packBta = new RadioButton { Name = "PackBta", Text = "BTA (BattleTech Advanced 3062)", AutoSize = true };
         readonly RadioButton _packRt = new RadioButton { Name = "PackRogueTech", Text = "RogueTech", AutoSize = true };
         readonly RadioButton _packBex = new RadioButton { Name = "PackBex", Text = "BEX:T (BattleTech Extended: Tactics)", AutoSize = true };
@@ -357,6 +361,9 @@ namespace ReleaseGate
             Span(t, Heading("Mod support"));
             Span(t, _modsOn);
             Span(t, _modsNote);
+            Span(t, Heading("Official mods"));
+            Span(t, Row(_modsOfficial, _modsOfficialNote));
+            Span(t, _modsOfficialState);
             Span(t, Heading("Mod pack"));
             var intro = new Label
             {
@@ -385,6 +392,10 @@ namespace ReleaseGate
             Span(t, _packState);
 
             _modsOn.CheckedChanged += (s, e) => ModsToggled();
+            // The step 2 button and note are the chooser's own; this pair mirrors them.
+            _modsOfficial.Click += (s, e) => { Show(_modsOfficialState, "", Good); ChooseOfficial(); };
+            _official.EnabledChanged += (s, e) => _modsOfficial.Enabled = _official.Enabled;
+            _officialNote.TextChanged += (s, e) => _modsOfficialNote.Text = _officialNote.Text;
             foreach (RadioButton r in new[] { _packBta, _packRt, _packBex, _packHr, _packOther }) r.CheckedChanged += (s, e) => { if (((RadioButton)s).Checked) PackChanged(); };
             _packFolder.TextChanged += (s, e) => PackChanged();
             _packJunction.CheckedChanged += (s, e) => PackChanged();

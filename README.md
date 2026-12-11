@@ -23,6 +23,7 @@ A (lowercase h) harebrained scheme to port (uppercase) Harebrained Schemes' [*BA
 - [Roadmap](#roadmap)
 - [Rights and Licensing](#rights-and-licensing)
 - [Supporting the Project](#supporting-the-project)
+- [The BTUCU Team](#the-btucu-team)
 - [Credits](#credits)
 
 ## Disclaimers
@@ -187,7 +188,7 @@ I'm InternetDadCo, the founder and principal architect at a software company tha
 
 At the same time, my son was getting into the 2018 Battletech game, and he wanted to know why we couldn't play the campaign together, since multiplayer was only supported in skirmish mode.  I spent a few months producing nothing of value and had started to determine that this was not a worthwhile endeavor before reaching the critical mass of development environment, harness bootstrapping, and model usage that made UCU possible.
 
-Today, the UCU development team consists of four technology industry veterans (who all happen to be dads, but that's not a requirement!). They are listed in the Credits section below.
+Today, the UCU development team consists of four technology industry veterans (who all happen to be dads, but that's not a requirement!). They are listed in [The BTUCU Team](#the-btucu-team) section below.
 
 ## AI Policy and Disclosures
 

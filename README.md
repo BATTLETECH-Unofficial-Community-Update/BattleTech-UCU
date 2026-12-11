@@ -54,11 +54,13 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 - **5B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 5' in this example)
 <!-- /release-version -->
 
+UCU is committed to **zero breaking changes**, meaning that a save from the retail release or 2.x should continue to load in 3.x.
+
 The initial 2.0.0A line represented the development cycle from April 2026 to November 2026. Beta 1 was released publicly on November 13, 2026.
 
 ## Known Issues
 
-- **Flickering graphics on NVIDIA RTX 40-series GPUs with DirectX 12 multi-core rendering and DLAA ([#67](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/67), [#78](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/78)):** Enabling both **DirectX 12** (multi-core rendering) and **DLAA** in the UCU Launcher can cause intermittent single-frame shadow flickers or brief lighting blackouts on the Argo and in combat on RTX 4070 / 4080 / 4090 GPUs in the Unity 6 (2.x) release. This is an engine-level interaction between Unity 6's Built-in Render Pipeline D3D12 graphics jobs and NVIDIA's DLSS module; because UCU is moving to Unity 7's Scriptable Render Pipeline (URP) for 3.0, no further Unity 6 Built-in RP fixes are planned.
+- **Flickering graphics on NVIDIA RTX 40-series GPUs with DirectX 12 multi-core rendering and DLAA ([#67](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/67), [#78](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/78)):** Enabling both **DirectX 12** (multi-core rendering) and **DLAA** in the UCU Launcher can cause intermittent single-frame shadow flickers or brief lighting blackouts on the Argo and in combat on RTX 4070 / 4080 / 4090 GPUs in the Unity 6 (2.x) release. This is an engine-level interaction between Unity 6's Built-in Render Pipeline D3D12 graphics jobs and NVIDIA's DLSS module; because UCU is moving to Unity 7's Scriptable Render Pipeline (URP) for 3.0, no further Unity 6 rendering fixes are planned.
   - **Recommended workaround:** Keep **DLAA** off on the launcher's *Settings* tab to retain DirectX 12 multi-core rendering with TAA.
   - **Alternatives:** Switch **Graphics API** to **DirectX 11** in the launcher to use DLAA, or launch `BattleTech.exe -force-d3d12 -dlss=dlaa` directly from your UCU install folder to run DirectX 12 + DLAA without multi-core graphics jobs.
 
@@ -181,11 +183,11 @@ UCU runs stock ModTek mods, and a few of them need help from UCU's mod loader. [
 
 ## Who I am, and why this project
 
-This project began as a thought experiment of 'I wonder whether this is possible' and turned into a full-blown update of the game to Unity 6.
+I'm InternetDadCo, the founder and principal architect at a software company that does not, on a typical day, involve giant robots. In the Spring of 2026, we were in the midst of the transformation of the software sector from 'sometimes AI assisted' to 'AI-driven, human supervised' -- but we're all aware that this transition is not without its obstacles, and I wanted to experiment on my own time with different models and harnesses to learn their strengths, weaknesses, and limitations. We were on the professional version of a journey many of us are making or have made with AI, and we wanted to spend our time producing things of value and quality. 
 
-I'm InternetDadCo, the founder and principal architect at a software company that does not, on a typical day, involve giant robots. In the Spring of 2026, we were in the midst of the transformation of the software sector from 'sometimes AI assisted' to 'AI-driven, human supervised' -- but we're all aware that this transition is not without its obstacles, and I wanted to experiment on my own time with different models and harnesses to learn their strengths, weaknesses, and limitations. 
+At the same time, my son was getting into the 2018 Battletech game, and he wanted to know why we couldn't play the campaign together, since multiplayer was only supported in skirmish mode.  I spent a few months producing nothing of value and had started to determine that this was not a worthwhile endeavor before reaching the critical mass of development environment, harness bootstrapping, and model usage that made UCU possible.
 
-At the same time, my son was getting into the 2018 Battletech game, and he wanted to know why we couldn't play the campaign together, since multiplayer was only supported in skirmish mode. I knew very little about Unity -- the little game development experience I had came from MUSHes in the early 2000s -- but I thought it would be a fun exercise to dig into the retail release and see what it would take to give Harebrained's fantastic 2018 game a little 2026 update, since the barrier to doing so these days is a lot lower than it was a year ago.
+Today, the UCU development team consists of four technology industry veterans (who all happen to be dads, but that's not a requirement!). They are listed in the Credits section below.
 
 ## AI Policy and Disclosures
 

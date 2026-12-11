@@ -31,10 +31,10 @@
          on start, so each CPU stays one downloadable file. -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <UseAppHost>true</UseAppHost>
-    <Version>1.0.9.0</Version>
-    <AssemblyVersion>1.0.9.0</AssemblyVersion>
-    <FileVersion>1.0.9.0</FileVersion>
-    <InformationalVersion>1.0.9.0</InformationalVersion>
+    <Version>1.0.10.0</Version>
+    <AssemblyVersion>1.0.10.0</AssemblyVersion>
+    <FileVersion>1.0.10.0</FileVersion>
+    <InformationalVersion>1.0.10.0</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../src/GateCore.cs" />
@@ -54,6 +54,7 @@
     <Compile Include="MacMods.cs" />
     <Compile Include="MacLauncher.cs" />
     <Compile Include="MacWindow.cs" />
+    <Compile Include="MacInstallSteps.cs" />
     <Compile Include="MacModOptionsTab.cs" />
     <Compile Include="CngShim.cs" />
     <Compile Include="JsonShim.cs" />

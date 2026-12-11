@@ -54,6 +54,7 @@
     <Compile Include="../mac/MacMods.cs" />
     <Compile Include="../mac/MacLauncher.cs" />
     <Compile Include="../mac/MacWindow.cs" />
+    <Compile Include="../mac/MacInstallSteps.cs" />
     <Compile Include="../mac/MacModOptionsTab.cs" />
     <Compile Include="../mac/CngShim.cs" />
     <Compile Include="../mac/JsonShim.cs" />

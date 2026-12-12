@@ -41,6 +41,7 @@ namespace ReleaseGate
         /// <summary>The running command's progress and its cancel: the launcher window reads the one and sets the other.</summary>
         public static InstallProgress Progress = new InstallProgress();
         public static CancellationToken Stop = CancellationToken.None;
+        public static RetailConflictPrompt ConflictPrompt;
         internal static bool UseOfficialPref;
         internal static List<OfficialMod> OfficialIndexCache;
 
@@ -95,7 +96,7 @@ namespace ReleaseGate
             Gate.Use(Gate.MacPlatform);
 #endif
             string cmd = a.Length > 0 ? a[0] : "", dest = null, retail = null, remote = null;
-            bool dryRun = false;
+            bool dryRun = false, acceptModifiedRetail = false;
             bool? mods = null;
             HashSet<string> official = null;
             int first = 1;
@@ -118,6 +119,7 @@ namespace ReleaseGate
                 else if (a[i] == "--retail" && i + 1 < a.Length) retail = a[++i];
                 else if (a[i] == "--remote") remote = i + 1 < a.Length && !a[i + 1].StartsWith("--") ? a[++i] : Remote.DefaultSource;
                 else if (a[i] == "--dry-run") dryRun = true;
+                else if (a[i] == "--accept-modified-retail") acceptModifiedRetail = true;
                 else if (a[i] == "--unlock-url" && i + 1 < a.Length) Unlock.UrlOverride = a[++i];
                 else if (a[i] == "--steam-root" && i + 1 < a.Length) SaveBackup.SteamRootOverride = Path.GetFullPath(a[++i]);
                 else if (a[i] == "--backup-root" && i + 1 < a.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(a[++i]);
@@ -175,7 +177,7 @@ namespace ReleaseGate
                     if (Installer.HasRecord(dest) && !Installer.Unfinished(dest)) return Fail(dest + " already holds an install: run update, or repair.", (int)InstallResult.Failed);
                     break;
             }
-            int r = Install(dest, retail, remote, dryRun);
+            int r = Install(dest, retail, remote, dryRun, acceptModifiedRetail);
             if (r == 0 && !dryRun)
             {
                 string m = MacMods.Apply(dest, mods ?? Installer.ModsWanted(dest));
@@ -263,7 +265,7 @@ namespace ReleaseGate
             return (int)r;
         }
 
-        static int Install(string dest, string retail, string remote, bool dryRun)
+        static int Install(string dest, string retail, string remote, bool dryRun, bool acceptModifiedRetail)
         {
             retail = retail ?? Gate.FindRetail();
 #if UCU_LINUX
@@ -312,7 +314,10 @@ namespace ReleaseGate
                 if (f != InstallResult.Installed) return Fail(message, (int)f);
             }
             Console.Out.WriteLine("Installing...");
-            InstallResult r = Installer.Install(c, dest, Progress, Stop, out message);
+            RetailConflictPrompt onConflict = acceptModifiedRetail
+                ? (RetailConflictPrompt)((string rel, int index, int total, out bool applyAll) => { applyAll = true; return RetailConflictAction.Copy; })
+                : ConflictPrompt;
+            InstallResult r = Installer.Install(c, dest, Progress, Stop, out message, onConflict);
             (r == InstallResult.Installed ? Console.Out : Console.Error).WriteLine(message);
             return (int)r;
         }

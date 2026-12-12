@@ -641,7 +641,27 @@ namespace ReleaseGate
                     _phase = "Installing";
                     Interlocked.Exchange(ref progress.Done, 0);
                 }
-                InstallResult r = Installer.Install(check, dest, progress, token, out message);
+                RetailConflictPrompt onConflict = (string rel, int index, int total, out bool applyAll) =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    bool all = false;
+                    RetailConflictAction choice = RetailConflictAction.Cancel;
+                    if (!IsDisposed && IsHandleCreated)
+                    {
+                        try
+                        {
+                            Invoke((Action)(() =>
+                            {
+                                if (IsDisposed) return;
+                                choice = ShowRetailConflict(rel, index, total, out all);
+                            }));
+                        }
+                        catch (Exception ex) when (ex is ObjectDisposedException || ex is InvalidOperationException) { }
+                    }
+                    applyAll = all;
+                    return choice;
+                };
+                InstallResult r = Installer.Install(check, dest, progress, token, out message, onConflict);
                 if (r == InstallResult.Installed)
                 {
                     string m = Installer.ApplyMods(dest, mods);
@@ -688,6 +708,72 @@ namespace ReleaseGate
                     ShowFooter();
                 }
             }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        RetailConflictAction ShowRetailConflict(string relativePath, int index, int total, out bool applyToAll)
+        {
+            using (var f = new Form
+            {
+                Text = string.Format("Modified retail file ({0} of {1})", index, total),
+                AutoScaleDimensions = new SizeF(96F, 96F),
+                AutoScaleMode = AutoScaleMode.Dpi,
+                Font = SystemFonts.MessageBoxFont,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MinimizeBox = false,
+                MaximizeBox = false,
+                ShowInTaskbar = false,
+                StartPosition = FormStartPosition.CenterParent,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                MinimumSize = new Size(520, 0),
+            })
+            {
+                var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(14) };
+                t.Controls.Add(new Label
+                {
+                    AutoSize = true,
+                    MaximumSize = new Size(490, 0),
+                    Margin = new Padding(3, 0, 3, 4),
+                    Text = "This file in your BATTLETECH folder differs from the unmodified retail file:",
+                });
+                t.Controls.Add(new Label
+                {
+                    AutoSize = true,
+                    MaximumSize = new Size(490, 0),
+                    Margin = new Padding(12, 2, 3, 10),
+                    Text = relativePath,
+                });
+                t.Controls.Add(new Label
+                {
+                    AutoSize = true,
+                    MaximumSize = new Size(490, 0),
+                    Margin = new Padding(3, 0, 3, 12),
+                    Text = "Do you want to copy your modified file into UCU anyway? Modified retail files are not supported by UCU.",
+                });
+                var allBox = new CheckBox
+                {
+                    AutoSize = true,
+                    Margin = new Padding(3, 0, 3, 12),
+                    Text = "Use this answer for all conflicts",
+                };
+                t.Controls.Add(allBox);
+                var cancelBtn = new UcuButton { Text = "Cancel", DialogResult = DialogResult.Cancel };
+                var skipBtn = new UcuButton { Text = "Don't copy", DialogResult = DialogResult.No };
+                var copyBtn = new UcuButton(UcuButton.Look.Primary) { Text = "Copy file", DialogResult = DialogResult.Yes };
+                var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
+                buttons.Controls.Add(cancelBtn);
+                buttons.Controls.Add(skipBtn);
+                buttons.Controls.Add(copyBtn);
+                t.Controls.Add(buttons);
+                f.Controls.Add(t);
+                f.AcceptButton = copyBtn;
+                f.CancelButton = cancelBtn;
+                DialogResult dr = f.ShowDialog(this);
+                applyToAll = allBox.Checked;
+                if (dr == DialogResult.Yes) return RetailConflictAction.Copy;
+                if (dr == DialogResult.No) return RetailConflictAction.Skip;
+                return RetailConflictAction.Cancel;
+            }
         }
 
         void SetInputs(bool on)

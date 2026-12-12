@@ -14,6 +14,10 @@ namespace ReleaseGate
 {
     public enum InstallResult { Installed = 0, Failed = 1, NoRetail = 2, RetailRefused = 3, Damaged = 4, Cancelled = 5 }
 
+    public enum RetailConflictAction { Copy, Skip, Cancel }
+
+    public delegate RetailConflictAction RetailConflictPrompt(string relativePath, int index, int total, out bool applyToAll);
+
     /// <summary>The outcome of checking a BATTLETECH folder against this package.</summary>
     public sealed class RetailCheck
     {
@@ -655,6 +659,14 @@ namespace ReleaseGate
         // Lists what this installer put in the folder: path, size, SHA-256, last write time. A later run skips files that are
         // unchanged and removes files the new version no longer has.
         public const string RecordName = ".btu6-install.tsv";
+        const string ModifiedPrefix = "modified:";
+
+        /// <summary>Number of retail-sourced files the user chose to copy despite differing from unmodified retail.</summary>
+        public static int ModifiedRetailCount(string dest)
+        {
+            try { return ReadRecord(dest).Values.Count(v => v[1].StartsWith(ModifiedPrefix, StringComparison.Ordinal)); }
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException || e is UnauthorizedAccessException) { return 0; }
+        }
 
         // In the folder from an install's first write until it succeeds. While it is there the folder may hold files of two
         // versions: the last run failed, was cancelled or was killed.
@@ -816,12 +828,20 @@ namespace ReleaseGate
             if (record.TryGetValue(path, out had)) record[path] = new[] { had[0], "-", had[2] };
         }
 
-        /// <summary>The file is there as this installer last wrote it, with the hash this entry wants.</summary>
+        static bool IsModifiedRetail(Dictionary<string, string[]> old, Entry e)
+        {
+            string[] had;
+            return e.RetailPath.Length > 0 && old.TryGetValue(e.Path, out had) && had[1] == ModifiedPrefix + e.Sha256;
+        }
+
+        /// <summary>The file is there as this installer last wrote it, with the hash this entry wants (or accepted modified retail).</summary>
         static bool IsCurrent(string dest, Dictionary<string, string[]> old, Entry e)
         {
             string target = Path.Combine(dest, e.Path);
             string[] had;
-            return old.TryGetValue(e.Path, out had) && had[1] == e.Sha256 && File.Exists(target) && Stamp(target, e.Sha256).SequenceEqual(had);
+            if (!old.TryGetValue(e.Path, out had) || !File.Exists(target)) return false;
+            if (had[1] == e.Sha256 && Stamp(target, e.Sha256).SequenceEqual(had)) return true;
+            return e.RetailPath.Length > 0 && had[1] == ModifiedPrefix + e.Sha256 && Stamp(target, had[1]).SequenceEqual(had);
         }
 
         // Retail files: on the same NTFS drive the install hard-links the large binary ones to the player's own retail files
@@ -1014,7 +1034,7 @@ namespace ReleaseGate
             {
                 if (progress != null && (!link || e.RetailPath.Length > 0)) Interlocked.Increment(ref progress.Done);
                 bool linked = link && Linkable(e);
-                if (IsCurrent(dest, old, e) && !NeedsRelink(c.Folder, dest, e, link, linked)) { plan.Same++; continue; }
+                if (IsCurrent(dest, old, e) && (IsModifiedRetail(old, e) || !NeedsRelink(c.Folder, dest, e, link, linked))) { plan.Same++; continue; }
                 plan.Files++;
                 plan.WriteBytes += e.Size;
                 string target = Path.Combine(dest, e.Path);
@@ -1311,13 +1331,14 @@ namespace ReleaseGate
         }
 
         /// <summary>Stops after the files in progress when cancelled. Finished files stay, and a later run skips them.</summary>
-        public static InstallResult Install(RetailCheck c, string dest, InstallProgress progress, CancellationToken stop, out string message)
+        public static InstallResult Install(RetailCheck c, string dest, InstallProgress progress, CancellationToken stop, out string message, RetailConflictPrompt onConflict = null)
         {
             message = null;
             byte[] key = c.Key;
             string retail = c.Folder;
             progress.Total = c.Need;
             var bad = new List<string>();
+            var conflicts = new List<Entry>();
 #if UCU_MAC
             // Before the first write, whoever called: no link or foreign app in the way (CheckDest asks the same).
             string refusal = DestRefusal(dest, c.Entries);
@@ -1364,7 +1385,7 @@ namespace ReleaseGate
                     {
                         string target = Path.Combine(dest, e.Path);
                         bool linked = link && Linkable(e);
-                        if (IsCurrent(dest, old, e) && !NeedsRelink(retail, dest, e, link, linked))
+                        if (IsCurrent(dest, old, e) && (IsModifiedRetail(old, e) || !NeedsRelink(retail, dest, e, link, linked)))
                         {
                             Interlocked.Add(ref progress.Done, e.Size);
                             Interlocked.Increment(ref same);
@@ -1377,9 +1398,9 @@ namespace ReleaseGate
                         // A .part a killed run left may be a hard link to retail: writing into it would truncate retail's
                         // file, so it is always deleted (which only removes that name) before anything is written.
                         if (File.Exists(part)) File.Delete(part);
+                        string src = e.RetailPath.Length > 0 ? Path.Combine(retail, e.RetailPath) : null;
                         try
                         {
-                            string src = e.RetailPath.Length > 0 ? Path.Combine(retail, e.RetailPath) : null;
 #if UCU_MAC
                             // CodeResources is packed but not in the public manifest: it is still checked by its blob and plaintext hashes.
                             ManifestRow listed = null;
@@ -1440,7 +1461,8 @@ namespace ReleaseGate
                         else
                         {
                             File.Delete(part);
-                            lock (bad) bad.Add(e.Path);
+                            if (src != null && File.Exists(src) && onConflict != null) { lock (conflicts) conflicts.Add(e); }
+                            else { lock (bad) bad.Add(e.Path); }
                         }
                     });
                 }
@@ -1458,6 +1480,67 @@ namespace ReleaseGate
                     }
                     text = "Install failed: " + a.Flatten().InnerExceptions[0].Message;
                     return InstallResult.Failed;
+                }
+                int acceptedModified = 0;
+                if (conflicts.Count > 0)
+                {
+                    conflicts.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Path, b.Path));
+                    RetailConflictAction? allAction = null;
+                    try
+                    {
+                        for (int i = 0; i < conflicts.Count; i++)
+                        {
+                            stop.ThrowIfCancellationRequested();
+                            Entry e = conflicts[i];
+                            RetailConflictAction action;
+                            if (allAction.HasValue)
+                                action = allAction.Value;
+                            else
+                            {
+                                bool applyAll;
+                                action = onConflict(e.Path, i + 1, conflicts.Count, out applyAll);
+                                if (applyAll && action != RetailConflictAction.Cancel)
+                                    allAction = action;
+                            }
+                            if (action == RetailConflictAction.Cancel)
+                            {
+                                text = "Install cancelled. Run this again to finish it.";
+                                return InstallResult.Cancelled;
+                            }
+                            if (action == RetailConflictAction.Skip)
+                            {
+                                bad.Add(e.Path);
+                                continue;
+                            }
+                            string src = Path.Combine(retail, e.RetailPath);
+                            string target = Path.Combine(dest, e.Path);
+                            string part = target + ".part";
+                            if (File.Exists(part)) File.Delete(part);
+                            try
+                            {
+                                CopyRaw(src, part, stop);
+                                if (File.Exists(target)) File.Delete(target);
+                                File.Move(part, target);
+                                now[e.Path] = Stamp(target, ModifiedPrefix + e.Sha256);
+                                acceptedModified++;
+                            }
+                            catch (OperationCanceledException)
+                            {
+                                if (File.Exists(part)) File.Delete(part);
+                                throw;
+                            }
+                            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                            {
+                                if (File.Exists(part)) File.Delete(part);
+                                bad.Add(e.Path);
+                            }
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        text = "Install cancelled. Run this again to finish it.";
+                        return InstallResult.Cancelled;
+                    }
                 }
                 // The DLC markers come from the GOG install, not from the files checked above, so one failed file doesn't
                 // leave the DLC unowned (GitHub issue 40).
@@ -1543,7 +1626,9 @@ namespace ReleaseGate
                         ? string.Format(" {0} of BATTLETECH's files (code, text and data files, and small files) were copied, so editing them never changes BATTLETECH.", Size(copiedRetail))
                         : string.Format(" This folder isn't on the same NTFS drive as BATTLETECH, so {0} of BATTLETECH's files were copied.", Size(copiedRetail));
 #endif
-                if (c.ManifestBytes != null)
+                if (acceptedModified > 0)
+                    text += string.Format(" {0} modified retail file(s) were copied at your request (not checked against the public manifest).", acceptedModified);
+                else if (c.ManifestBytes != null)
                     text += " Files written match the public manifest, SHA-256 " + c.ManifestSha256 + ".";
                 return InstallResult.Installed;
             }
@@ -1652,6 +1737,21 @@ namespace ReleaseGate
         static bool Matches512(HashAlgorithm h, string want)
         {
             return h == null || Gate.Hex(h.Hash) == want;
+        }
+
+        static void CopyRaw(string src, string dst, CancellationToken stop)
+        {
+            var buf = new byte[1 << 20];
+            using (var i = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan))
+            using (var o = new FileStream(dst, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
+            {
+                int n;
+                while ((n = i.Read(buf, 0, buf.Length)) > 0)
+                {
+                    stop.ThrowIfCancellationRequested();
+                    o.Write(buf, 0, n);
+                }
+            }
         }
 
         static bool Copy(string src, string dst, string sha, string sha512, InstallProgress progress, CancellationToken stop)

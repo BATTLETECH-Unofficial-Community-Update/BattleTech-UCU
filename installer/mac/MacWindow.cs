@@ -265,6 +265,48 @@ namespace ReleaseGate
             return w.ShowDialog<bool>(this);
         }
 
+        RetailConflictAction PromptRetailConflict(string relativePath, int index, int total, out bool applyToAll)
+        {
+            MacMain.Stop.ThrowIfCancellationRequested();
+            var r = Dispatcher.UIThread.InvokeAsync(() => ShowRetailConflictDialog(relativePath, index, total)).GetAwaiter().GetResult();
+            applyToAll = r.ApplyAll;
+            return r.Action;
+        }
+
+        async Task<(RetailConflictAction Action, bool ApplyAll)> ShowRetailConflictDialog(string relativePath, int index, int total)
+        {
+            RetailConflictAction action = RetailConflictAction.Cancel;
+            var w = new Window
+            {
+                Title = $"Modified retail file ({index} of {total})",
+                Width = 520,
+                SizeToContent = SizeToContent.Height,
+                CanResize = false,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            };
+            var allBox = new CheckBox
+            {
+                Content = "Use this answer for all conflicts",
+                Margin = new Thickness(0, 4, 0, 12),
+            };
+            var copyBtn = new Button { Content = "Copy file", Classes = { "accent" }, IsDefault = true };
+            var skipBtn = new Button { Content = "Don't copy" };
+            var cancelBtn = new Button { Content = "Cancel", IsCancel = true };
+            copyBtn.Click += (s, e) => { action = RetailConflictAction.Copy; w.Close(); };
+            skipBtn.Click += (s, e) => { action = RetailConflictAction.Skip; w.Close(); };
+            cancelBtn.Click += (s, e) => { action = RetailConflictAction.Cancel; w.Close(); };
+            var buttons = Row(copyBtn, skipBtn, cancelBtn);
+            buttons.HorizontalAlignment = HorizontalAlignment.Right;
+            w.Content = Page(
+                new TextBlock { Text = "This file in your BATTLETECH folder differs from the unmodified retail file:", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) },
+                new TextBlock { Text = relativePath, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 0, 0, 8) },
+                new TextBlock { Text = "Do you want to copy your modified file into UCU anyway? Modified retail files are not supported by UCU.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) },
+                allBox,
+                buttons);
+            await w.ShowDialog(this);
+            return (action, allBox.IsChecked == true);
+        }
+
         async Task<string> PickFolder(string title, string start)
         {
             var o = new FolderPickerOpenOptions { Title = title, AllowMultiple = false };
@@ -653,6 +695,7 @@ namespace ReleaseGate
             _stop = new CancellationTokenSource();
             MacMain.Progress = new InstallProgress();
             MacMain.Stop = _stop.Token;
+            MacMain.ConflictPrompt = PromptRetailConflict;
             MacMain.UseOfficialPref = true;
             MacMain.OfficialIndexCache = _officialIndex;
             TextWriter o = Console.Out, e = Console.Error;
@@ -661,6 +704,7 @@ namespace ReleaseGate
             Console.SetError(sink);
             Task.Run(() => MacMain.Command(args)).ContinueWith(t =>
             {
+                MacMain.ConflictPrompt = null;
                 MacMain.UseOfficialPref = false;
                 if (MacMain.OfficialIndexCache != null) _officialIndex = MacMain.OfficialIndexCache;
                 sink.Flush();

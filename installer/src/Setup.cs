@@ -22,6 +22,8 @@
 //   --unlock-url <url>                                       asks this unlock server instead of the package's (tests)
 //   --mods | --no-mods                                       turns mod support (ModTek) on or off with no window; without
 //                                                            either, the install keeps its last choice, on for a new one
+//   --accept-modified-retail                                 copies whole retail-sourced files whose hash differs instead
+//                                                            of failing; fingerprint, ranged, missing and packed files still fail
 //   BattleTechUCUSetup --verify <install folder>             checks every installed file against the install's copy of
 //                                                            the public manifest (ucu-manifest.tsv); no window, no network
 //   BattleTechUCUSetup --backup-saves                        only the one-time save backup (SaveBackup.cs), no window; an
@@ -69,7 +71,7 @@ namespace ReleaseGate
                 return (int)r;
             }
             string dest = null, retail = null, remote = null;
-            bool detect = true, dryRun = false, backupOnly = false;
+            bool detect = true, dryRun = false, backupOnly = false, acceptModifiedRetail = false;
             bool? mods = null;
             bool officialOnly = false;
             HashSet<string> official = null;
@@ -80,6 +82,7 @@ namespace ReleaseGate
                 else if (a[i] == "--backup-root" && i + 1 < a.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(a[++i]);
                 else if (a[i] == "--no-detect") detect = false;
                 else if (a[i] == "--dry-run") dryRun = true;
+                else if (a[i] == "--accept-modified-retail") acceptModifiedRetail = true;
                 else if (a[i] == "--mods") mods = true;
                 else if (a[i] == "--no-mods") mods = false;
                 else if (a[i] == HandedFlag) Handed = true;
@@ -136,7 +139,7 @@ namespace ReleaseGate
             }
             AttachConsole(-1);
             if (Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
-            return (int)Headless(retail ?? Gate.FindRetail(), dest, remote, dryRun, mods, official);
+            return (int)Headless(retail ?? Gate.FindRetail(), dest, remote, dryRun, mods, official, acceptModifiedRetail);
         }
 
         static string ReadArgFile(string path)
@@ -206,7 +209,7 @@ namespace ReleaseGate
             return b.Append('\\', slashes * 2).Append('"').ToString();
         }
 
-        static InstallResult Headless(string retail, string dest, string remote, bool dryRun, bool? mods, HashSet<string> official)
+        static InstallResult Headless(string retail, string dest, string remote, bool dryRun, bool? mods, HashSet<string> official, bool acceptModifiedRetail)
         {
             // A destination that holds another BATTLETECH game is refused before anything is read online or any server is asked.
             string foreign = dest == null ? null : Installer.ForeignGame(dest);
@@ -305,7 +308,10 @@ namespace ReleaseGate
                     return InstallResult.Failed;
                 }
             }
-            InstallResult r = Installer.Install(c, dest, new InstallProgress(), CancellationToken.None, out message);
+            RetailConflictPrompt onConflict = acceptModifiedRetail
+                ? (RetailConflictPrompt)((string rel, int index, int total, out bool applyAll) => { applyAll = true; return RetailConflictAction.Copy; })
+                : null;
+            InstallResult r = Installer.Install(c, dest, new InstallProgress(), CancellationToken.None, out message, onConflict);
             (r == InstallResult.Installed ? Console.Out : Console.Error).WriteLine(message);
             if (r == InstallResult.Installed)
             {

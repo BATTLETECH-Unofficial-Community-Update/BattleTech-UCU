@@ -142,6 +142,8 @@ namespace ReleaseGate
             if (Launcher.IsInstall(install))
             {
                 sys.AppendLine("Installed version: " + (Launcher.InstalledVersion(install) ?? "unknown"));
+                int modRetail = Installer.ModifiedRetailCount(install);
+                if (modRetail > 0) sys.AppendLine("Modified retail files accepted at install: " + modRetail);
                 sys.AppendLine("Mod support: " + (Installer.ModsWanted(install) ? "on" : "off"));
                 PackLink link = Launcher.ReadLink(install);
                 sys.AppendLine("Mod pack: " + (link == null ? "none linked" : (link.Junction ? "linked to " : "copied from ") + link.Source));

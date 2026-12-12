@@ -1,6 +1,6 @@
 # Changelog
 
-The most recent public release is [2.4.6-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.6-5B).
+The most recent public release is [2.4.7-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.7-5B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 6 / Unity 7)
 
@@ -130,6 +130,12 @@ Known issues in the Unity 7 preview:
 - Mods: universal ModTek (CoreCLR) and compatibility adapters for Mono-era mod packs (including BTA Light injectors and shims) are bundled; full modpack gameplay verification on Unity 7 is in progress.
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.
+
+## 2.4.7-5B (BT-UCU Beta 5.0.7)
+
+Beta 5.0.7 fixes the Mech Bay and Mech Lab overlapping when refitting a 'Mech with a custom paint pattern.
+
+- **Mech Bay / Mech Lab overlap with Mech Painter.** Fixed an out-of-bounds paint-pattern lookup that could abort opening the Mech Lab on a 'Mech wearing a custom paint pattern (such as after viewing a single-pattern 'Mech), leaving the Mech Bay, left navigation, and an empty Mech Lab drawn on top of each other. ([issue #79](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/79))
 
 ## 2.4.6-5B (BT-UCU Beta 5.0.6)
 

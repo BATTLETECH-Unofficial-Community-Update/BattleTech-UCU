@@ -4,7 +4,7 @@ The most recent public release is [2.4.8-5B](https://github.com/BATTLETECH-Unoff
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 6 / Unity 7)
 
-Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-14A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-14A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
+Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-16A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-16A) (built on Unity `7000.0.0a23`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
 
 The move to Unity 7 has two main pieces:
 
@@ -13,7 +13,7 @@ The move to Unity 7 has two main pieces:
 
 Every 3.x build includes all fixes from UCU 2.x, so they are not repeated here.
 
-New in 3.0.0-16A (since 3.0.0-15A, in progress):
+New in 3.0.0-16A (since 3.0.0-15A):
 
 - **Steam overlay (Windows).** Shift+Tab now opens the Steam overlay in the game, as in 2.4.8-5B.
 - **Brought up to date with UCU 2.4.x:** employer reputation scales contract pay and the Store checks the price it charges, the launcher's weighted hit numbers setting, Blocked Players on the multiplayer screens, and the 2.x mod fixes for BTA co-op.

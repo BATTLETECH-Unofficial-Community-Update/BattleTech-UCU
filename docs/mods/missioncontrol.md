@@ -22,6 +22,15 @@ DefenceInDepth, for example), the rebuilt layer made MissionControl treat the co
 its building data, so the load failed; after such a load UCU puts back what MissionControl sets on a fresh start. Stock
 contract types take the old path.
 
+**Combat saves, part 3: the contract on a load.** A load never runs MissionControl's `SetContract`, so after it
+`CurrentContract` was the previous battle's contract (or null), and the next battle clear threw in
+`RestoreContractOverriddeData`. On a load UCU sets `CurrentContract` to the loaded contract and backs up its lists. That
+made MissionControl active again once the encounter began. MissionControl drops every map trigger
+(`SmartTriggerResponse.Evaluate`) and region entry while `IsMCLoadingFinished` is false. Only its own contract setup
+sets that flag, and a load skips that setup. So a battle loaded first in a session lost all its triggers: a timed lance
+never dropped in and objectives couldn't complete (GitHub issue 71). On a load UCU now also sets `IsMCLoadingFinished`,
+because the save holds what that setup built.
+
 When MissionControl adds an extra lance, the load replays it, and then MissionControl's own `InitializeContract` prefix
 built it a second time (`AddDestroyWholeUnitChunk`, `AddObjectiveToAutocompleteTrigger` and
 `AddExtraLanceSpawnPoints`): a second copy with the same GUIDs, and no message memory for either, so the log filled with

@@ -200,6 +200,7 @@ UCU runs stock ModTek mods, and a few of them need help from UCU's mod loader. [
 - **Co-op with mods**, for the mods that need help staying in step between players.
 - **Combat saves.** Several adapters exist for the experimental in-mission saves option (launcher → *Mods*, off by default). A separate guide, [Combat saves: notes for mod authors](docs/mod-authors-combat-saves.md), explains why mod saves fail and what a mod can do so it saves and loads correctly without any help.
 - **Mech Painter paint jobs.** [Mech Painter: creating paint jobs](docs/mod-authors-mech-painter.md) covers creating standalone `UcuMechPaintScheme` mods and importing or transferring schemes with `MechPainterPrep`.
+- **Keeping your mod's data in the career save (Unity 7 build).** UCU's Unity 7 build gives each mod its own store in the career save, carried to co-op guests and kept in combat saves. [Mod save data: notes for mod authors](docs/mod-authors-save-data.md) covers the API, co-op and the fallback for older builds.
 
 ## Who I am, and why this project
 

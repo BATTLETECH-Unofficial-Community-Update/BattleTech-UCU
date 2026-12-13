@@ -6,7 +6,8 @@ Code: [`CustomUnitsSaveCompat.cs`](../../tools/mod-bootstrap/CustomUnitsSaveComp
 [`CustomUnitsCoopContract.cs`](../../tools/mod-bootstrap/CustomUnitsCoopContract.cs),
 [`CustomUnitsCoopCompare.cs`](../../tools/mod-bootstrap/CustomUnitsCoopCompare.cs),
 [`CustomUnitsCoopFiringArc.cs`](../../tools/mod-bootstrap/CustomUnitsCoopFiringArc.cs),
-[`CustomUnitsCoopMoveStat.cs`](../../tools/mod-bootstrap/CustomUnitsCoopMoveStat.cs). Kind: combat saves, co-op.
+[`CustomUnitsCoopMoveStat.cs`](../../tools/mod-bootstrap/CustomUnitsCoopMoveStat.cs),
+[`CustomUnitsEngineAudio.cs`](../../tools/mod-bootstrap/CustomUnitsEngineAudio.cs). Kind: combat saves, co-op, sound.
 Depends on a game-code change: saving mod subclasses with the nearest game save contract (see the [index](README.md)).
 
 **What broke.** CustomUnits replaces every mech with its own classes (`CustomMech`, `TrooperSquad`, `QuadMech`,
@@ -56,7 +57,25 @@ order was built. For one AI unit the pathing changed between the two reads, so t
 caught it. In a co-op combat only, the player who moved the unit now sends the value it holds after the move starts,
 and the other player sets that same value before the next check. Single player is untouched.
 
-**Upstream:** for combat saves, see points 1 and 2 of [Combat saves: notes for mod authors](../mod-authors-combat-saves.md). For co-op, set `CurrentContract`
+**Engine noise that piles up, battle armor most of all (2018 game too).** Two sounds stack.
+
+1. *Movement, battle armor squads.* A squad moves to the tank's sound, `vehicle_tank_start`: two looping sounds and two endless
+   random sequences, which run until `vehicle_tank_stop`. The base class posts the stop at the end of a move
+   (`CustomMechRepresentation.CompleteMove`), but `SquadRepresentation` overrides that method and leaves the stop out, so each
+   move in sight leaves one more set running. After six moves a squad standing still played six.
+2. *Idle engine, every unit.* `StartPersistentAudio` starts the engine loops again without stopping the ones already playing. The
+   game calls it about three times before the first turn, and StrategicOperations once more on every unit at each round begin
+   (its `OnRoundBegin` postfix calls `ClearForcedPlayerVisibilityLevel`). Squads, mechs and vehicles had 4 engines each on turn 1
+   and 10 in round 7.
+
+UCU calls the squad's own `PlayMovementStopAudio()` when its move ends, and skips an engine start while the unit's earlier engine
+sound still plays, so every unit plays one engine. It never stops an engine sound: the game's stop event would also end a damaged
+mech's engine sound, which the game starts only once. Movement sounds while moving, footsteps and weapons are unchanged. It
+applies to every pack with CustomUnits, in single player and co-op, with nothing to turn on.
+
+**Upstream:** call `PlayMovementStopAudio()` at the end of `SquadRepresentation.CompleteMove`, and skip
+`CustomMechRepresentation.StartPersistentAudio` while its sounds play. In StrategicOperations, clear forced visibility only on
+units that have it set. For combat saves, see points 1 and 2 of [Combat saves: notes for mod authors](../mod-authors-combat-saves.md). For co-op, set `CurrentContract`
 from the contract being generated instead of from one call path, and keep per-player state out of `StatCollection`
 (the co-op checks compare every stat). Give a fake vehicle's chassis its own record id, or set `FiringArc` in both
 parses.

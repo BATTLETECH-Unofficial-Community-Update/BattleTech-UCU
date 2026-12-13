@@ -29,5 +29,13 @@ looking it up.
 for a resync, so a guest that reloads after a round has begun missed that round's resolve gain: the host then granted
 Inspired and the guest did not, and the next compare tore the session down. UCU sends the host's resolve table with the
 combat it sends for a resync (the `abl-resolve` row of
-[`LoadSteps.cs`](../../tools/mod-bootstrap/LoadSteps.cs)), and the guest takes it before combat resumes. Nothing changes
-in single player or without Abilifier.
+[`LoadSteps.cs`](../../tools/mod-bootstrap/LoadSteps.cs)), and the guest takes it before combat resumes. Nothing in that
+co-op carry changes in single player or without Abilifier.
+
+**Combat saves: pilot resolve.** In single player, Abilifier fills its resolve table only when a unit spawns, and a combat
+save does not carry the table: a loaded battle read 0/60 for every mech while resolve abilities stayed usable at 0.
+[`AbilifierResolveSaveCompat.cs`](../../tools/mod-bootstrap/AbilifierResolveSaveCompat.cs) writes each piloted unit's resolve,
+maximum and Inspired into the unit's encounter tags while a combat save is written, takes the tag off at load, and rebuilds the
+table after `EncounterLayerParent.InitFromSavePassTwo` by calling Abilifier's own `Team_AddUnit.Postfix` for every piloted unit.
+A save made before this fix has no tag: its units regain resolve from 0. The tag is removed again at save and load; nothing is
+written to Abilifier's files or settings.

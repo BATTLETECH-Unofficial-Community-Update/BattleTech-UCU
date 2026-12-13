@@ -23,5 +23,16 @@ the 2018 game's Mono and Unity 6's before ModTek loads:
 
 UCU uses UnityDoorstop 4.6.0 rather than the copy ModTek ships, because the older copy crashes every D3D12 start.
 
-**Upstream:** ModTek 4.5.1 or later makes the MonoMod guard unnecessary. The rest are differences in the game's
-runtime, not ModTek bugs.
+## Custom sound banks (2018 game too)
+
+Code: [`ModTekSoundBankUnload.cs`](../../tools/mod-bootstrap/ModTekSoundBankUnload.cs).
+
+ModTek loads a mod's sound bank from memory. The game unloads banks with a null memory pointer, and Wwise finds a bank
+loaded from memory only by its address, so ModTek's banks are never unloaded: each mission loads another copy. ModTek
+4.5.1 and earlier keep the bank's memory forever; 4.5.2 and later free it while Wwise still holds the bank. UCU records
+each bank's address at load and unloads with it when combat ends; ModTek's own unload step then runs as before. Nothing
+is installed when ModTek already does this itself.
+
+**Upstream:** [BattletechModders/ModTek#259](https://github.com/BattletechModders/ModTek/pull/259) makes ModTek unload
+with the address. The guard is unnecessary once a ModTek with that change is in use. The other items are differences in
+the game's runtime, not ModTek bugs; ModTek 4.5.1 or later makes the MonoMod guard unnecessary.

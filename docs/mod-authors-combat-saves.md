@@ -97,3 +97,6 @@ skirmish save. Check for a career first.
 1. Start a skirmish with your mod, save on round 1, load the save, and begin the mission.
 2. Look for errors in `Player.log` between "Initializing from save!" and the first turn.
 3. Compare your mod's state before the save and after the load, including static fields that hold battle state.
+
+Career-level data a mod keeps between missions has its own store on the Unity 7 build: see
+[mod-authors-save-data.md](mod-authors-save-data.md).

@@ -1,6 +1,6 @@
 # Changelog
 
-The most recent public release is [2.4.8-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.8-5B).
+The most recent public release is [2.4.7-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.7-5B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 6 / Unity 7)
 
@@ -136,7 +136,7 @@ Known issues in the Unity 7 preview:
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.
 
-## 2.4.8-5B (BT-UCU Beta 5.0.8)
+## 2.4.8-5B (BT-UCU Beta 5.0.8) (in progress)
 
 Beta 5.0.8 makes the Steam overlay work in UCU on Windows.
 

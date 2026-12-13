@@ -8,6 +8,7 @@ A (lowercase h) harebrained scheme to port (uppercase) Harebrained Schemes' [*BA
 
 ## Contents
 
+- [What Our Users Say](#what-our-users-say)
 - [Disclaimers](#disclaimers)
 - [Support and Contact](#support-and-contact)
 - [Current Release](#current-release)
@@ -25,6 +26,24 @@ A (lowercase h) harebrained scheme to port (uppercase) Harebrained Schemes' [*BA
 - [Supporting the Project](#supporting-the-project)
 - [The BTUCU Team](#the-btucu-team)
 - [Credits](#credits)
+
+## What Our Users Say
+
+"UCU that is so incredibly awesome ... seems to work flawlessly with BEX... The game is most crisp, *vastly* more fluid than the OG, and everything is snappier, quicker, more responsive."  -- iomega86
+
+"Just wanted to say thanks for making this! Been using it the past two days on stream and have noticed the improvements!" -- [No Guts No Galaxy](https://www.twitch.tv/ngngtv)
+
+"Just wanted to say this UCU project is absolutely amazing! … It's incredible to see the community bringing BATTLETECH to Unity 6 and adding co-op after all these years. … Really appreciate the work you're putting into this project. Keep it up!" -- Gil
+
+"You've already delivered an incredible holy grail with the performance uplift." -- sherpa
+
+"I played for an hour last night -- flawless BTAU session." -- also sherpa
+
+"I just found BTUCU and I have to say the performance is amazing." -- mikelimtw
+
+"wow its buttery smooth, thanks for work on this!" -- BamboozleBallet
+
+"I'm still blown away that there's a native arm64 version on macOS. … it's still super impressive." -- JLTMS
 
 ## Disclaimers
 

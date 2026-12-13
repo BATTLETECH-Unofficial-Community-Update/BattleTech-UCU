@@ -1,6 +1,6 @@
 # Changelog
 
-The most recent public release is [2.4.7-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.7-5B).
+The most recent public release is [2.4.8-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.8-5B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 6 / Unity 7)
 
@@ -12,6 +12,11 @@ The move to Unity 7 has two main pieces:
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
 
 Every 3.x build includes all fixes from UCU 2.x, so they are not repeated here.
+
+New in 3.0.0-16A (since 3.0.0-15A, in progress):
+
+- **Steam overlay (Windows).** Shift+Tab now opens the Steam overlay in the game, as in 2.4.8-5B.
+- **Brought up to date with UCU 2.4.x:** employer reputation scales contract pay and the Store checks the price it charges, the launcher's weighted hit numbers setting, Blocked Players on the multiplayer screens, and the 2.x mod fixes for BTA co-op.
 
 New in 3.0.0-14A (since 3.0.0-13A):
 
@@ -130,6 +135,12 @@ Known issues in the Unity 7 preview:
 - Mods: universal ModTek (CoreCLR) and compatibility adapters for Mono-era mod packs (including BTA Light injectors and shims) are bundled; full modpack gameplay verification on Unity 7 is in progress.
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.
+
+## 2.4.8-5B (BT-UCU Beta 5.0.8)
+
+Beta 5.0.8 makes the Steam overlay work in UCU on Windows.
+
+- **Steam overlay (Windows).** Shift+Tab now opens the Steam overlay in the game, with Steam's chat, notifications, web browser and screenshots. UCU is started by its launcher rather than by Steam, so the overlay used to load after the game had set up its graphics and never appeared; the game now connects to Steam first. GOG installs are unchanged. The macOS build isn't affected and stays on 2.4.7-5B.
 
 ## 2.4.7-5B (BT-UCU Beta 5.0.7)
 

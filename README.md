@@ -145,16 +145,6 @@ UCU supports [ModTek](https://github.com/BattletechModders/ModTek/pull) and is a
 
 UCU supports BattleTech Advanced (BTAU), BattleTech Extended: Tactics (BEX:T), Hyades Rim, and XAI. RogueTech is incompatible: it loads part of the way on UCU, but its own launcher is required to run it, and that launcher needs retail BATTLETECH (see the table).
 
-The status of each modpack is below. Please [report an issue](https://issues.btucu.org) if you encounter problems (rather than to the modpack maintainers)
-
-| Pack | Known compatibility level | What we have seen |
-|---|---|---|
-| [<img src="docs/mod-logos/bta.png" alt="BTA Universe" height="56">](https://www.bta3062.com/)<br>[BattleTech Advanced (BTA, also called BTAU)](https://www.bta3062.com/) 20.3 | **Good** | On Windows and Proton under Linux, it loads, and users have played a career through a contract, salvage and a save and reload.  |
-| [<img src="docs/mod-logos/bext.jpg" alt="BattleTech: Extended Tactics" height="48">](https://battletech-extended-3025.fandom.com/wiki/Getting_Started)<br>[BattleTech: Extended Tactics (BEX:T)](https://battletech-extended-3025.fandom.com/wiki/Getting_Started) | **Good** | It loads and starts a battle, as of 2.2.0-3B.
-| [Hyades Rim](https://www.nexusmods.com/battletech/mods/473) 9.8.4 | **Good** | It loads, starts a new career in the Hyades Rim with the pack's own backgrounds, and starts a battle. |
-| [<img src="docs/mod-logos/xai.png" alt="XAI BattleTech 3025" height="32">](https://www.nexusmods.com/battletech/mods/391)<br>[XAI BattleTech 3025 (XAI)](https://www.nexusmods.com/battletech/mods/391) | **Good** | UCU supports it. Its Barracks skill upgrades work, as of 2.3.1-4B. |
-| [<img src="docs/mod-logos/roguetech.jpg" alt="RogueTech" height="56">](https://roguetech.fandom.com/wiki/Roguetech_Wiki)<br>[RogueTech](https://roguetech.fandom.com/wiki/Roguetech_Wiki) | **Incompatible** | One of its mods, CustomUnitSpawn, failed to start and, as of 2.2.0-3B, now does. However, RogueTech's core then refuses to run, because RogueTech must be started through its own launcher, and that launcher needs the retail `BattleTech.exe`. |
-
 ### Linking a modpack
 
 1. **Install BTA on your retail game** the way its authors describe, and start it once.

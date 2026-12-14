@@ -133,6 +133,12 @@ Known issues in the Unity 7 preview:
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.
 
+## 2.4.10-5B (BT-UCU Beta 5.0.10)
+
+Beta 5.0.10 makes the Mech Painter's camera buttons appear.
+
+- **Mech Painter: camera buttons.** The four camera buttons added in 5.0.9 were there but invisible, so the painter had no way to change the view. They now show above Reset and Save, and each one moves the camera to one of the Mech Lab's four views of the 'Mech.
+
 ## 2.4.9-5B (BT-UCU Beta 5.0.9)
 
 2.4.9-5B incorporates a community contribution from [mindattic](https://github.com/mindattic/Mods.BattletechUCU.SeamlessCoop) to improve the co-op user experience by making host/client joins seamless and not tied to a save, so 'the party' can form at the boot menu and follow the host through whatever they load. A melee soft-lock fix thanks to a report from @Wizard37 and rendering issues with portraits and the holotable thanks to reports from @CatoHeresy. Added camera views to the mech painter and addressed an issue in which company logos would not appear on certain Community Asset Bundle mechs. 

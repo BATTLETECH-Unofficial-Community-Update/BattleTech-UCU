@@ -136,6 +136,10 @@ Known issues in the Unity 7 preview:
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.
 
+## (Unreleased) 2.4.9-5B (BT-UCU Beta 5.0.9)
+
+- **Melee soft lock.** A melee order with no hex to attack from no longer locks up combat. Engage now ignores the press in that case, and if such an order still starts, that unit's activation ends without an attack. The original game has the same bug. ([issue #83](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/83))
+
 ## 2.4.8-5B (BT-UCU Beta 5.0.8)
 
 Beta 5.0.8 makes the Steam overlay work in UCU on Windows.

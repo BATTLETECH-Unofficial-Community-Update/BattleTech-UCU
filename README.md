@@ -247,7 +247,7 @@ LiAlH4, for gifting a GOG key to the project so we could add GOG support.
 
 [NotNull92](https://github.com/NotNull92) for the Hera Unity Agent.
 
-[mindattic](https://github.com/mindattic), whose co-op mod [SeamlessCoop](https://github.com/mindattic/Mods.BattletechUCU.SeamlessCoop) is the basis for UCU's co-op party.
+[mindattic](https://github.com/mindattic), whose co-op mod [SeamlessCoop](https://github.com/mindattic/Mods.BattletechUCU.SeamlessCoop) improved the interface and flow for multiplayer!
 
 UCU was founded and is presently directed by InternetDadCo.
 

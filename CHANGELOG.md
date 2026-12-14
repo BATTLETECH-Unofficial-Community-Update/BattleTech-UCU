@@ -11,6 +11,10 @@ The move to Unity 7 has two main pieces:
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
 
+New in the next preview (since 3.0.0-16A):
+
+- **Depth of field on the Argo.** Character close-ups blur the background again, as in the original game. A new **Depth of Field** option on the Advanced video settings tab turns it off (on by default).
+
 New in 3.0.0-15A:
 
 - **Performance improvements** Faster combat encounter-object lookups, single-batch `AddRange` store population, capped salvage priority sorting, automatic save repair for contracts/flashpoints whose mod defs were removed, and removal of external IP lookups (each individually toggleable via `-ucu-perf-<name>=off` or `Mods/.port/ucu-perf-<name>.off`). Automatically disabled if another mod patches the target method (e.g. BattletechPerfFixes) so as not to compete with modpacks.
@@ -126,7 +130,6 @@ Earlier changes in the Unity 7 build:
 
 Known issues in the Unity 7 preview:
 
-- The Argo rooms have no depth of field yet (retail blurs the background in close-ups).
 - Mods: universal ModTek (CoreCLR) and compatibility adapters for Mono-era mod packs (including BTA Light injectors and shims) are bundled; full modpack gameplay verification on Unity 7 is in progress.
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.

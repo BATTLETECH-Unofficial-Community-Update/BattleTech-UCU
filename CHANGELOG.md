@@ -11,26 +11,17 @@ The move to Unity 7 has two main pieces:
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
 
-Every 3.x build includes all fixes from UCU 2.x, so they are not repeated here.
-
-New in 3.0.0-16A (since 3.0.0-15A):
-
-- **Steam overlay (Windows).** Shift+Tab now opens the Steam overlay in the game, as in 2.4.8-5B.
-- **Brought up to date with UCU 2.4.x:** employer reputation scales contract pay and the Store checks the price it charges, the launcher's weighted hit numbers setting, Blocked Players on the multiplayer screens, and the 2.x mod fixes for BTA co-op.
-
 New in 3.0.0-15A:
 
-- **Performance improvements** Faster combat encounter-object lookups, `DataLoader.GetEntry` dictionary indexing, single-batch `AddRange` store population, capped salvage priority sorting, automatic save repair for contracts/flashpoints whose mod defs were removed, and removal of external IP lookups (each individually toggleable via `-ucu-perf-<name>=off` or `Mods/.port/ucu-perf-<name>.off`). Automatically disabled if another mod patches the target method (e.g. BattletechPerfFixes) so as not to compete with modpacks.
-- **Mech Painter:** fixed an off-by-one bounds check and pattern index clamping in `MechPaintPatternSelectorWidget` so missing or custom pattern indices no longer throw an `IndexOutOfRangeException` and overlap Mech Bay and MechLab ([issue #79](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/79)).
+- **Performance improvements** Faster combat encounter-object lookups, single-batch `AddRange` store population, capped salvage priority sorting, automatic save repair for contracts/flashpoints whose mod defs were removed, and removal of external IP lookups (each individually toggleable via `-ucu-perf-<name>=off` or `Mods/.port/ucu-perf-<name>.off`). Automatically disabled if another mod patches the target method (e.g. BattletechPerfFixes) so as not to compete with modpacks.
 - **ModTek `v5.0.5-UCU` and `link-mods` fixes.** Bundled ModTek `5.0.5-UCU`; `link-mods` and the launcher check now preserve UCU's universal ModTek across link/unlink on Unity 7 while excluding only the root `ModTek` path during copy mirrors.
 - **Installer `1.0.22.0` (`BattleTechUCUSetup-u7.exe`).** Prompts per conflict when modified whole retail files are present.
 - **Co-op alternate dropship validation.** Added host/guest validation for custom dropship definitions in co-op, for mods that supply custom dropships.
-- **(Mod Support) Hooks for Mech Bay Expansion** Expanded Mech Bay capacity, scrolling, bay-type tabs, battle armor slots, and company vehicles** Added `UcuMechBay` bay capacity/slot APIs (`GetBayCapacity`, `GetBaySlots`, hull-swap stat resets), scrollable Mech Bay rows past 3 bays, bay-type tabs (Mechs, Vehicles, Battle Armor, Infantry — hidden unless non-'Mech bays or infantry exist), battle armor slots starting at slot `1000`, company vehicle roster/storage/repair/readying orders (`WorkOrderType` `106`/`107`) with `VehicleCostPerQuarter` and `BattleArmorCostPerQuarter` upkeep, vehicle silhouettes/info panels, and co-op vehicle order sync. UCU does not enable or ship expanded mech bays on its own; this code is inactive unless used by mods.
+- **(Mod Support) Hooks for Mech Bay Expansion.** Expanded Mech Bay capacity, scrolling, bay-type tabs, battle armor slots, and company vehicles. Added `UcuMechBay` bay capacity/slot APIs (`GetBayCapacity`, `GetBaySlots`, hull-swap stat resets), scrollable Mech Bay rows past 3 bays, bay-type tabs (Mechs, Vehicles, Battle Armor, Infantry — hidden unless non-'Mech bays or infantry exist), battle armor slots starting at slot `1000`, company vehicle roster/storage/repair/readying orders (`WorkOrderType` `106`/`107`) with `VehicleCostPerQuarter` and `BattleArmorCostPerQuarter` upkeep, vehicle silhouettes/info panels, and co-op vehicle order sync. UCU does not enable or ship expanded mech bays on its own; this code is inactive unless used by mods.
 - **(Mod Support) Stat registry** Added `StatDeclarationDef` and `QuirkDef` resource types, default stat application on spawn and `Hydrate`, load-time `QuirkDef` validation against declared stats, fresh-spawn-only quirk passive effects, `Quirks[]` on chassis/unit defs, and co-op stat-registry compatibility hashing. UCU does not ship mech quirks or expanded mech definitions; this code is inactive unless used by mods.
 
 New in 3.0.0-14A (since 3.0.0-13A):
 
-- **New installer and launcher.** A simplified step-by-step installer and launcher, with Mod Options defaults and reset and the Official mods chooser on the Mods tab.
 - **BTA: burning forests no longer draw magenta.** Mod effects that bring their own copies of Unity's old built-in shaders (such as CustomAmmoCategories' forest fires) now draw with UCU's replacement shaders.
 - **BTA: CustomAmmoCategories, CustomActivatableEquipment and AIM show their text** instead of raw `__/CAC...__` and `__/AIM...__` keys.
 - **NVIDIA DLAA in the game's Video settings.** DLAA is now a choice under Upscaling (NVIDIA RTX graphics cards; off by default), using Unity 7's own NVIDIA DLSS support. It replaces the launcher's DLSS setting, which did nothing on Unity 7.
@@ -50,26 +41,22 @@ New in 3.0.0-12A (since 3.0.0-11A):
 - **Mech Bay:** fixed the alignment of the Refit and Repair panel.
 - **Fixed a heraldry error** when first loading a save with a contract from the Magistracy of Canopus.
 - **BTA sounds:** weapon, engine and jump jet sound banks that failed to load now load.
-- **BTA Light:** fixed a crash when a reward popup showed a 'Mech, and error spam from missile fire.
+- **BTA Light:** fixed a crash when a reward popup showed a 'Mech.
 - **MissionControl:** fixed skirmishes that could hang on the loading screen.
 - **ModTek:** UCU now ships the newest release of its ModTek fork and prefers it to a modpack's version (required for CoreCLR)
 - **Support for alternate base ships.** UCU now has hooks to support ships besides the Argo and the Leopard (but it does not supply them).
 
 New in 3.0.0-11A (since 3.0.0-10A):
 
-- **Mech Painter UI upgrades (`HBS_Dropdown` previews, upward crest flyout, first-frame alignment, and `SaveAll` livery matching).** Replaced the horizontal paint-job selector with a scrollable dropdown showing inline colour/pattern preview icons (`4/frame` async loading), wider job labels, and boosted mouse-wheel scrolling; moved the crest caret and decal picker into an upward flyout above the emblem frame; fixed first-frame Paint button alignment when entering Mech Bay; and updated **Save and Apply to All Mechs** to resolve per-chassis paint schemes by livery name across different 'Mechs.
 - **ModTek `v5.0.0-UCU`.** Bundled the tagged `v5.0.0-UCU` universal ModTek build (`AssemblyVersion 5.0.0.0`, including `Newtonsoft.Json` 13.0.2 / `AdvJsonMerge` support).
 - **Code quality and housekeeping review inspired by @CptMoore.** Branch-wide code quality, simplification, and housekeeping pass across rendering, mod support, build tooling, and Mech Painter — fixing URP render-pass edge cases and texture/memory leaks, hardening the CoreCLR mod loader, and fixing Mech Painter weapon-housing persistence and Save and Apply to All Mechs slot handling.
 
 New in 3.0.0-10A (since 3.0.0-9A):
 
-- **Mech Painter bundled pattern pack, `(colors only)` labels, and Save and Apply to All Mechs.** Ships the `MechPaint-ucu-patterns` transfer pack with per-skin job mappings (fixing jobs falling back to stock textures), restricts bare-metal toggling to mapped patterns, clearly labels unmapped entries `(colors only)`, and adds a **Save and Apply to All Mechs** button for compatible active/readying 'Mechs.
 - **CoreCLR ModTek targeted-noinline fix for skipped Harmony callee patches.** Updated bundled CoreCLR ModTek so patched callees (such as `IRTweaks` StreamlinedMainMenu's `SGNavigationWidgetLeft.Init` when `CustomUnits` patches `SGLeftNavDrawer.Init` first) are no longer inlined away before their Harmony patches run, fixing the Argo left navigation menu overflowing off-screen in BTA Light.
 
 New in 3.0.0-9A (since 3.0.0-8A):
 
-- **Mech Painter.** Paint individual 'Mechs directly from Mech Bay with MW5-style paint jobs, custom `#RRGGBB` hex color input alongside metallic swatches, a per-'Mech option to leave bare metal surfaces unpainted, per-'Mech decals, and runtime MW5 pattern transfer maps (supporting up to four paint slots).
-- **Mech Bay UI layout & BTA compatibility.** Adjusted Mech Bay unit info and hardpoint widget layout to clear the hardpoint panel cleanly, and added `CustomUnits` support in Mech Painter so custom 'Mechs paint reliably in BTA.
 - **Heraldry colour tiles render properly on Unity 7.** Fixed `UI/BT-ColorSwatch` so colour picker swatches no longer draw empty or black under URP.
 
 New in 3.0.0-8A (since 3.0.0-7A):
@@ -91,7 +78,7 @@ New in 3.0.0-5A (since 3.0.0-4A):
 
 - **CoreCLR mod compatibility in universal ModTek.** Updated bundled ModTek (`feat/universal-net10-coreclr`) with PR #2 (built against Newtonsoft.Json 13 so advanced JSON merges succeed), CoreCLR shim rewrites (`CoreClrCompatRewriter`: clears `32BITREQUIRED` on pure-IL mod DLLs such as `PilotHealthPopup` and promotes `<Module>`-nested obfuscator helper types to top-level types so ConfuserEx assemblies like `BTSCore.dll` load), and PR #3 (`ModTekSimpleInjector` resolves facade-forwarded core types such as `System.Object` on `.NET 10`).
 - **Unity 7 CoreCLR bootstrap adapters (`UcuCoreClrBootstrap`).** Ported `CoreModuleCompat` (`UnityEngine.Input` type forwarder and non-multiple-of-4 `Texture2D` block-format fallback for `IRBTModUtils` portrait loading), `UnityInOverloadLookupCompat` (disambiguating Unity `in` overloads plus `.NET 10` `SafeFileHandle` and `Span`/`ReadOnlySpan` BCL twins), `CustomPrewarmCompat` (with a null-safe `LoadingCurtain.activeInstance` guard for `PrewarmEndMessager.Update`), and an empty-by-default configurable mod policy (`Mods\ModTek\ucu-mod-policy.json`).
-- **`Link BTA` and installer Unity 7 pack support.** Updated `Link-BTA.ps1` and the installer to preserve UCU's CoreCLR loader and universal ModTek on Unity 7 while carrying the linked mod pack's `ModTek\Injectors` across.
+- **`Link BTA` and installer Unity 7 pack support.** Updated `Link-BTA.ps1` and the installer to preserve UCU's CoreCLR loader and universal ModTek on Unity 7.
 - **Deferred footstep decal pass (`BTDecalFeature`).** Waits for an existing `FootstepManager._instance` and active terrain before calling `ProcessFootsteps`, avoiding early `_BT_FootstepAlpha` global shader array size locking at 125 when mods such as CustomAmmoCategories raise `maxDecals` to 1023.
 
 New in 3.0.0-4A (since 3.0.0-3A):

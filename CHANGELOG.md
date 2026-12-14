@@ -1,6 +1,6 @@
 # Changelog
 
-The most recent public release is [2.4.8-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.8-5B).
+The most recent public release is [2.4.9-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.9-5B).
 
 ## (Unreleased) 3.0.0 (BT-UCU Beta 6 / Unity 7)
 
@@ -34,11 +34,10 @@ New in 3.0.0-13A (since 3.0.0-12A):
 
 - **Mods on the first launch after an install or update:** mods no longer fail that one session with input errors, missing textures and missing portraits.
 - **BEX:T:** its ship-change events now work with UCU's alternate base ship support.
-- **ModTek:** UCU now ships ModTek-BTUCU 5.0.4, which fixes a rare hang at startup with mods.
 
 New in 3.0.0-12A (since 3.0.0-11A):
 
-- **For mod authors:** mods can keep their own data in the career save.
+- **For mod authors:** Established a standard mechanism through which mods can keep their own data in the career save.
 - **Combat Speed setting.** Gameplay settings now offer 1×, 2×, 3× or 5× combat speed. Co-op games use the host's setting.
 - **No more yellow flash at the start of a mission.**
 - **Mech Painter:** the crest picker no longer draws over the decal preview. ([issue #77](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/77))

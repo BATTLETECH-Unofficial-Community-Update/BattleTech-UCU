@@ -139,6 +139,7 @@ Known issues in the Unity 7 preview:
 ## (Unreleased) 2.4.9-5B (BT-UCU Beta 5.0.9)
 
 - **Melee soft lock.** A melee order with no hex to attack from no longer locks up combat. Engage now ignores the press in that case, and if such an order still starts, that unit's activation ends without an attack. The original game has the same bug. ([issue #83](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/83))
+- **Small portraits.** PNG and JPG portraits, such as modded crew portraits, no longer break up into bright jagged pixels when drawn small, as on the mission loading screen and in mission chatter. ([issue #80](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/80))
 
 ## 2.4.8-5B (BT-UCU Beta 5.0.8)
 

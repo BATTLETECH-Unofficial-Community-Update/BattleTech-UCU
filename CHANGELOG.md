@@ -72,7 +72,6 @@ New in 3.0.0-7A (since 3.0.0-6A):
 New in 3.0.0-6A (since 3.0.0-5A):
 
 - **Sharp UI text under STP upscaling.** UI, portrait, and loading cameras now render at native 1:1 resolution with upscaling disabled so the HUD and modal popups such as Save & Quit stay crisp when STP upscaling is active.
-- **Removed HDR Output options.** Removed the experimental **HDR Output** and **HDR Paper White** video settings and HDR composite output path, which shifted the frame deep red while providing no visual benefit; existing saved settings files remain compatible.
 
 New in 3.0.0-5A (since 3.0.0-4A):
 
@@ -83,7 +82,6 @@ New in 3.0.0-5A (since 3.0.0-4A):
 
 New in 3.0.0-4A (since 3.0.0-3A):
 
-- **HDR Output (opt-in, Advanced Video settings).** Added **HDR Output** (`OFF / ON`, off by default) and **HDR Paper White** (`AUTO OS / 150–400 NITS`) with tooltips explaining what each setting does and who benefits, hardware-gated to systems with an active HDR display.
 - **DirectX Raytracing options (opt-in, Advanced Video settings).** Added optional DirectX 12 DXR settings with tooltips (hardware-gated to DXR-capable GPUs, off by default): **RT Sun Shadows** (crisp ray-traced sun shadows), **RT Reflections** (ray-traced water and metallic reflections), and **Combat RT Global Illumination** (terrain surface-cache indirect lighting).
 - **Retail combat light-probe lighting.** Carried over retail's live irradiance probe sets across 568 map and mood combinations so combat walls, building undersides, and `'Mech` paint brightness match retail.
 - **Argo orbit sun flare and planet occlusion.** The Argo exterior sun flare now draws cleanly around and behind planets with planet-disc depth occlusion.

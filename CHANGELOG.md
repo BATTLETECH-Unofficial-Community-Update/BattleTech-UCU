@@ -18,6 +18,16 @@ New in 3.0.0-16A (since 3.0.0-15A):
 - **Steam overlay (Windows).** Shift+Tab now opens the Steam overlay in the game, as in 2.4.8-5B.
 - **Brought up to date with UCU 2.4.x:** employer reputation scales contract pay and the Store checks the price it charges, the launcher's weighted hit numbers setting, Blocked Players on the multiplayer screens, and the 2.x mod fixes for BTA co-op.
 
+New in 3.0.0-15A:
+
+- **Performance improvements** Faster combat encounter-object lookups, `DataLoader.GetEntry` dictionary indexing, single-batch `AddRange` store population, capped salvage priority sorting, automatic save repair for contracts/flashpoints whose mod defs were removed, and removal of external IP lookups (each individually toggleable via `-ucu-perf-<name>=off` or `Mods/.port/ucu-perf-<name>.off`). Automatically disabled if another mod patches the target method (e.g. BattletechPerfFixes) so as not to compete with modpacks.
+- **Mech Painter:** fixed an off-by-one bounds check and pattern index clamping in `MechPaintPatternSelectorWidget` so missing or custom pattern indices no longer throw an `IndexOutOfRangeException` and overlap Mech Bay and MechLab ([issue #79](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/79)).
+- **ModTek `v5.0.5-UCU` and `link-mods` fixes.** Bundled ModTek `5.0.5-UCU`; `link-mods` and the launcher check now preserve UCU's universal ModTek across link/unlink on Unity 7 while excluding only the root `ModTek` path during copy mirrors.
+- **Installer `1.0.22.0` (`BattleTechUCUSetup-u7.exe`).** Prompts per conflict when modified whole retail files are present.
+- **Co-op alternate dropship validation.** Added host/guest validation for custom dropship definitions in co-op, for mods that supply custom dropships.
+- **(Mod Support) Hooks for Mech Bay Expansion** Expanded Mech Bay capacity, scrolling, bay-type tabs, battle armor slots, and company vehicles** Added `UcuMechBay` bay capacity/slot APIs (`GetBayCapacity`, `GetBaySlots`, hull-swap stat resets), scrollable Mech Bay rows past 3 bays, bay-type tabs (Mechs, Vehicles, Battle Armor, Infantry — hidden unless non-'Mech bays or infantry exist), battle armor slots starting at slot `1000`, company vehicle roster/storage/repair/readying orders (`WorkOrderType` `106`/`107`) with `VehicleCostPerQuarter` and `BattleArmorCostPerQuarter` upkeep, vehicle silhouettes/info panels, and co-op vehicle order sync. UCU does not enable or ship expanded mech bays on its own; this code is inactive unless used by mods.
+- **(Mod Support) Stat registry** Added `StatDeclarationDef` and `QuirkDef` resource types, default stat application on spawn and `Hydrate`, load-time `QuirkDef` validation against declared stats, fresh-spawn-only quirk passive effects, `Quirks[]` on chassis/unit defs, and co-op stat-registry compatibility hashing. UCU does not ship mech quirks or expanded mech definitions; this code is inactive unless used by mods.
+
 New in 3.0.0-14A (since 3.0.0-13A):
 
 - **New installer and launcher.** A simplified step-by-step installer and launcher, with Mod Options defaults and reset and the Official mods chooser on the Mods tab.
@@ -136,10 +146,20 @@ Known issues in the Unity 7 preview:
 - Faint short white dashes can appear inside the combat map border.
 - Minor lighting and rendering parity polish is still in progress.
 
-## (Unreleased) 2.4.9-5B (BT-UCU Beta 5.0.9)
+## 2.4.9-5B (BT-UCU Beta 5.0.9)
+
+2.4.9-5B incorporates a community contribution from [mindattic](https://github.com/mindattic/Mods.BattletechUCU.SeamlessCoop) to improve the co-op user experience by making host/client joins seamless and not tied to a save, so 'the party' can form at the boot menu and follow the host through whatever they load. A melee soft-lock fix thanks to a report from @Wizard37 and rendering issues with portraits and the holotable thanks to reports from @CatoHeresy. Added camera views to the mech painter and addressed an issue in which company logos would not appear on certain Community Asset Bundle mechs. 
 
 - **Melee soft lock.** A melee order with no hex to attack from no longer locks up combat. Engage now ignores the press in that case, and if such an order still starts, that unit's activation ends without an attack. The original game has the same bug. ([issue #83](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/83))
 - **Small portraits.** PNG and JPG portraits, such as modded crew portraits, no longer break up into bright jagged pixels when drawn small, as on the mission loading screen and in mission chatter. ([issue #80](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/80))
+- **Ship map highlights.** The room highlights on the Argo's and Leopard's ship map now draw over the right rooms instead of being stretched across the whole map. ([issue #82](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/82))
+- **XO room holotable with Direct3D 12.** The holotable map and Leopard in the XO's room now draw when the game runs on Direct3D 12. ([issue #68](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/68))
+- **Mech Painter: company logo and camera views.** A "Show company logo" checkbox turns a 'Mech's company emblem on or off, and the painter has the Mech Lab's four camera buttons for viewing the 'Mech from each side.
+- **Mech Painter: emblems on modded 'Mechs.** Emblems now land in the right place on 'Mechs from Community Asset Bundle mods.
+- **Co-op: the host loading a save keeps the party.** Loading a save from the host's options menu no longer asks to end the session and drops every guest; only Quit and Main Menu end a session.
+- **Co-op: guests come back to the ship.** When the host loads a ship save during a battle, guests return to the ship with the host instead of being dropped to the main menu.
+- **Co-op: guests follow the host into another campaign.** When the host loads a different campaign, guests load that campaign fresh instead of getting nothing or mixing it with their own.
+- **Co-op: loading a co-op battle save no longer hangs.** Loading the host's own co-op battle save now resumes the battle instead of stopping on the load.
 
 ## 2.4.8-5B (BT-UCU Beta 5.0.8)
 

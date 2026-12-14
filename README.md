@@ -66,7 +66,7 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 ## Current Release
 
 <!-- release-version -->
-**Version 2.4.7-5B** (more simply: UCU Beta 5.0.7). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
+**Version 2.4.9-5B** (more simply: UCU Beta 5.0.7). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
 
 - **2**: Major release: 2.0 is defined as Unity 6-built feature parity with retail and its DLC along with bugfixes, optimizations, and the multiplayer changes below. When a Unity 7 build is released, it will be 3.0.
 - **4**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
@@ -75,8 +75,6 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 <!-- /release-version -->
 
 UCU is committed to **zero breaking changes**, meaning that a save from the retail release or 2.x should continue to load in 3.x.
-
-The initial 2.0.0A line represented the development cycle from April 2026 to November 2026. Beta 1 was released publicly on November 13, 2026.
 
 ## Known Issues
 
@@ -88,27 +86,29 @@ The initial 2.0.0A line represented the development cycle from April 2026 to Nov
 
 Since 'custodian' already has a specific meaning to Paradox Interactive, we can't use that word, but it's the correct word; so instead we'll use 'stewards.' It is our feeling that HBS did a fine job with BATTLETECH and that, for business reasons, things just didn't work out in such a way that this title could get something like Stellaris' [Custodian Team](https://forum.paradoxplaza.com/forum/developer-diary/stellaris-dev-diary-214-announcing-the-custodians-initiative-and-the-free-lem-update.1477655/) -- but that a bit of polish and some multiplayer love could reinvigorate the project and bring people (and sales) to a title that deserves both. 
 
-We are not game designers and we are not here to impose our vision upon BATTLETECH. That's what mods are for, and we don't make mods. We support the people who do.
+We are not game designers and we are not here to impose our vision upon BATTLETECH. That's what mods are for, UCU is about supporting mods and mod authors. UCU opens up a variety of new possibilities for mods; stop by our Discord for more information, or check out 'for mod authors' below.
 
 ## Linux and MacOS
 
-Linux (Proton) is supported via Proton. A native Linux release is in development and targeting our Unity 7 release.
+Linux (Proton) is supported via Proton. Our Unity 7 release will include a native Linux build with Vulkan support.
 
-The MacOS build supports ARM64/Apple Silicon. Rosetta is supported for now but will be retired in advance of our Unity 7 release.
+The MacOS build supports ARM64/Apple Silicon. Rosetta is deprecated and will end with the 2.x line once the Unity 7 release of UCU is final.
 
 ### Mods on Apple silicon (arm64)
 
-Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.com/BattletechModders/ModTek) 4.5.2 or newer. 
+Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.com/BattletechModders/ModTek) 4.5.2 or newer (ModTek 5+ is bundled with UCU 3.x / Unity 7, which requires it)
 
 ## Headline Features and Bugfixes
 
 - **Campaign/Career multiplayer.** Career and campaign mode support the host inviting up to three other players and assigning permissions for each guest (mech bay, store, hiring, barracks, etc). Everyone sees the Argo, and each player controls the 'Mechs assigned to them. On a mission with fewer 'Mechs than players, anyone not assigned to a 'mech is an observer. 
-- **Faster loading and turn processing.** Saves load between 25 and 50 percent faster. AI thinking time is improved.
+- **Native Mac arm64 & Metal shader support and Vulkan support for Linux and Windows**. (native Linux & Vulkan support in the 3.x Unity 7 release)
+- **Faster loading and turn processing.** Saves load between 25 and 50 percent faster on Unity 6 and up to 70% faster on Unity 7 for some actions. AI thinking time is improved.
 - **Mech Painter.** MW5-style individual mech painting right from your mech bay.
 - **Retail bugs fixed.** Mechs spawning on non-routable tiles, loud Battlearmor sounds on modpacks, multiplayer deadlocks, mortar strikes that lost their targets or fired twice on other players' screens, and more.
-- **Modpack Compatibility Adapters.** UCU supports ModTek and adapts existing mods to Unity 6 and co-op MP support on-the-fly, and in some instances, fixes longstanding issues like Battle armor sounds. ModTek and Harmony mods run as they are. BTA, BEX:T, Hyades Rim, and xAI are supported (RogueTech is incompatible)
+- **Modpack Compatibility Adapters.** UCU supports ModTek and adapts existing mods to Unity 6/6 and co-op MP support on-the-fly.BTA, BEX:T, Hyades Rim, and xAI are supported (RogueTech is incompatible)
 - **Direct3D 12 with multicore rendering.** The launcher starts the game on Direct3D 12 with multi-core rendering by default, spreading the rendering work across several CPU cores.
-- **Weighted hit numbers, your choice.** The retail game shifts the real to-hit chance away from 50% without changing the number you see. UCU's launcher turns that shift off by default; the *Use Weighted Hit Numbers* setting on its Settings tab brings retail's behavior back. Multiplayer and co-op always use retail's weighting.
+- **Actual To-Hit Numbers.** The retail game shifts the real to-hit chance away from 50% without changing the number you see. UCU adds an option to remove the retail 'weighting' so that what you see is what you get.
+- **In-Game Quality of Life Options.** Skip travel animations, speed up intra-system travel. 
 
 See the [CHANGELOG](CHANGELOG.md) for the full list.
 
@@ -116,36 +116,36 @@ UCU is backward-compatible with retail saves (unless the save shim is enabled fo
 
 ## Installing and Running BattleTech: Unofficial Community Update
 
-Releases are packaged into a launcher which has several layers of validation (so you must be online for the install):
+Releases are packaged into a launcher which has several layers of ownership validation (so you must be online for the install):
 
-- The installer validates that you own Battletech (retail) through either Steam or GOG and issues a BT-UCU key based on that validation. That is used to download and decrypt the update. This happens automatically when you run the launcher.
-- Running the installed game validates that you own it on Steam (and multiplayer requires separate copies -- you can run the game from a shared family library, but only one player in any session can use that copy). The GOG version runs through GOG Galaxy.
+- The installer validates that you own Battletech (retail) through either Steam or GOG and issues a BT-UCU key automatically based on that validation. That is used to download and decrypt the update. 
+- Running the installed game validates that you own it on Steam. The GOG version runs through GOG Galaxy.
 - GOG installs support GOG Galaxy and GOG achievements. If you add DLC after installing, run the installer again.
 
-The downside to all this validation is that you end up with larger install sizes, although not as large as it may seem: we use hard links to pull in the retail files that UCU needs whenever possible, but there is no way around some copy bloat unless Paradox wants to adopt us!
+The installer will "hard-link" your UCU installation to your retail installation (and any mods you use) when possible instead of duplicating files, which reduces the disk space UCU requires. 
 
 Updates to BT-UCU will update the installed folder in place. To uninstall, simply delete the folder. 
 
 ### Installing on a Mac
 
-From 2.3.14-4B, the Mac download is an app; you don't need Terminal. You need macOS 14 or later, and BATTLETECH for macOS from Steam or GOG, installed and run at least once.
+Requires: macOS 14 or later, and BATTLETECH for macOS from Steam or GOG, installed and run at least once.
 
-1. From the [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases), download `ucu-setup-macos-arm64.zip` (Apple silicon) or `ucu-setup-macos-intel.zip` (Intel).
+1. From the [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases), download `ucu-setup-macos-arm64.zip` (Apple silicon) or `ucu-setup-macos-intel.zip` (Intel, unsupported for 3.x+).
 2. Open the zip, then double-click **BattleTech UCU Setup**. If macOS asks whether to open an app downloaded from the internet, choose **Open**.
 3. On the **Install / Update** tab, check the BATTLETECH folder and the folder to install to, then press **Install**. If your game wasn't found, use **Browse**.
 4. From then on, play and update with **BattleTech UCU Launcher** in the folder you installed to.
 
-The command-line tool (`ucu-macos-arm64` or `ucu-macos-intel`) still works in Terminal.
+The command-line tool (`ucu-macos-arm64` or `ucu-macos-intel`) works in Terminal, if you prefer.
 
 ## Mod packs on UCU
 
-UCU supports ModTek. The big mod packs have their own installers, which often need retail BATTLETECH 1.9.1 and won't install onto UCU, so you install a pack on retail as usual and then link it across from UCU's launcher.
+UCU supports [ModTek](https://github.com/BattletechModders/ModTek/pull) and is a contributor to the project. Some mod packs have their own installers, which often need retail BATTLETECH 1.9.1 and won't install onto UCU directly. UCU supports most of them with the following instructions:
 
 ![Mod packs: BTAU, BEX:T, Hyades Rim and XAI are supported with a check mark; RogueTech is incompatible.](docs/mod-packs.svg)
 
-UCU supports BattleTech Advanced (BTAU), BattleTech Extended: Tactics (BEX:T), Hyades Rim, and XAI. RogueTech is incompatible: it loads part of the way on UCU, but its own launcher is required to run it, and that launcher needs retail BATTLETECH (see the table). If you encounter an issue with any of the modpacks, report it here rather than to the modpack maintainers, unless you can reproduce the same issue without UCU.
+UCU supports BattleTech Advanced (BTAU), BattleTech Extended: Tactics (BEX:T), Hyades Rim, and XAI. RogueTech is incompatible: it loads part of the way on UCU, but its own launcher is required to run it, and that launcher needs retail BATTLETECH (see the table).
 
-Here is where each pack stands today (to the best of our knowledge -- please report an issue if you find otherwise!)
+The status of each modpack is below. Please [report an issue](https://issues.btucu.org) if you encounter problems (rather than to the modpack maintainers)
 
 | Pack | Known compatibility level | What we have seen |
 |---|---|---|
@@ -155,30 +155,23 @@ Here is where each pack stands today (to the best of our knowledge -- please rep
 | [<img src="docs/mod-logos/xai.png" alt="XAI BattleTech 3025" height="32">](https://www.nexusmods.com/battletech/mods/391)<br>[XAI BattleTech 3025 (XAI)](https://www.nexusmods.com/battletech/mods/391) | **Good** | UCU supports it. Its Barracks skill upgrades work, as of 2.3.1-4B. |
 | [<img src="docs/mod-logos/roguetech.jpg" alt="RogueTech" height="56">](https://roguetech.fandom.com/wiki/Roguetech_Wiki)<br>[RogueTech](https://roguetech.fandom.com/wiki/Roguetech_Wiki) | **Incompatible** | One of its mods, CustomUnitSpawn, failed to start and, as of 2.2.0-3B, now does. However, RogueTech's core then refuses to run, because RogueTech must be started through its own launcher, and that launcher needs the retail `BattleTech.exe`. |
 
-Any ModTek pack should work the same way. If you try one, please tell us how it went through the Issues link, whether it worked or not.
-
-### Linking a pack (the BTA steps; we expect other packs to be the same)
+### Linking a modpack
 
 1. **Install BTA on your retail game** the way its authors describe, and start it once.
 2. **Install UCU with mod support on.** The installer has a *Mod support* box under "Install to", ticked by default. It puts the mod loader beside `BattleTech.exe`; without a `Mods` folder, UCU starts exactly as it does unmodded. Start UCU once.
-3. **Link the pack.** Open UCU's launcher (`BattleTech UCU Launcher.exe` in your UCU install) and use its *Mods* tab, or open the `ModSupport` folder inside your UCU install and double-click `Link mods.cmd`. It finds both installs in your Steam libraries and asks about any it can't find (or drag your BTA folder onto it). It links each of BTA's mod folders (plus `Mods_sfx` and `Music`) into UCU, which takes seconds and no disk space, and copies your BTA saves. Both installs must be on NTFS drives in this PC.
+3. **Link the pack.** Open UCU's launcher (`BattleTech UCU Launcher.exe` in your UCU install) and use its *Mods* tab. It finds both installs in your Steam libraries and asks about any it can't find. It links each of the modpack folders (plus `Mods_sfx` and `Music`) into UCU, which takes seconds and no disk space, and copies your modpack saves. Both installs must be on NTFS drives to link and save disk space -- if they're on different drives, they must be copied, which works but takes up more space.
 4. **Start UCU as usual.** The first start is slow while ModTek builds its cache.
 
 Good to know:
 
-- **Both games share the linked mods.** Mods write into their own folders while the game runs, so UCU writes mod logs and settings into your BTA install, and turning a mod off in one game turns it off in the other.
-- **After a BTA update**, UCU picks it up by itself. If the pack added or removed a mod, run Link mods again. Add mods to BTA, not to UCU.
-- **To keep the games apart**, double-click `Link mods (copy).cmd` instead. It copies the mods, so your BTA install is only read, but UCU's drive needs about 20 GB free, and you run it again after each BTA update.
-- **Saves:** a BTA career carries over. On a re-run, a save you made in UCU is kept, not replaced by an older BTA one. To skip saves, run `Link mods.cmd -NoSaves`.
-- **Leave a mod out:** `Link mods.cmd -Skip ModName`.
-- **Back to unmodded UCU:** `Link mods.cmd -Unlink` removes the linked or copied mods. Your saves and your BTA install stay.
-- **Mods didn't load?** Open `BattleTechPortBootstrap.log` beside `BattleTech.exe` and attach it to your bug report with `Player.log`. A good run ends with `done|retargeted=5`.
-- Link mods won't run while UCU is open, if it finds a `Mods` folder it didn't make, if either install isn't on an NTFS drive in this PC (use the copy launcher then), or, when copying, if the drive is too full. It writes nothing until those checks pass.
-- **On Linux or a Steam Deck**, open a terminal in the `ModSupport` folder and run `bash link-mods.sh` instead (add `--copy` to copy). Then add `WINEDLLOVERRIDES="winhttp=n,b" %command%` to UCU's Steam launch options, or Proton won't start the mod loader. BTA ships ModTek 4.4.x, whose MonoMod could break the game's code under Proton; UCU's mod loader now applies MonoMod's own fix. On our Linux test PC, BTA 20.3 on UCU loads and plays a skirmish under Proton. A BTA career and saves haven't been tested under Proton yet.
+- **Both games share the linked mods.** Mods write into their own folders while the game runs, so UCU writes mod logs and settings into your modpack install, and turning a mod off in one game turns it off in the other.
+- **After a modpack update**, UCU detects updates after they're made. If the pack added or removed a mod, run Link mods again. For linked installs, add mods to your modpack folder -- only add them to UCU if you copied rather than linked the modpack.
+- **Back to unmodded UCU:** Use the un-link button on our launcher.
+- **Mods didn't load?** Use the launcher option to report a bug and collect logs, and send them to issues.btucu.org. 
 
 ### BTAU on Apple silicon (experimental native ARM64 setup)
 
-**Mods run natively on Apple silicon, and need ModTek 4.5.2 or newer.** With mod support on, the launcher's Play button and the bundled `BattleTech with mods.command` start the ARM64 game, not the Intel one under Rosetta. BTA 20.3 comes with an older ModTek (4.4.x): until you update it, as below, the modded game won't start and tells you why. The BTA setup is still experimental.
+**Mods run natively on Apple silicon, and need ModTek 4.5.2 or newer.** With mod support on, the launcher's Play button and the bundled `BattleTech with mods.command` start the ARM64 game, not the Intel one under Rosetta. BTA 20.3 comes with an older ModTek (4.4.x): until you update it, as below, the modded game won't start and tells you why.
 
 - [ ] **Back up saves, then install retail BATTLETECH for macOS** through Steam or GOG and launch it once. Use macOS 14 or later.
 - [ ] **Install current UCU separately**, using `ucu-macos-arm64` from the [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases). Enable mod support and confirm unmodded UCU reaches the menu.
@@ -189,11 +182,11 @@ Good to know:
 - [ ] **If loading stalls at IRBTModUtils**, try setting `Settings.AsyncLogging` to `false` in `Mods/IRBTModUtils/mod.json`. This resolved a startup hang in local testing; it is not a general fix for every loading stall.
 - [ ] **Launch, allow first-run prewarming to finish, and check the process.** Activity Monitor should show *Apple*, not *Intel*. Confirm ModTek loads, then test a career and mission. If you started it with `BattleTech with mods.command`, keep its Terminal window open.
 
-This setup has reached BTA gameplay, but audio underruns and combat mouse-input problems have been observed. Report UCU-specific problems here with `Player.log`, `Contents/Resources/BattleTechPortBootstrap.log`, and the logs under `Contents/Resources/Mods/.modtek/`. Do not assume a completed prewarm or working main menu establishes full compatibility.
+Report UCU-specific problems here with `Player.log`, `Contents/Resources/BattleTechPortBootstrap.log`, and the logs under `Contents/Resources/Mods/.modtek/`. 
 
 ## For mod authors
 
-UCU runs stock ModTek mods, and a few of them need help from UCU's mod loader. [What UCU changes for each mod](docs/mods/README.md) is the place to start. It lists every such change, mod by mod, in a short note for each mod (ModTek, CustomUnits, CustomAmmoCategories, MissionControl, IRTweaks, MechEngineer and others): what broke, what UCU does about it, and what the mod could change so it needs no help. It also covers:
+UCU runs most mods 'out of the box' and has adapters only to support combat saves and multiplayer. [What UCU changes for each mod](docs/mods/README.md) shows how those adapters work and lists changes to each mod in a short note for each mod: the issue(s) with combat saves or MP, what UCU does about it, and what the mod could change if desired. It also covers:
 
 - **The adapters themselves.** They are UCU's own Harmony patches, applied in memory only when their mod loads, with the source in [`tools/mod-bootstrap/`](tools/mod-bootstrap/). Nothing on disk, in your mods or in the game, is changed.
 - **Fixes in UCU's game code that help mods.** For example, the multiplayer content check now lets two players with the same mod pack join each other, and a retail bug that could leave a modded combat load running forever is fixed. These are described in words, because that code isn't published.
@@ -263,6 +256,8 @@ LiAlH4, for gifting a GOG key to the project so we could add GOG support.
 [Jaroslav Stehlik](https://github.com/jaroslavstehlik) and other contributors to that project for the SVG Importer.
 
 [NotNull92](https://github.com/NotNull92) for the Hera Unity Agent.
+
+[mindattic](https://github.com/mindattic), whose co-op mod [SeamlessCoop](https://github.com/mindattic/Mods.BattletechUCU.SeamlessCoop) is the basis for UCU's co-op party.
 
 UCU was founded and is presently directed by InternetDadCo.
 

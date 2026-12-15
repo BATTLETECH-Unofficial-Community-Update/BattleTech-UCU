@@ -600,28 +600,15 @@ namespace ReleaseGate
         const string U7NotesHeader = "**Unity 7 developer preview. UCU developers only.** This prerelease unlocks only with a UCU developer access code; Steam, GOG and player codes are refused. " +
             "Regular launchers never offer it. Install it with `BattleTechUCUSetup-u7.exe`, which keeps its own install folder and settings apart from UCU 2.x.\r\n\r\n" +
             "What it is: UCU built on Unity 7 with CoreCLR and the Universal Render Pipeline. It is a test build for developers, not a release for players.";
-        const string U7KnownIssues = "Known issues in the Unity 7 preview:";
 
         /// <summary>
-        /// The notes of a Unity 7 developer preview: the preview header, the changelog's "New in &lt;version&gt; ..." subsection, then its "Known issues in the
-        /// Unity 7 preview" list. 3.x builds have no "## &lt;version&gt;" section: both blocks sit under the "## (Unreleased) 3.0.0" heading of the public CHANGELOG.md,
-        /// where the known issues are edited once for every preview.
+        /// The notes of a Unity 7 developer preview: the preview header, then the release's own "## &lt;version&gt;" section of the public CHANGELOG.md,
+        /// known issues included. One section covers the whole 3.0 line (Sam, 2026-12-15); it has no per-preview "New in" lists.
         /// </summary>
         internal static string U7Notes(string version, string changelog)
         {
-            string v = version == null ? "" : version.Trim(), label = Checks.SafeLabel(v);
-            string[] lines = ReadChangelog(changelog);
-            Func<string, bool> news = l => v.Length > 0 && (l.StartsWith("New in " + v + " ") || l.StartsWith("New in " + label + " "));
-            return string.Join("\r\n\r\n", new[] { U7NotesHeader, ChangelogBlock(lines, news), ChangelogBlock(lines, l => l.StartsWith(U7KnownIssues)) }.Where(s => s.Length > 0));
-        }
-
-        /// <summary>The lines from the first one <paramref name="opens"/> accepts to the next "New in", Known issues or "## " line; empty when none opens.</summary>
-        static string ChangelogBlock(string[] lines, Func<string, bool> opens)
-        {
-            int start = Array.FindIndex(lines, l => opens(l)), end = start + 1;
-            if (start < 0) return "";
-            while (end < lines.Length && !lines[end].StartsWith("## ") && !lines[end].StartsWith("New in ") && !lines[end].StartsWith(U7KnownIssues)) end++;
-            return string.Join("\r\n", lines.Skip(start).Take(end - start)).Trim();
+            string section = ChangelogSection(changelog, version);
+            return section.Length == 0 ? U7NotesHeader : U7NotesHeader + "\r\n\r\n" + section;
         }
 
         static string[] ReadChangelog(string path)

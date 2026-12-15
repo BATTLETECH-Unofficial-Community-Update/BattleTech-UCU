@@ -48,20 +48,22 @@ namespace ReleaseGate
             return be == 0xFEEDFACEu || be == 0xFEEDFACFu || be == 0xCEFAEDFEu || be == 0xCFFAEDFEu
                 || be == 0xCAFEBABEu || be == 0xCAFEBABFu || be == 0xBEBAFECAu || be == 0xBFBAFECAu;
         }
-#elif UCU_UNITY7
-        public const string FileName = "ucu-manifest-u7.tsv";
 #else
-        public const string FileName = "ucu-manifest.tsv";
+        public static string FileName { get { return FileNameForUnity7(Gate.U7); } }
 #endif
         /// <summary>What an install from GOG holds: GOG's own copies of retail files whose bytes differ from Steam's.</summary>
 #if UCU_MAC
         /// <remarks>Gate.Use switches it to the macOS one (ucu-manifest-mac-gog.tsv).</remarks>
         public static string GogFileName = "ucu-manifest-gog.tsv";
-#elif UCU_UNITY7
-        public const string GogFileName = "ucu-manifest-u7-gog.tsv";
 #else
-        public const string GogFileName = "ucu-manifest-gog.tsv";
+        public static string GogFileName { get { return GogFileNameForUnity7(Gate.U7); } }
 #endif
+        public const string U6FileName = "ucu-manifest.tsv";
+        public const string U6GogFileName = "ucu-manifest-gog.tsv";
+        public const string U6MacFileName = "ucu-manifest-mac.tsv";
+        public const string U6MacGogFileName = "ucu-manifest-mac-gog.tsv";
+        public const string LinuxFileName = "ucu-manifest-linux.tsv";
+        public const string LinuxGogFileName = "ucu-manifest-linux-gog.tsv";
         public const string U7FileName = "ucu-manifest-u7.tsv";
         public const string U7GogFileName = "ucu-manifest-u7-gog.tsv";
         public const string U7MacFileName = "ucu-manifest-mac-u7.tsv";
@@ -69,16 +71,16 @@ namespace ReleaseGate
         public static string FileNameForUnity7(bool unity7)
         {
 #if UCU_MAC
-            if (Gate.Platform != null) return unity7 ? U7MacFileName : "ucu-manifest-mac.tsv";
+            if (Gate.Platform != null) return unity7 ? U7MacFileName : U6MacFileName;
 #endif
-            return unity7 ? U7FileName : FileName;
+            return unity7 ? U7FileName : U6FileName;
         }
         public static string GogFileNameForUnity7(bool unity7)
         {
 #if UCU_MAC
-            if (Gate.Platform != null) return unity7 ? U7MacGogFileName : "ucu-manifest-mac-gog.tsv";
+            if (Gate.Platform != null) return unity7 ? U7MacGogFileName : U6MacGogFileName;
 #endif
-            return unity7 ? U7GogFileName : GogFileName;
+            return unity7 ? U7GogFileName : U6GogFileName;
         }
 
         /// <summary>The package's manifest for an install from this store; an install keeps it as FileName.</summary>

@@ -88,13 +88,11 @@ namespace ReleaseGate
 #else
         public const string DefaultSource = "github:BATTLETECH-Unofficial-Community-Update/BattleTech-UCU-data";
 #endif
-#if UCU_UNITY7
-        public const string InstallerName = "BattleTechUCUSetup-u7.exe";
-#else
-        public const string InstallerName = "BattleTechUCUSetup.exe";
-#endif
+        public const string U6InstallerName = "BattleTechUCUSetup.exe";
         public const string U7InstallerName = "BattleTechUCUSetup-u7.exe";
-        public static string InstallerNameFor(bool unity7) { return unity7 ? U7InstallerName : InstallerName; }
+        /// <summary>The installer asset of the line this process works on (Gate.U7). Both hold the same launcher; each opens on its own line.</summary>
+        public static string InstallerName { get { return InstallerNameFor(Gate.U7); } }
+        public static string InstallerNameFor(bool unity7) { return unity7 ? U7InstallerName : U6InstallerName; }
         const string Agent = "BattleTechUCU-Setup";
         const long Coalesce = 1 << 20;  // read through a gap this size rather than start another request
         const int Retries = 5;
@@ -200,8 +198,10 @@ namespace ReleaseGate
             return newest;
         }
 
-#if UCU_UNITY7
-        /// <summary>The most recently published release in GitHub's release list that isn't a draft and has a Unity 7 vault (including pre-releases), or null.</summary>
+        /// <summary>
+        /// The most recently published release in GitHub's release list that isn't a draft and has this line's vault, or null. 2.x
+        /// skips pre-releases; 3.x takes them, because every 3.x package is uploaded as one (so 2.x launchers never offer it).
+        /// </summary>
         internal static Dictionary<string, object> Newest(object[] list)
         {
             Dictionary<string, object> newest = null;
@@ -209,24 +209,11 @@ namespace ReleaseGate
             {
                 var r = o as Dictionary<string, object>;
                 if (r == null || true.Equals(r.ContainsKey("draft") ? r["draft"] : null) || !HasVault(r)) continue;
+                if (!Gate.U7 && true.Equals(r.ContainsKey("prerelease") ? r["prerelease"] : null)) continue;
                 if (newest == null || string.CompareOrdinal(Text(r, "published_at"), Text(newest, "published_at")) > 0) newest = r;
             }
             return newest;
         }
-#else
-        /// <summary>The most recently published release in GitHub's release list that isn't a draft or pre-release and has a vault, or null.</summary>
-        internal static Dictionary<string, object> Newest(object[] list)
-        {
-            Dictionary<string, object> newest = null;
-            foreach (object o in list ?? new object[0])
-            {
-                var r = o as Dictionary<string, object>;
-                if (r == null || true.Equals(r.ContainsKey("draft") ? r["draft"] : null) || true.Equals(r.ContainsKey("prerelease") ? r["prerelease"] : null) || !HasVault(r)) continue;
-                if (newest == null || string.CompareOrdinal(Text(r, "published_at"), Text(newest, "published_at")) > 0) newest = r;
-            }
-            return newest;
-        }
-#endif
 
         static string Text(Dictionary<string, object> d, string key)
         {

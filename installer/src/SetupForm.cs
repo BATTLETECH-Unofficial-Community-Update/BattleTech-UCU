@@ -71,11 +71,7 @@ namespace ReleaseGate
 
     sealed partial class SetupForm : Form
     {
-#if UCU_UNITY7
-        public const string Title = "BattleTech: Unofficial Community Update (UCU) — Unity 7 Preview";
-#else
         public const string Title = "BattleTech: Unofficial Community Update (UCU) Launcher";
-#endif
         static readonly Color Good = Color.FromArgb(0, 110, 50), Bad = Color.FromArgb(170, 30, 30);
 
         readonly TextBox _retail = new TextBox { Name = "RetailPath", AccessibleName = "BATTLETECH folder", Dock = DockStyle.Fill };
@@ -85,11 +81,7 @@ namespace ReleaseGate
         readonly Label _codeCaption = new Label { Text = "Access code (only if you were given one: a Steam or GOG copy unlocks without one)", AutoSize = true, Margin = new Padding(3, 0, 3, 3) };
         readonly Label _codeNote = Note("CodeNote");
         readonly Label _destNote = Note("DestNote");
-#if UCU_UNITY7
-        readonly CheckBox _mods = new CheckBox { Name = "ModSupport", Text = "Mod support: install universal ModTek (CoreCLR) and load mods from the Mods folder", AutoSize = true, Checked = true, Margin = new Padding(3, 0, 3, 8) };
-#else
-        readonly CheckBox _mods = new CheckBox { Name = "ModSupport", Text = "Mod support: load ModTek mods from the Mods folder", AutoSize = true, Checked = true, Margin = new Padding(3, 0, 3, 8) };
-#endif
+        readonly CheckBox _mods = new CheckBox { Name = "ModSupport", AutoSize = true, Checked = true, Margin = new Padding(3, 0, 3, 8) };    // its text is the line's (ShowLine)
         // Official mods (SCOPE.md entry 16, OfficialMods.cs): opens the selection window; the choice applies after the install.
         readonly Button _official = new UcuButton { Name = "OfficialMods", Text = "Official mods..." };
         readonly Label _officialNote = new Label { Name = "OfficialModsNote", AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(6, 9, 3, 3) };
@@ -127,13 +119,14 @@ namespace ReleaseGate
         /// <summary>
         /// BATTLETECH-UCU beside the retail folder. An install made before the rename, in BATTLETECH-Unity6, is offered
         /// instead while there's no BATTLETECH-UCU, so updating it doesn't download the whole game into a new folder.
+        /// 3.x goes beside it, in BATTLETECH-UCU-U7.
         /// </summary>
-        public static string DefaultDest(string retail)
+        public static string DefaultDest(string retail) { return DefaultDestFor(retail, Gate.U7); }
+
+        public static string DefaultDestFor(string retail, bool unity7)
         {
             string parent = Path.GetDirectoryName(retail.TrimEnd('\\', '/')) ?? retail;
-#if UCU_UNITY7
-            return Path.Combine(parent, "BATTLETECH-UCU-U7");
-#else
+            if (unity7) return Path.Combine(parent, "BATTLETECH-UCU-U7");
             string dest = Path.Combine(parent, "BATTLETECH-UCU"), old = Path.Combine(parent, "BATTLETECH-Unity6");
             try
             {
@@ -141,7 +134,6 @@ namespace ReleaseGate
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { }
             return dest;
-#endif
         }
 
         /// <summary>
@@ -166,6 +158,8 @@ namespace ReleaseGate
             // The install flow and the launcher tabs fill the same space below the banner; one shows at a time.
             Controls.Add(BuildWizard());
             Controls.Add(BuildTabs());
+            Control strip = BuildLines();
+            Controls.Add(strip);
             var banner = new Banner();
             Controls.Add(banner);
             Load += (s, e) =>
@@ -180,7 +174,7 @@ namespace ReleaseGate
                 // The mod pack step grows by the pack's choices when the player wants one.
                 step = Math.Max(step, _pages[(int)Step.ModPack].GetPreferredSize(new Size(width, 0)).Height + _packPanel.GetPreferredSize(new Size(width, 0)).Height);
                 int wizard = _wizard.Height - _body.Height + step + 4 * Font.Height;  // notes fill in with the first check
-                int content = Math.Max(Math.Max(_tabs.Height, 430 * DeviceDpi / 96), wizard);
+                int content = Math.Max(Math.Max(_tabs.Height, 430 * DeviceDpi / 96), wizard) + strip.Height;
                 int chrome = Height - ClientSize.Height;
                 int room = Screen.FromControl(this).WorkingArea.Height - chrome;
                 ClientSize = new Size(ClientSize.Width, Math.Min(natural + content, room));
@@ -198,7 +192,7 @@ namespace ReleaseGate
             _retail.TextChanged += (s, e) => QueueCheck();
             _code.TextChanged += (s, e) => QueueCheck();
             // Only typing (box focused) or Browse counts as the player's choice: Wine's WinForms raises TextChanged on its own.
-            _dest.TextChanged += (s, e) => { if (!_settingDest && _dest.Focused) _destEdited = true; ShowDest(); _mods.Checked = Installer.ModsWanted(_dest.Text.Trim().Trim('"')); ShowOfficial(); QueueHome(); };
+            _dest.TextChanged += (s, e) => { if (!_settingDest && _dest.Focused) _destEdited = true; ShowDest(); _mods.Checked = Installer.ModsWanted(_dest.Text.Trim().Trim('"')); ShowOfficial(); ShowPlace(); QueueHome(); };
             _official.Click += (s, e) => ChooseOfficial();
             ShowOfficial();
             _settle.Tick += (s, e) => { _settle.Stop(); RunCheck(); };
@@ -347,7 +341,7 @@ namespace ReleaseGate
                     if (!_destEdited)
                     {
                         _settingDest = true;
-                        _dest.Text = DefaultDest(_check.Folder);
+                        _dest.Text = _placeOver.Checked && _two != null ? _two : DefaultDest(_check.Folder);
                         _settingDest = false;
                     }
                     // The manifest's hash is what the release notes publish, so a player can tie this package to them.
@@ -465,20 +459,20 @@ namespace ReleaseGate
                     if (plan.Files == 0 && plan.Remove == 0) Show(_destNote, "Up to date with release " + version + ".", Good);
                     else
                     {
-                        string what = string.Format("Release {0}: {1} files to write, {2} to download.", version, plan.Files, Amount(plan.FetchBytes));
+                        string what = string.Format("Release {0}: {1} files to write, {2} to download, {3} more disk space needed.", version, plan.Files, Amount(plan.FetchBytes), Amount(Math.Max(0, plan.Space - plan.Reclaim)));
                         Show(_destNote, link.Length > 0 ? what + " " + link : what, Good);
                     }
                 }
                 else
                 {
                     string used = plan.Space < Installer.FreshSpace(check, dest)
-                        ? string.Format("Part of the game is already here; {0:F1} GiB more will be used.", plan.Space / 1073741824.0)
+                        ? string.Format("Part of the game is already here; {0:F1} GiB more will be used.", Math.Max(0, plan.Space - plan.Reclaim) / 1073741824.0)
                         : string.Format("{0:F1} GiB will be used.", plan.Space / 1073741824.0);
                     Show(_destNote, link.Length > 0 ? used + " " + link : used, Good);
                 }
                 // A folder that already holds this release has nothing to install: Continue goes to Home (GoPressed).
                 _destCurrent = plan.Files == 0 && plan.Remove == 0 && plan.Same > 0;
-                if (!_installed) _go.Text = _destCurrent ? "Continue" : plan.Same > 0 ? "Update" : "Install";
+                if (!_installed) _go.Text = _destCurrent ? "Continue" : Gate.U7 && Lines.Of(dest) == Lines.Two ? "Replace 2.x" : plan.Same > 0 ? "Update" : "Install";
                 RepairIfAsked();
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
@@ -494,6 +488,7 @@ namespace ReleaseGate
         void OpenRemote(string source)
         {
             _source = source;
+            int line = _lineId;
             _opening = true;
             _updates.Enabled = false;
             _check = null;
@@ -503,7 +498,7 @@ namespace ReleaseGate
             ShowFooter();
             Task.Run(() => Remote.Open(source, CancellationToken.None)).ContinueWith(t =>
             {
-                if (IsDisposed) return;
+                if (IsDisposed || line != _lineId) return;      // the player switched lines: this release is the other's
                 _opening = false;
                 Busy(false);
                 if (t.IsFaulted)
@@ -599,6 +594,10 @@ namespace ReleaseGate
                 Show(_destNote, problem, Bad);
                 return;
             }
+            if (Gate.U7 && Lines.Of(dest) == Lines.Two && MessageBox.Show(this, "Install UCU 3.x over UCU 2.x in " + dest + "?\n\nUCU 2.x is removed from that folder and can't be played from there any more. To go back you would install 2.x again. " +
+                    "If the download or install stops halfway, neither version works until you run it again.\n\nYour mods, a linked mod pack and the saves in that folder stay, and BATTLETECH isn't changed. If you installed ModTek yourself, 3.x's own takes its place and yours is kept in \"ModTek from UCU 2.x\". Mods made only for 2.x may not work on 3.x.", Title,
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
             StartInstall(dest);
         }
 
@@ -606,6 +605,13 @@ namespace ReleaseGate
 
         void StartInstall(string dest)
         {
+            string twos;
+            bool replacing = Lines.Replacing(dest, out twos);       // also true for one that stopped halfway
+            if (replacing && Launcher.GameRunning(dest))
+            {
+                Show(_destNote, "The game is running from that folder. Close it first.", Bad);
+                return;
+            }
             _installing = true;
             SetInputs(false);
             SetLauncherInputs(false);
@@ -693,6 +699,9 @@ namespace ReleaseGate
                     if (officialRead != null) _officialIndex = officialRead;
                     SaveOfficialPref(officialSave);
                     ShowOfficial();
+                    if (replacing) LauncherSettings.Forget(Lines.Two, dest);
+                    Lines.Over2x = false;
+                    ShowLine();
                     Installed(dest);
                     InstallFinished(dest, remote != null ? remote.Version : null);
                 }
@@ -778,7 +787,7 @@ namespace ReleaseGate
 
         void SetInputs(bool on)
         {
-            _retail.Enabled = _code.Enabled = _dest.Enabled = _browseRetail.Enabled = _browseDest.Enabled = _go.Enabled = _updates.Enabled = _mods.Enabled = _official.Enabled = on;
+            _retail.Enabled = _code.Enabled = _dest.Enabled = _browseRetail.Enabled = _browseDest.Enabled = _go.Enabled = _updates.Enabled = _mods.Enabled = _official.Enabled = _placeBeside.Enabled = _placeOver.Enabled = on;
         }
 
         /// <summary>The install's official mods: the window's pending choice, else what the destination has.</summary>
@@ -854,7 +863,7 @@ namespace ReleaseGate
                 if (f.Index != null) SaveOfficialPref(OfficialMods.PrefFor(f.Index, f.Chosen, ucu));
             }
             bool installed;
-            try { installed = dest != null && File.Exists(Path.Combine(dest, Installer.RecordName)) && !Installer.Unfinished(dest); }
+            try { installed = dest != null && File.Exists(Path.Combine(dest, Installer.RecordName)) && !Installer.Unfinished(dest) && Lines.Fits(dest); }
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException) { installed = false; }
             if (!installed || _installing)
             {
@@ -864,11 +873,14 @@ namespace ReleaseGate
             HashSet<string> chosen = _officialChosen;
             List<OfficialMod> index = _officialIndex;
             _official.Enabled = false;
+            _applying = true;
+            _line2.Enabled = _line3.Enabled = false;
             Show(_officialNote, "Applying...", SystemColors.ControlText);
             Task.Run(() => OfficialMods.Apply(dest, chosen, index, ucu, CancellationToken.None)).ContinueWith(t =>
             {
                 if (IsDisposed) return;
-                _official.Enabled = !_installing;
+                _applying = false;
+                _line2.Enabled = _line3.Enabled = _official.Enabled = !_installing;
                 _officialChosen = null;
                 ShowOfficial();
                 string m = t.IsFaulted ? "Official mods couldn't be changed: " + t.Exception.GetBaseException().Message : t.Result;
@@ -949,8 +961,10 @@ namespace ReleaseGate
 
         void OnClosing(object sender, FormClosingEventArgs e)
         {
+            if (Linking && e.CloseReason != CloseReason.WindowsShutDown) { e.Cancel = true; _linkForm.Activate(); return; }
             if (!_installing) return;
             e.Cancel = true;
+            if (_uninstalling) return;      // short, and not stopped halfway
             if (_stop.IsCancellationRequested) return;
             if (MessageBox.Show(this, _phase == "Checking" ? "Stop checking the install?" : "Stop installing? Run this again later to finish.", Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {

@@ -247,7 +247,7 @@ try {
     $u7RetailMock = Join-Path $work 'BATTLETECH'
     $u7Dest = $u7FormT.GetMethod('DefaultDest').Invoke($null, [object[]]@([string]$u7RetailMock))
     $u7Folder = $u7SettingsT.GetProperty('Folder').GetValue($null)
-    $u7ExeName = $u7LauncherT.GetField('FileName').GetValue($null)
+    $u7ExeName = $u7LauncherT.GetProperty('FileName').GetValue($null)
     Case 'U7 launcher isolates DefaultDest, settings folder, and launcher exe name' ($u7Dest -eq (Join-Path $work 'BATTLETECH-UCU-U7') -and $u7Folder.EndsWith('\BattleTechUCU-U7') -and $u7ExeName -eq 'BattleTech UCU Unity 7 Launcher.exe') "dest='$u7Dest' folder='$u7Folder' exe='$u7ExeName'"
 
     # U7 launcher Mod support installs bundled universal CoreCLR ModTek from ModSupport\ModTek into Mods\ModTek.

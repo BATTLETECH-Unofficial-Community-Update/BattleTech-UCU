@@ -129,6 +129,14 @@ namespace ReleaseGate
 
         public static void UseRemote(RemotePackage remote) { _remote = remote; }
 
+        /// <summary>Drops the release and the index of local zips, which hold one line's names (Lines.Use).</summary>
+        public static void ForgetPackage()
+        {
+            _remote = null;
+            _downloads = null;
+            lock (PartsLock) _parts = null;
+        }
+
         /// <summary>True when package.vault is beside the installer, in a zip it can read, or online.</summary>
         public static bool HasPackage
         {
@@ -483,11 +491,11 @@ namespace ReleaseGate
                 return "Install somewhere outside your BATTLETECH folder. The original game stays as it is.";
 #endif
 #if UCU_MAC
-            string refusal = DestRefusal(dest, c.Entries);
+            string refusal = DestRefusal(dest, c.Entries) ?? Lines.Refusal(full);
             if (refusal != null) return refusal;
             string pkg = MacPlatform.RealPath(Path.GetFullPath(PackageFolder)).TrimEnd('/') + "/";
 #else
-            string foreign = ForeignGame(dest);
+            string foreign = ForeignGame(dest) ?? Lines.Refusal(full);
             if (foreign != null) return foreign;
             string pkg = Path.GetFullPath(PackageFolder).TrimEnd('\\') + "\\";
 #endif
@@ -510,6 +518,8 @@ namespace ReleaseGate
 #else
             long free = new DriveInfo(root).AvailableFreeSpace;
 #endif
+            // Files only 2.x uses are removed first when 3.x goes over it and the room is needed (Fetch, Install).
+            space = Math.Max(0, space - plan.Reclaim);
             if (free < space + Headroom)
                 return string.Format("{0:F1} GiB {1}needed on {2}, {3:F1} GiB free.", (space + Headroom) / 1073741824.0,
                     space < FreshSpace(c, full) ? "more " : "", root, free / 1073741824.0);
@@ -799,6 +809,35 @@ namespace ReleaseGate
             return r;
         }
 
+        /// <summary>The paths the install record lists, relative to the folder.</summary>
+        public static List<string> RecordedFiles(string dest) { return ReadRecord(dest).Keys.ToList(); }
+
+        /// <summary>The mod loader files beside the game that are UCU's or ModTek's own (Doorstop), for an uninstall. Any other winhttp.dll is someone else's.</summary>
+        public static List<string> LoaderFilesPlaced(string dest)
+        {
+            var l = new List<string>();
+#if UCU_MAC && !UCU_LINUX
+            string src = Path.Combine(dest, "ModSupport"), res = Path.Combine(dest, "BattleTech.app", "Contents", "Resources");
+            foreach (var p in new[] { Tuple.Create(Path.Combine(res, DoorstopFiles[1]), DoorstopFiles[1]), Tuple.Create(Path.Combine(dest, MacMods.Launcher), MacMods.Launcher) })
+                if (File.Exists(p.Item1) && File.Exists(Path.Combine(src, p.Item2)) && File.ReadAllBytes(p.Item1).SequenceEqual(File.ReadAllBytes(Path.Combine(src, p.Item2)))) l.Add(p.Item1);
+#else
+            string have = Path.Combine(dest, DoorstopFiles[0]), ours = Path.Combine(dest, "ModSupport", DoorstopFiles[0]);
+            bool same = File.Exists(have) && File.Exists(ours) && File.ReadAllBytes(have).SequenceEqual(File.ReadAllBytes(ours));
+            if (same || (File.Exists(have) && DoorstopVersion(have) != null)) l.Add(have);
+            l.AddRange(DoorstopFiles.Skip(1).Concat(BattleHingeFiles.Skip(1)).Concat(RetiredLoaderFiles).Distinct().Select(f => Path.Combine(dest, f)).Where(File.Exists));
+#endif
+            return l;
+        }
+
+        /// <summary>A GOG DLC marker the installer copied (SyncGogDlcMarkers); on a Mac the base game's too.</summary>
+        public static bool IsGogMarker(string file)
+        {
+#if UCU_MAC
+            if (string.Equals(Path.GetFileName(file), "goggame-" + Gate.GogId + ".info", StringComparison.OrdinalIgnoreCase)) return true;
+#endif
+            return GogDlcId(file) != null;
+        }
+
         static void WriteRecord(string dest, IDictionary<string, string[]> record)
         {
             string p = Path.Combine(dest, RecordName);
@@ -988,6 +1027,103 @@ namespace ReleaseGate
             public readonly List<string> Fetch = new List<string>();
             public long FetchBytes;     // bytes still to download (blobs a stopped run already saved don't count)
             public long Space;          // more disk space the install needs than dest already holds for it
+            public readonly List<string> Gone = new List<string>();     // the files Remove counts
+            public long Reclaim;        // of 3.x over 2.x: what removing Gone gives back (files that may be links to BATTLETECH's count nothing)
+        }
+
+        /// <summary>The files a 2.x manifest lists as BATTLETECH's own: in the install they may be hard links or clones, whose removal frees nothing.</summary>
+        static HashSet<string> FromRetail(string manifest)
+        {
+            try
+            {
+                return new HashSet<string>(PublicManifest.Read(File.ReadAllBytes(manifest)).Values.Where(r => r.Origin == PublicManifest.Retail).Select(r => r.Path), StringComparer.OrdinalIgnoreCase);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidDataException) { return null; }   // unknown: count nothing as freed
+        }
+
+        /// <summary>Deletes files an earlier version installed that this one doesn't have, and their rows. Returns how many went.</summary>
+        static int RemoveGone(string dest, IEnumerable<string> gone, IDictionary<string, string[]> record)
+        {
+#if UCU_MAC
+            string root = Path.GetFullPath(dest).TrimEnd('/') + "/";
+#else
+            string root = Path.GetFullPath(dest).TrimEnd('\\') + "\\";
+#endif
+            int removed = 0;
+            foreach (string path in gone)
+            {
+                string full = Path.GetFullPath(Path.Combine(dest, path));
+                if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
+                if (ThroughLink(dest, path)) continue;   // a folder that became a link: the file in it isn't ours to delete
+                if (File.Exists(full)) { File.Delete(full); removed++; }
+                record.Remove(path);
+            }
+            return removed;
+        }
+
+#if !UCU_MAC
+        /// <summary>A folder on the way to this file (below dest) is a junction or a symbolic link.</summary>
+        static bool ThroughLink(string dest, string path)
+        {
+            string cur = dest;
+            string[] parts = path.Split('/', '\\');
+            for (int i = 0; i < parts.Length - 1; i++)
+            {
+                var d = new DirectoryInfo(cur = Path.Combine(cur, parts[i]));
+                if (d.Exists && (d.Attributes & FileAttributes.ReparsePoint) != 0) return true;
+            }
+            return false;
+        }
+#endif
+
+        /// <summary>Where 3.x over 2.x keeps a copy of a ModTek that isn't UCU's: 3.x's ModTek takes its place (InstallBundledModTek).</summary>
+        public const string OldModTekName = "ModTek from UCU 2.x";
+
+        static void KeepOwnModTek(string dest, string modTek)
+        {
+            string to = Path.Combine(dest, OldModTekName), part = to + ".part";
+            if (!ModsWanted(dest) || Directory.Exists(to) || !Directory.Exists(modTek) || (File.GetAttributes(modTek) & FileAttributes.ReparsePoint) != 0) return;
+            if (File.Exists(Path.Combine(modTek, "UCU-INSTALLED-MODTEK.txt")) || File.Exists(Path.Combine(modTek, ".ucu-bundled"))) return;
+            if (Directory.Exists(part)) Directory.Delete(part, true);     // a copy cut short
+            string root = modTek.TrimEnd(Path.DirectorySeparatorChar);
+            foreach (string f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+            {
+                string copy = Path.Combine(part, f.Substring(root.Length + 1));
+                Directory.CreateDirectory(Path.GetDirectoryName(copy));
+                File.Copy(f, copy, true);
+                File.SetAttributes(copy, FileAttributes.Normal);
+            }
+            if (Directory.Exists(part)) Directory.Move(part, to);
+        }
+
+        /// <summary>
+        /// 3.x over 2.x, before its first file: 2.x's mod loader goes (a Mono Doorstop beside a CoreCLR player stops the game), and
+        /// ModTek's cache of the 2.x game data. The player's mods, linked pack, saves and mod support choice stay; ApplyMods places
+        /// 3.x's own loader at the end.
+        /// </summary>
+        static void ClearTwoLoader(string dest)
+        {
+#if UCU_MAC
+            string res = Path.Combine(dest, "BattleTech.app", "Contents", "Resources"), mods = Path.Combine(res, "Mods");
+            if (Directory.Exists(res)) File.Delete(Path.Combine(res, DoorstopFiles[1]));
+            foreach (string f in LoaderFilesPlaced(dest)) File.Delete(f);      // "BattleTech with mods.command", when it is 2.x's own
+#else
+            string mods = Path.Combine(dest, "Mods"), have = Path.Combine(dest, DoorstopFiles[0]), ours = Path.Combine(dest, "ModSupport", DoorstopFiles[0]);
+            if (File.Exists(have) && (DoorstopVersion(have) != null || (File.Exists(ours) && File.ReadAllBytes(have).SequenceEqual(File.ReadAllBytes(ours))))) File.Delete(have);
+            foreach (string f in DoorstopFiles.Skip(1)) File.Delete(Path.Combine(dest, f));
+#endif
+            KeepOwnModTek(dest, Path.Combine(mods, "ModTek"));
+            string cache = Path.Combine(mods, ".modtek");
+            if (Directory.Exists(cache) && (File.GetAttributes(cache) & FileAttributes.ReparsePoint) == 0 && (File.GetAttributes(mods) & FileAttributes.ReparsePoint) == 0) Directory.Delete(cache, true);
+        }
+
+        static void WritePending(string dest)
+        {
+#if UCU_MAC
+            File.WriteAllText(Path.Combine(dest, PendingName), "An install or update of this folder started and hasn't finished. Run ucu install or ucu update again.\r\n" + Lines.PendingLine);
+#else
+            File.WriteAllText(Path.Combine(dest, PendingName), "An install or update of this folder started and hasn't finished. Run the installer again.\r\n" + Lines.PendingLine);
+#endif
         }
 
         /// <summary>
@@ -1027,6 +1163,9 @@ namespace ReleaseGate
             var fetch = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             string downloads = Path.Combine(dest, DownloadName);
             bool link = CanLink(c.Folder, dest);
+            string two;
+            bool replacing = Lines.Replacing(dest, out two);
+            HashSet<string> retailOwned = replacing ? FromRetail(two) : null;
             // Progress counts what costs time: beside retail on its volume, the files checked against retail for a link
             // (each opened twice); the rest is a metadata read and nearly free. Elsewhere every file counts.
             if (progress != null) Interlocked.Exchange(ref progress.Total, link ? c.Entries.Count(e => e.RetailPath.Length > 0) : c.Entries.Count);
@@ -1039,7 +1178,8 @@ namespace ReleaseGate
                 plan.WriteBytes += e.Size;
                 string target = Path.Combine(dest, e.Path);
                 if (linked) { plan.Link++; continue; }
-                plan.Space += Math.Max(0, e.Size - Length(target) - Length(target + ".part"));
+                bool frees = !replacing || (retailOwned != null && !retailOwned.Contains(e.Path));
+                plan.Space += Math.Max(0, e.Size - (frees ? Length(target) : 0) - Length(target + ".part"));
                 if (_remote == null || e.RetailPath.Length > 0 || HasLocalBlob(e.Blob) || !fetch.Add(e.Blob)) continue;
                 plan.Fetch.Add(e.Blob);
                 RemoteBlob b = _remote.Blobs[e.Blob];
@@ -1048,7 +1188,9 @@ namespace ReleaseGate
                 plan.Space += b.Size;
             }
             var keep = new HashSet<string>(c.Entries.Select(e => e.Path), StringComparer.OrdinalIgnoreCase);
-            plan.Remove = old.Keys.Count(p => !keep.Contains(p));
+            plan.Gone.AddRange(old.Keys.Where(p => !keep.Contains(p)));
+            plan.Remove = plan.Gone.Count;
+            if (retailOwned != null) plan.Reclaim = plan.Gone.Where(p => !retailOwned.Contains(p)).Sum(p => Length(Path.Combine(dest, p)));
             return plan;
         }
 
@@ -1066,6 +1208,30 @@ namespace ReleaseGate
             long free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(dest))).AvailableFreeSpace;
 #endif
             long need = plan.Space + Headroom;
+            if (free < need && free + plan.Reclaim >= need)
+            {
+                // 3.x over 2.x on a nearly full disk: 2.x's own files make the room. From here the folder is an unfinished 3.x
+                // install (its marker says so); nothing goes before the player chose to replace 2.x (Lines.Refusal).
+                message = Lines.Refusal(dest);
+                if (message != null) return InstallResult.Failed;
+                try
+                {
+                    WritePending(dest);
+                    Dictionary<string, string[]> record = ReadRecord(dest);
+                    RemoveGone(dest, plan.Gone, record);
+                    WriteRecord(dest, record);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    message = "2.x's files couldn't be removed to make room: " + e.Message;
+                    return InstallResult.Failed;
+                }
+#if UCU_MAC
+                free = MacPlatform.FreeSpace(dest);
+#else
+                free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(dest))).AvailableFreeSpace;
+#endif
+            }
             if (free < need)
             {
                 message = string.Format("{0:F1} GiB more needed to download and install, {1:F1} GiB free.", need / 1073741824.0, free / 1073741824.0);
@@ -1182,7 +1348,7 @@ namespace ReleaseGate
 
         // ModTek's own injectors; a mod pack's other files in its ModTek\Injectors (CustomComponents' ccCustoms fields and the
         // like) are the pack's, and ModTek runs only what is in its own Injectors folder.
-        static readonly string[] OwnInjectorFiles = { "ModTekInjector.dll", "ModTekSimpleInjector.dll", "ModTekSimpleInjector.Example.xml" };
+        internal static readonly string[] OwnInjectorFiles = { "ModTekInjector.dll", "ModTekSimpleInjector.dll", "ModTekSimpleInjector.Example.xml" };
 
         static bool CanReplaceBundledDir(string dir, string marker, out bool exists)
         {
@@ -1271,7 +1437,7 @@ namespace ReleaseGate
         }
 
         // The "DisabledInjectors" string list of UCU's mod policy file (ucu-mod-policy.json); none when there is no file.
-        static IEnumerable<string> DisabledInjectors(string policy)
+        internal static IEnumerable<string> DisabledInjectors(string policy)
         {
             if (!File.Exists(policy)) return Enumerable.Empty<string>();
             var list = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(policy), "\"DisabledInjectors\"\\s*:\\s*\\[([^\\]]*)\\]");
@@ -1355,21 +1521,41 @@ namespace ReleaseGate
             var conflicts = new List<Entry>();
 #if UCU_MAC
             // Before the first write, whoever called: no link or foreign app in the way (CheckDest asks the same).
-            string refusal = DestRefusal(dest, c.Entries);
+            string refusal = DestRefusal(dest, c.Entries) ?? Lines.Refusal(dest);
             if (refusal != null) { message = refusal; return InstallResult.Failed; }
 #else
             // Before the first write, whoever called: not over a BATTLETECH game this installer didn't install (CheckDest asks the same).
-            string foreign = ForeignGame(dest);
+            string foreign = ForeignGame(dest) ?? Lines.Refusal(dest);
             if (foreign != null) { message = foreign; return InstallResult.Failed; }
 #endif
             Directory.CreateDirectory(dest);
-#if UCU_MAC
-            File.WriteAllText(Path.Combine(dest, PendingName), "An install or update of this folder started and hasn't finished. Run ucu install or ucu update again.\r\n");
-#else
-            File.WriteAllText(Path.Combine(dest, PendingName), "An install or update of this folder started and hasn't finished. Run the installer again.\r\n");
-#endif
+            string two;
+            bool replacing = Lines.Replacing(dest, out two);
+            WritePending(dest);
+            if (replacing)
+            {
+                try { ClearTwoLoader(dest); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    message = "2.x's mod loader couldn't be removed: " + e.Message + " Close the game and run this again.";
+                    return InstallResult.Failed;
+                }
+            }
             Dictionary<string, string[]> old = ReadRecord(dest);
             var now = new ConcurrentDictionary<string, string[]>(old, StringComparer.OrdinalIgnoreCase);
+            int cleared = 0;
+            if (replacing)
+            {
+                // Everything 3.x needs is here by now (Fetch), so 2.x's own files go first: the room they give was counted (CheckDest).
+                var wanted = new HashSet<string>(c.Entries.Select(e => e.Path), StringComparer.OrdinalIgnoreCase);
+                try { cleared = RemoveGone(dest, old.Keys.Where(p => !wanted.Contains(p)), now); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    WriteRecord(dest, now);
+                    message = "2.x's files couldn't be removed: " + e.Message + " Close the game and run this again.";
+                    return InstallResult.Failed;
+                }
+            }
             int same = 0, linkedFiles = 0;
             long linkedBytes = 0, copiedRetail = 0;
             bool link = CanLink(retail, dest);
@@ -1581,23 +1767,7 @@ namespace ReleaseGate
                 // Files an earlier version installed that this one doesn't have. They go even when a file failed its check: one
                 // left beside its replacement can be picked up by the game (a bundle patch is found by its name's start).
                 var keep = new HashSet<string>(c.Entries.Select(e => e.Path), StringComparer.OrdinalIgnoreCase);
-#if UCU_MAC
-                string root = Path.GetFullPath(dest).TrimEnd('/') + "/";
-#else
-                string root = Path.GetFullPath(dest).TrimEnd('\\') + "\\";
-#endif
-                int removed = 0;
-                foreach (string path in old.Keys.Where(p => !keep.Contains(p)))
-                {
-                    string full = Path.GetFullPath(Path.Combine(dest, path));
-                    if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
-#if UCU_MAC
-                    if (ThroughLink(dest, path)) continue;   // a folder that became a link: the file in it isn't ours to delete
-#endif
-                    if (File.Exists(full)) { File.Delete(full); removed++; }
-                    string[] gone;
-                    now.TryRemove(path, out gone);
-                }
+                int removed = cleared + RemoveGone(dest, old.Keys.Where(p => !keep.Contains(p)), now);
                 // A copy of the public manifest stays with the install, for Verify install and verify.ps1. An install from a
                 // package without one removes an older copy, which would no longer describe the folder. After a failed check too,
                 // so Verify install names the files that failed instead of comparing with the version before.
@@ -1617,6 +1787,7 @@ namespace ReleaseGate
                     try { Directory.Delete(downloads, true); }
                     catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
                 }
+                if (replacing) File.Delete(two);    // 2.x is gone: last but the marker, so a run that stopped before this is finished as a replacement
                 File.Delete(Path.Combine(dest, PendingName));
                 text = string.Format("Installed {0} files, {1:F2} GiB.", c.Entries.Count, c.Need / 1073741824.0);
                 if (same > 0 || removed > 0)

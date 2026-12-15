@@ -5,7 +5,8 @@
 param(
     [Parameter(Mandatory)][string]$Root,
     [string]$Retail,
-    [int]$Port = 18766
+    [int]$Port = 18766,
+    [string]$OldGate        # an older commit's tools\release-gate: the launcher that updates is built from it, the one it gets from here
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\..\UcuPaths.ps1')
@@ -19,7 +20,7 @@ $url = "http://127.0.0.1:$Port/release.json"
 $fail = 0
 function Check([string]$what, [bool]$ok) { if ($ok) { "ok   $what" } else { "FAIL $what"; $script:fail++ } }
 function Hash([string]$p) { (Get-FileHash -LiteralPath $p).Hash }
-function Build([string]$version) {
+function Build([string]$version, [string]$gate = $script:gate) {
     $d = "$Root\src-$version"
     New-Item -ItemType Directory -Force $d | Out-Null
     Copy-Item "$gate\src" $d -Recurse
@@ -44,7 +45,8 @@ function Build([string]$version) {
     if ($LASTEXITCODE -ne 0) { throw "build $version failed" }
     "$d\bin\BattleTechUCUSetup.exe"
 }
-$v1 = Build '9.0.1.0'; $v2 = Build '9.0.2.0'; $v0 = Build '9.0.0.0'
+$v1 = if ($OldGate) { Build '9.0.1.0' ([IO.Path]::GetFullPath($OldGate)) } else { Build '9.0.1.0' }
+$v2 = Build '9.0.2.0'; $v0 = Build '9.0.0.0'
 
 $inst = "$Root\inst"; $exe = "$inst\BattleTech UCU Launcher.exe"
 Copy-Item $v1 "$Root\pkg2\setup.exe"
@@ -118,6 +120,7 @@ try {
     $line = (Get-CimInstance Win32_Process -Filter "ProcessId=$q").CommandLine
     Check 'the restart keeps the arguments' ($line -like '*--no-detect*' -and $line -like '*--backup-root*no-steam*')
     Check 'the new launcher offers nothing (no loop)' (-not (Dialog $q 10))
+    Check 'it opens on the same 2.x install, with 3.x there to choose and not installed' ([bool](Kid $q 'UCU 3.x (not installed)') -and [bool](Kid $q 'UCU 3.x is optional*') -and (Test-Path "$inst\ucu-manifest.tsv") -and -not (Get-ChildItem $Root -Directory -Filter '*-U7'))
 
     Serve $v2
     Start1 $v1

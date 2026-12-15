@@ -25,6 +25,7 @@ namespace ReleaseGate
         readonly Button _modOptDefaults = new Button { Content = "Mod defaults", IsEnabled = false };
         readonly Button _modOptResetAll = new Button { Content = "Reset all mods", IsEnabled = false };
         bool _modOptResetAllArmed;
+        bool _modOptRefreshing;   // the list is being refilled: its selection events are not the player's
         readonly TextBlock _modOptStatus = Note();
 
         List<ModOptionsManifest> _modOptManifests = new List<ModOptionsManifest>();
@@ -73,7 +74,12 @@ namespace ReleaseGate
             root.Children.Add(footer);
 
             _modOptRefresh.Click += (s, e) => RefreshModOptions();
-            _modOptList.SelectionChanged += (s, e) => SelectModOptionIndex(_modOptList.SelectedIndex);
+            _modOptList.SelectionChanged += (s, e) =>
+            {
+                e.Handled = true;   // keep it from bubbling to the tab strip's own SelectionChanged
+                if (_modOptRefreshing) return;
+                SelectModOptionIndex(_modOptList.SelectedIndex);
+            };
             _modOptSave.Click += (s, e) => SaveModOptions();
             _modOptRevert.Click += (s, e) => RevertModOptions();
             _modOptDefaults.Click += (s, e) => StageModOptionDefaults();
@@ -105,7 +111,20 @@ namespace ReleaseGate
             if (!Directory.Exists(profilesDir))
                 profilesDir = Path.Combine(modsDir, "ModOptions", "profiles");
 
-            _modOptManifests = ModOptionsDiscovery.ScanMods(modsDir, Directory.Exists(profilesDir) ? profilesDir : null);
+            try
+            {
+                _modOptManifests = ModOptionsDiscovery.ScanMods(modsDir, Directory.Exists(profilesDir) ? profilesDir : null);
+            }
+            catch (Exception e)
+            {
+                // A Mods folder the launcher can't list (macOS privacy limits) or a mod folder it can't make sense of must not
+                // end the launcher: say what went wrong on the tab instead.
+                _modOptManifests = new List<ModOptionsManifest>();
+                _modOptHeader.Text = "Mod Options couldn't read the Mods folder";
+                Show(_modOptInfo, modsDir + ": " + e.Message, Bad);
+                Show(_modOptStatus, "", Plain);
+                return;
+            }
             if (_modOptManifests.Count == 0)
             {
                 _modOptHeader.Text = "No configurable mods found";
@@ -115,8 +134,13 @@ namespace ReleaseGate
             }
 
             _modOptResetAll.IsEnabled = true;
-            for (int i = 0; i < _modOptManifests.Count; i++)
-                _modOptList.Items.Add(_modOptManifests[i].ModName + " (" + _modOptManifests[i].Options.Count + ")");
+            _modOptRefreshing = true;
+            try
+            {
+                for (int i = 0; i < _modOptManifests.Count; i++)
+                    _modOptList.Items.Add(_modOptManifests[i].ModName + " (" + _modOptManifests[i].Options.Count + ")");
+            }
+            finally { _modOptRefreshing = false; }
 
             _modOptList.SelectedIndex = 0;
         }
@@ -189,6 +213,7 @@ namespace ReleaseGate
                 if (!string.IsNullOrWhiteSpace(opt.Tooltip)) ToolTip.SetTip(combo, opt.Tooltip);
                 combo.SelectionChanged += (s, e) =>
                 {
+                    e.Handled = true;
                     if (combo.SelectedItem != null) RecordModOptEdit(opt, combo.SelectedItem.ToString());
                 };
                 return combo;

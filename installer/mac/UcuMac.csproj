@@ -32,10 +32,10 @@
          on start, so each CPU stays one downloadable file. -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <UseAppHost>true</UseAppHost>
-    <Version>1.0.12.0</Version>
-    <AssemblyVersion>1.0.12.0</AssemblyVersion>
-    <FileVersion>1.0.12.0</FileVersion>
-    <InformationalVersion>1.0.11.0</InformationalVersion>
+    <Version>1.0.14.0</Version>
+    <AssemblyVersion>1.0.14.0</AssemblyVersion>
+    <FileVersion>1.0.14.0</FileVersion>
+    <InformationalVersion>1.0.14.0</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../src/GateCore.cs" />
@@ -44,7 +44,9 @@
     <Compile Include="../src/Volumes.cs" />
     <Compile Include="../src/Remote.cs" />
     <Compile Include="../src/Unlock.cs" />
+    <Compile Include="../src/Lines.cs" />
     <Compile Include="../src/Installer.cs" />
+    <Compile Include="../src/Uninstall.cs" />
     <Compile Include="../src/SaveBackup.cs" />
     <Compile Include="../src/Launcher.cs" />
     <Compile Include="../src/BugReport.cs" />
@@ -56,9 +58,16 @@
     <Compile Include="MacLauncher.cs" />
     <Compile Include="MacWindow.cs" />
     <Compile Include="MacInstallSteps.cs" />
+    <Compile Include="MacLines.cs" />
     <Compile Include="MacModOptionsTab.cs" />
     <Compile Include="CngShim.cs" />
     <Compile Include="JsonShim.cs" />
+  </ItemGroup>
+  <!-- Mod-pack linking, for a 3.x install. -->
+  <ItemGroup>
+    <Compile Include="../src/LinkProgress.cs" />
+    <Compile Include="PackLinker.cs" />
+    <Compile Include="MacLinkWindow.cs" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="../src/ucu.ico" LogicalName="ucu.ico" />

@@ -1,6 +1,6 @@
 // The macOS (and Linux) launcher's install and update flow, as the Windows launcher's (../src/InstallWizard.cs): 1 validate the
-// player's retail BATTLETECH installation, 2 choose the folder and options, 3 install; then Home, with Play. Mod-pack linking is
-// Windows-only, so there is no mod pack step. Until UCU is installed the window is these steps alone; after, it is the tabs,
+// player's retail BATTLETECH installation, 2 choose the folder and options, 3 install; then Home, with Play. There is
+// no mod pack step: a pack is linked from the Mods tab. Until UCU is installed the window is these steps alone; after, it is the tabs,
 // whose Update, Repair and Verify come back here, to step 3 only. The step buttons sit in a footer docked to the window's
 // bottom edge, so none can end up below or beside it. The work itself is MacMain.Command's, as before (RunCommand).
 using System;
@@ -60,7 +60,7 @@ namespace ReleaseGate
             browseDest.Click += async (s, e) => { string p = await PickFolder("Choose where UCU is installed (a folder of its own)", _dest.Text); if (p != null) _dest.Text = p; };
             _pages[0] = StepPage(StepHeading("Validate Retail Installation"), new TextBlock { Text = intro, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) },
                 Heading("BATTLETECH folder"), PathRow(_retail, browseRetail), _retailNote);
-            _pages[1] = StepPage(StepHeading("Choose where and how to install"), Heading("Install to"), PathRow(_dest, browseDest), _destNote, _mods, OfficialRow());
+            _pages[1] = StepPage(StepHeading("Choose where and how to install"), BuildPlace(), Heading("Install to"), PathRow(_dest, browseDest), _destNote, _mods, OfficialRow());
             _log.Height = 140;
             _pages[2] = StepPage(_workTitle, _workNote, _bar, _status, _log);
 
@@ -106,7 +106,7 @@ namespace ReleaseGate
                 if (now) _stepLabels[i].ClearValue(TextBlock.ForegroundProperty);
                 else _stepLabels[i].Foreground = done ? Good : Brushes.Gray;
             }
-            if (s == Step.Options) RefreshInstallButtons();
+            if (s == Step.Options) { ShowPlace(); RefreshInstallButtons(); }
             ShowFooter();
         }
 
@@ -128,6 +128,7 @@ namespace ReleaseGate
         {
             _maintaining = false;
             _failed = false;
+            _placeBeside.IsChecked = true;
             ShowStep(Step.Validate);
             CheckRetail();
         }
@@ -177,6 +178,8 @@ namespace ReleaseGate
         void StartUpdate(bool repair)
         {
             string dest = CurrentInstall();
+            string notHere = MacLines.NotHere(Lines.Current);
+            if (notHere != null) { Show(_toolsStatus, notHere, Bad); return; }
             if (!ReleaseGate.Launcher.IsInstall(dest)) { ShowStepsFresh(); return; }
             _maintaining = true;
             _workTitle.Text = repair ? "Repairing UCU" : "Updating UCU";
@@ -192,7 +195,7 @@ namespace ReleaseGate
             _workTitle.Text = "Checking your install";
             Show(_workNote, "Every file in " + dest + " is compared with the release's public manifest. Nothing is changed.", Plain);
             ShowStep(Step.Install);
-            RunCommand("Verifying", new[] { "verify", "--dest", dest });
+            RunCommand("Verifying", new[] { "verify", "--dest", dest, "--line", Lines.Current.ToString() });
         }
 
         /// <summary>The flow is done: Home, with Play, says what happened.</summary>

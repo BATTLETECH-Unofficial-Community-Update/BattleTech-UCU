@@ -26,6 +26,14 @@
 //                                                            of failing; fingerprint, ranged, missing and packed files still fail
 //   BattleTechUCUSetup --verify <install folder>             checks every installed file against the install's copy of
 //                                                            the public manifest (ucu-manifest.tsv); no window, no network
+//   --line 2 | --line 3                                      the UCU line to work on: 2.x (Unity 6) or 3.x (Unity 7). Without it, a
+//                                                            launcher in an install opens on that install's line (or the one the
+//                                                            player chose there last), and anything else on this build's own line
+//   --over-2x                                                with --line 3 and --dest: installs 3.x over the 2.x install there, which
+//                                                            is replaced (Lines.cs). Without it a 2.x folder is refused
+//   BattleTechUCUSetup --uninstall <install folder>          removes a UCU 2.x install (Uninstall.cs): UCU's files go, saves and the
+//                                                            player's own mods stay; no window and no question. With --dry-run it
+//                                                            only says what would go and stay
 //   BattleTechUCUSetup --backup-saves                        only the one-time save backup (SaveBackup.cs), no window; an
 //                                                            install that succeeds runs it too
 //   --steam-root <folder> | --backup-root <folder>           tests: the backup reads that Steam folder / writes there
@@ -61,10 +69,24 @@ namespace ReleaseGate
         static int Main(string[] a)
         {
             Arguments = a;
+            // A launcher that uninstalled its own folder starts a copy of itself in the temp folder to finish (Uninstall.cs).
+            int pid;
+            if (a.Length >= 3 && a[0] == Uninstaller.FinishFlag && int.TryParse(a[2], out pid)) return Uninstaller.Finish(a[1], pid, a.Length > 3 ? a[3] : null);
+            int u = Array.IndexOf(a, "--uninstall");
+            if (u >= 0) return Uninstall(u + 1 < a.Length ? a[u + 1] : null, a.Contains("--dry-run"));
+            int n = Array.IndexOf(a, "--line"), line = n >= 0 && n + 1 < a.Length ? Lines.Parse(a[n + 1]) : 0;
+            if (n >= 0 && line == 0)
+            {
+                AttachConsole(-1);
+                Console.Error.WriteLine("--line takes 2 or 3.");
+                return (int)InstallResult.Failed;
+            }
+            if (line != 0) Lines.Use(line);
             int v = Array.IndexOf(a, "--verify");
             if (v >= 0 && v + 1 < a.Length)
             {
                 AttachConsole(-1);
+                if (line == 0) UseLineOf(a[v + 1]);
                 string message;
                 InstallResult r = Installer.Verify(Path.GetFullPath(a[v + 1]), new InstallProgress(), CancellationToken.None, out message);
                 (r == InstallResult.Installed ? Console.Out : Console.Error).WriteLine(message);
@@ -82,6 +104,8 @@ namespace ReleaseGate
                 else if (a[i] == "--backup-root" && i + 1 < a.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(a[++i]);
                 else if (a[i] == "--no-detect") detect = false;
                 else if (a[i] == "--dry-run") dryRun = true;
+                else if (a[i] == "--line" && i + 1 < a.Length) i++;     // read above, before anything that depends on it
+                else if (a[i] == "--over-2x") Lines.Over2x = true;
                 else if (a[i] == "--accept-modified-retail") acceptModifiedRetail = true;
                 else if (a[i] == "--mods") mods = true;
                 else if (a[i] == "--no-mods") mods = false;
@@ -111,6 +135,7 @@ namespace ReleaseGate
             {
                 AttachConsole(-1);
                 string d = Path.GetFullPath(dest);
+                if (line == 0) UseLineOf(d);
                 if (!File.Exists(Path.Combine(d, Installer.RecordName)))
                 {
                     Console.Error.WriteLine(d + " holds no UCU install.");
@@ -129,6 +154,8 @@ namespace ReleaseGate
                 // The launcher copy in an install (Launcher.FileName), or an installer saved into one: open on that install
                 // and read a release only when the player asks for an update.
                 string home = remote == null && !Installer.HasPackage ? Launcher.InstallBeside() : null;
+                if (line == 0 && home != null) Lines.Use(Launcher.OpeningLine(home));
+                Lines.Over2x = false;   // in the window it is the player's choice on step 2
                 if (remote == null && !Installer.HasPackage && home == null)
                 {
                     if (Installer.ZipNameRunFrom() != null) AskForZip();
@@ -140,6 +167,42 @@ namespace ReleaseGate
             AttachConsole(-1);
             if (Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
             return (int)Headless(retail ?? Gate.FindRetail(), dest, remote, dryRun, mods, official, acceptModifiedRetail);
+        }
+
+        /// <summary>A command about an install works on that install's line, whichever line this build starts on.</summary>
+        static void UseLineOf(string dest)
+        {
+            int there = Lines.Of(Path.GetFullPath(dest));
+            if (there != 0) Lines.Use(there);
+        }
+
+        static int Uninstall(string dest, bool dryRun)
+        {
+            AttachConsole(-1);
+            string refusal = dest == null ? "Give the install folder: --uninstall <folder>." : Uninstaller.Refusal(dest);
+            if (refusal != null)
+            {
+                Console.Error.WriteLine(refusal);
+                return (int)InstallResult.Failed;
+            }
+            Lines.Use(Lines.Two);
+            Uninstaller.Plan plan;
+            try { plan = Uninstaller.Read(dest); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine("That folder can't be read: " + e.Message + " Nothing was removed.");
+                return (int)InstallResult.Failed;
+            }
+            if (dryRun)
+            {
+                Console.Out.WriteLine(Uninstaller.Describe(plan));
+                return 0;
+            }
+            string message;
+            bool done = Uninstaller.Run(plan, new InstallProgress(), out message);
+            (done ? Console.Out : Console.Error).WriteLine(message);
+            if (done && Uninstaller.SelfInside(plan)) Uninstaller.FinishAfterExit(plan, null);
+            return done ? 0 : (int)InstallResult.Failed;
         }
 
         static string ReadArgFile(string path)
@@ -172,7 +235,17 @@ namespace ReleaseGate
         public static void Restart()
         {
             string self = System.Reflection.Assembly.GetExecutingAssembly().Location;
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(self, string.Join(" ", Arguments.Select(Quote))) { UseShellExecute = false }).Dispose();
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(self, string.Join(" ", WithLine(Arguments.ToList()).Select(Quote))) { UseShellExecute = false }).Dispose();
+        }
+
+        /// <summary>Arguments that open on the line this process works on now. A launcher from before --line ignores it.</summary>
+        static List<string> WithLine(List<string> l)
+        {
+            int i = l.IndexOf("--line");
+            if (i >= 0) l.RemoveRange(i, Math.Min(2, l.Count - i));
+            l.Add("--line");
+            l.Add(Lines.Current.ToString());
+            return l;
         }
 
         /// <summary>This run's arguments, with --remote set to the source that was used, quoted for a command line.</summary>
@@ -191,6 +264,7 @@ namespace ReleaseGate
             l.Add("--remote");
             l.Add(source);
             l.Add(HandedFlag);
+            l = WithLine(l);
             return string.Join(" ", l.Select(Quote));
         }
 
@@ -212,7 +286,7 @@ namespace ReleaseGate
         static InstallResult Headless(string retail, string dest, string remote, bool dryRun, bool? mods, HashSet<string> official, bool acceptModifiedRetail)
         {
             // A destination that holds another BATTLETECH game is refused before anything is read online or any server is asked.
-            string foreign = dest == null ? null : Installer.ForeignGame(dest);
+            string foreign = dest == null ? null : Installer.ForeignGame(dest) ?? Lines.Refusal(Path.GetFullPath(dest));
             if (foreign != null)
             {
                 Console.Error.WriteLine(foreign);
@@ -272,6 +346,8 @@ namespace ReleaseGate
                 Console.Error.WriteLine(problem);
                 return InstallResult.Failed;
             }
+            string twos;
+            bool replacing = Lines.Replacing(dest, out twos);       // also true for one that stopped halfway
             string message;
             string linkNote = Installer.LinkNote(c, dest);
             if (linkNote.Length > 0) Console.Out.WriteLine(linkNote);
@@ -321,6 +397,13 @@ namespace ReleaseGate
                 if (o != null) Console.Out.WriteLine(o);
                 string b = SaveBackup.Run();
                 if (b != null) Console.Out.WriteLine(b);
+                if (replacing)
+                {
+                    // The 2.x launcher there would offer 2.x again; it becomes this one, as the window does.
+                    string l = Launcher.PlaceCopy(dest);
+                    if (l != null) Console.Error.WriteLine(l);
+                    LauncherSettings.Forget(Lines.Two, dest);
+                }
             }
             return r;
         }

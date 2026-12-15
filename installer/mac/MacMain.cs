@@ -1,8 +1,7 @@
 // The macOS command-line tool (ucu): the installer of tools/release-gate on a Mac, with no window. The same gate, installer and
 // online fetch as BattleTechUCUSetup.exe, from the same sources, plus what macOS needs (mac/MacPlatform.cs). It reads the
 // player's own BATTLETECH (Steam, macOS) and never writes to it; a Mac unlocks on those game files, as GOG does (Unlock.cs), so
-// there are no access codes, no Steam ticket and nothing secret in an argument, the environment or a log. There is no uninstall
-// command, as in the Windows installer: the player deletes the install folder.
+// there are no access codes, no Steam ticket and nothing secret in an argument, the environment or a log.
 //
 //   ucu install   --dest <folder> [--retail <folder>] [--remote [<source>]]      a new install; resumes one that stopped
 //   ucu update    --dest <folder> [--retail <folder>] [--remote [<source>]]      brings an install made by this tool up to date
@@ -18,6 +17,14 @@
 //                                                                                tool opens when it is started with no arguments
 //                                                                                from "BattleTech UCU Launcher.app", which install,
 //                                                                                update and repair write into the install (MacLauncher.cs)
+//   ucu link      --dest <folder> --pack <folder> [--copy] [--no-saves]          links (or copies) a mod pack's mods into a Unity 7 install
+//   ucu unlink    --dest <folder>                                                takes them out again (PackLinker.cs)
+//   ucu uninstall --dest <folder> [--dry-run]                                    removes a UCU 2.x install (Uninstall.cs): UCU's files go,
+//                                                                                saves and the player's own mods stay; it doesn't ask.
+//                                                                                --dry-run only says what would go and stay
+// --line 2|3 (every command, and ucu launcher): the UCU line to work on, 2.x (Unity 6) or 3.x (Unity 7; Lines.cs). Without it a
+// command works on the line of the install in --dest, and a new install is of the line this build starts on.
+// --over-2x (install, with --line 3): installs 3.x over the 2.x install in --dest, which is replaced. Without it that is refused.
 // --remote reads a release online (default: Remote.DefaultSource, the macOS data repository); with no package beside the tool
 // it is the default. --retail defaults to the Steam library's BATTLETECH, else GOG's BATTLETECH folder in /Applications or
 // ~/Applications (Gate.FindGog). Before the first write of an install or update the
@@ -57,16 +64,20 @@ namespace ReleaseGate
                 Gate.Use(Gate.MacPlatform);
 #endif
                 string dest = null;
+                int want = 0;
                 for (int i = 1; i < real.Length; i++)   // the tests' options apply to every command the window runs (in this process)
                 {
                     if (real[i] == "--dest" && i + 1 < real.Length) dest = Path.GetFullPath(real[++i]);
+                    else if (real[i] == "--line" && i + 1 < real.Length && Lines.Parse(real[i + 1]) != 0) want = Lines.Parse(real[++i]);
                     else if (real[i] == "--unlock-url" && i + 1 < real.Length) Unlock.UrlOverride = real[++i];
                     else if (real[i] == "--steam-root" && i + 1 < real.Length) SaveBackup.SteamRootOverride = Path.GetFullPath(real[++i]);
                     else if (real[i] == "--backup-root" && i + 1 < real.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(real[++i]);
                     else if (real[i] == "--official-mods-source" && i + 1 < real.Length) OfficialMods.Source = SourceArg(real[++i]);
                     else if (real[i] == "--tool-feed" && i + 1 < real.Length) Remote.ToolFeed = real[++i];
-                    else return Fail("Usage: ucu launcher [--dest <folder>]", Usage);
+                    else return Fail("Usage: ucu launcher [--dest <folder>] [--line 2|3]", Usage);
                 }
+                if (want == 0) want = dest != null ? Lines.Of(dest) : Launcher.OpeningLine(MacLauncher.InstallBeside());
+                if (want != 0 && want != Lines.Current) Lines.Use(want);
                 return Window(dest);
             }
             return Command(a);
@@ -95,8 +106,11 @@ namespace ReleaseGate
 #else
             Gate.Use(Gate.MacPlatform);
 #endif
-            string cmd = a.Length > 0 ? a[0] : "", dest = null, retail = null, remote = null;
-            bool dryRun = false, acceptModifiedRetail = false;
+            string cmd = a.Length > 0 ? a[0] : "", dest = null, retail = null, remote = null, pack = null;
+            int line = 0;
+            bool over2x = false;
+            string codeOption = null, codeFile = null;      // 3.x only: 2.x unlocks on the game files alone
+            bool copy = false, saves = true, dryRun = false, acceptModifiedRetail = false;
             bool? mods = null;
             HashSet<string> official = null;
             int first = 1;
@@ -119,6 +133,8 @@ namespace ReleaseGate
                 else if (a[i] == "--retail" && i + 1 < a.Length) retail = a[++i];
                 else if (a[i] == "--remote") remote = i + 1 < a.Length && !a[i + 1].StartsWith("--") ? a[++i] : Remote.DefaultSource;
                 else if (a[i] == "--dry-run") dryRun = true;
+                else if (a[i] == "--line" && i + 1 < a.Length && Lines.Parse(a[i + 1]) != 0) line = Lines.Parse(a[++i]);
+                else if (a[i] == "--over-2x" && cmd == "install") over2x = true;
                 else if (a[i] == "--accept-modified-retail") acceptModifiedRetail = true;
                 else if (a[i] == "--unlock-url" && i + 1 < a.Length) Unlock.UrlOverride = a[++i];
                 else if (a[i] == "--steam-root" && i + 1 < a.Length) SaveBackup.SteamRootOverride = Path.GetFullPath(a[++i]);
@@ -126,16 +142,36 @@ namespace ReleaseGate
                 else if (a[i] == "--official-mods" && i + 1 < a.Length && cmd != "official-mods") official = OfficialIds(a[++i]);
                 else if (a[i] == "--official-mods-source" && i + 1 < a.Length) OfficialMods.Source = SourceArg(a[++i]);
                 else if (a[i] == "--tool-feed" && i + 1 < a.Length) Remote.ToolFeed = a[++i];
-#if UCU_MAC && UCU_UNITY7
-                else if (a[i] == "--code" && i + 1 < a.Length) Unlock.Code = a[++i];
-                else if (a[i] == "--code-file" && i + 1 < a.Length) Unlock.Code = File.ReadAllText(a[++i]).Trim();
-#endif
+                else if (a[i] == "--code" && i + 1 < a.Length) { codeOption = a[i]; Unlock.Code = a[++i]; }
+                else if (a[i] == "--code-file" && i + 1 < a.Length) { codeOption = a[i]; codeFile = a[++i]; }
+                else if (a[i] == "--pack" && i + 1 < a.Length && cmd == "link") pack = a[++i];
+                else if (a[i] == "--copy" && cmd == "link") copy = true;
+                else if (a[i] == "--no-saves" && cmd == "link") saves = false;
                 else return Fail("Unknown option " + a[i] + ".", Usage);
             }
+            // An install's own line, unless the player names one; a new install's is this build's.
+            if (line == 0 && dest != null && (cmd != "install" || Installer.Unfinished(Path.GetFullPath(dest)))) line = Lines.Of(Path.GetFullPath(dest));
+            if (line != 0 && line != Lines.Current) Lines.Use(line);
+            Lines.Over2x = over2x;
+            if (codeOption != null && !Gate.U7) return Fail("Unknown option " + codeOption + ".", Usage);
+            if (codeFile != null) Unlock.Code = File.ReadAllText(codeFile).Trim();
+            if (cmd == "uninstall")
+            {
+                if (dest == null) return Fail("Usage: ucu uninstall --dest <folder> [--dry-run]", Usage);
+                return Uninstall(Path.GetFullPath(dest), dryRun);
+            }
+            if (cmd == "link" || cmd == "unlink")
+            {
+                if (dest == null || cmd == "link" && pack == null) return Fail("Usage: ucu link --dest <folder> --pack <folder> [--copy] [--no-saves], or ucu unlink --dest <folder>", Usage);
+                dest = Path.GetFullPath(dest);
+                if (cmd == "link") PackLinker.Link(dest, pack, copy, saves, Stop);
+                else PackLinker.Unlink(dest);
+                return 0;
+            }
 #if UCU_LINUX
-            if (new[] { "install", "update", "verify", "repair", "mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]], ucu launcher [--dest <folder>], or ucu check-report --retail <folder> --report <file>", Usage);
+            if (new[] { "install", "update", "verify", "repair", "mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]], ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, ucu uninstall --dest <folder>, ucu launcher [--dest <folder>], or ucu check-report --retail <folder> --report <file>", Usage);
 #else
-            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu mods on|off --dest <folder>, or ucu official-mods <id,id,...>|none --dest <folder>", Usage);
+            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu mods on|off --dest <folder>, ucu official-mods <id,id,...>|none --dest <folder>, ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, or ucu uninstall --dest <folder>", Usage);
 #endif
             if (dest == null) return Fail("Give the folder with --dest <folder>.", Usage);
             dest = Path.GetFullPath(dest);
@@ -178,18 +214,16 @@ namespace ReleaseGate
                     if (!Installer.HasRecord(dest)) return Fail(dest + (Installer.Unfinished(dest) ? " holds an install that stopped before it wrote anything down: run install again." : " holds no install made by this tool: run install."), (int)InstallResult.Failed);
                     break;
                 case "install":
-                    if (Installer.HasRecord(dest) && !Installer.Unfinished(dest)) return Fail(dest + " already holds an install: run update, or repair.", (int)InstallResult.Failed);
+                    if (Installer.HasRecord(dest) && !Installer.Unfinished(dest) && Lines.Fits(dest)) return Fail(dest + " already holds an install: run update, or repair.", (int)InstallResult.Failed);
                     break;
             }
-#if UCU_MAC && UCU_UNITY7
-            if (Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
-#endif
+            if (Gate.U7 && Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
+            bool replacing = Lines.Replacing(dest, out _);       // also true for one that stopped halfway
             int r = Install(dest, retail, remote, dryRun, acceptModifiedRetail);
             if (r == 0 && !dryRun)
             {
-#if UCU_MAC && UCU_UNITY7
-                if (Unlock.LastRoute == "code" && !string.IsNullOrEmpty(Unlock.Code)) Unlock.Save(Unlock.Code);
-#endif
+                if (replacing) LauncherSettings.Forget(Lines.Two, dest);
+                if (Gate.U7 && Unlock.LastRoute == "code" && !string.IsNullOrEmpty(Unlock.Code)) Unlock.Save(Unlock.Code);
                 string m = MacMods.Apply(dest, mods ?? Installer.ModsWanted(dest));
                 if (m != null) Console.Out.WriteLine(m);
 #if !UCU_LINUX
@@ -275,8 +309,26 @@ namespace ReleaseGate
             return (int)r;
         }
 
+        static int Uninstall(string dest, bool dryRun)
+        {
+            string refusal = Uninstaller.Refusal(dest);
+            if (refusal != null) return Fail(refusal, (int)InstallResult.Failed);
+            if (Gate.U7) Lines.Use(Lines.Two);
+            Uninstaller.Plan plan;
+            try { plan = Uninstaller.Read(dest); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return Fail("That folder can't be read: " + e.Message + " Nothing was removed.", (int)InstallResult.Failed); }
+            if (dryRun) { Console.Out.WriteLine(Uninstaller.Describe(plan)); return 0; }
+            string message;
+            bool done = Uninstaller.Run(plan, Progress, out message);
+            (done ? Console.Out : Console.Error).WriteLine(message);
+            if (done && Uninstaller.SelfInside(plan)) Uninstaller.FinishAfterExit(plan, null);
+            return done ? 0 : (int)InstallResult.Failed;
+        }
+
         static int Install(string dest, string retail, string remote, bool dryRun, bool acceptModifiedRetail)
         {
+            string notHere = MacLines.NotHere(Lines.Current) ?? Lines.Refusal(dest);      // before any server is asked
+            if (notHere != null) return Fail(notHere, (int)InstallResult.Failed);
             retail = retail ?? Gate.FindRetail();
 #if UCU_LINUX
             if (retail == null) return Fail("The Linux BATTLETECH wasn't found in your Steam libraries. Pass --retail <the folder that holds BattleTech and BattleTech_Data>.", (int)InstallResult.NoRetail);

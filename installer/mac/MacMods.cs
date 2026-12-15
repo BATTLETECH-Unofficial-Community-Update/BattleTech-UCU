@@ -49,7 +49,7 @@ namespace ReleaseGate
                     if (File.Exists(prepSh)) MacPlatform.SetMode(prepSh, true);
                     InstallBundledPaintReader(res, prep);
                     InstallBundledPaintPacks(res, prep);
-                    PreparePaintTargets(dest, res, prep);
+                    PreparePaintTargets(dest, res);
                     if (File.Exists(off)) File.Delete(off);
                     return "Mod support is on: put ModTek's Mods folder in " + Resources + " and start the game with \"" + Launcher
                          + "\" beside BattleTech.app (BattleTech.app on its own starts without mods)." + note;
@@ -78,21 +78,8 @@ namespace ReleaseGate
             {
                 if (on)
                 {
-                    InstallModTek(modTek, Path.Combine(res, "Mods", "ModTek"));
-                    File.Copy(ourConfig, config, true);
-                    File.Copy(Path.Combine(src, Launcher), launcher, true);
-                    MacPlatform.SetMode(launcher, true);
-                    string note = "";
-                    string target = new FileInfo(link).LinkTarget;
-                    if (target == null && !File.Exists(link) && !Directory.Exists(link)) File.CreateSymbolicLink(link, "Data");
-                    else if (target != "Data") note = " " + Resources + "/" + DataLink + " already exists and isn't UCU's link to Data; it was kept.";
-                    string prep = Path.Combine(src, "MechPainterPrep");
-                    string prepSh = Path.Combine(prep, "mech-painter-prep.sh");
-                    if (File.Exists(prepSh)) MacPlatform.SetMode(prepSh, true);
-                    InstallBundledPaintReader(res, prep);
-                    InstallBundledPaintPacks(res, prep);
-                    PreparePaintTargets(dest, res, prep);
-                    if (File.Exists(off)) File.Delete(off);
+                    string note = Place(dest, res);
+                    PreparePaintTargets(dest, res);
                     return "Mod support is on: UCU's ModTek is installed in " + Resources + "/Mods/ModTek; put your mods in that Mods folder and start the game with \""
                          + Launcher + "\" beside BattleTech.app (BattleTech.app on its own starts without mods)." + note;
                 }
@@ -108,10 +95,37 @@ namespace ReleaseGate
             }
         }
 
+        /// <summary>
+        /// What mod support places in a Unity 7 install: UCU's ModTek and the paint mods in root/Mods, the loader's files, and on a Mac
+        /// the launcher and the link to Data. Returns a note for the player, or "". PackLinker runs it after linking a pack.
+        /// </summary>
+        public static string Place(string dest, string root)
+        {
+            string src = Path.Combine(dest, "ModSupport"), prep = Path.Combine(src, "MechPainterPrep"), note = "";
+            InstallModTek(Path.Combine(src, "ModTek"), Path.Combine(root, "Mods", "ModTek"));
+            File.Copy(Path.Combine(src, BattleHingeConfig), Path.Combine(root, BattleHingeConfig), true);
+#if UCU_LINUX
+            File.Copy(Path.Combine(src, "winhttp.dll"), Path.Combine(root, "winhttp.dll"), true);
+#else
+            string launcher = Path.Combine(dest, Launcher), link = Path.Combine(root, DataLink);
+            File.Copy(Path.Combine(src, Launcher), launcher, true);
+            MacPlatform.SetMode(launcher, true);
+            string target = new FileInfo(link).LinkTarget;
+            if (target == null && !File.Exists(link) && !Directory.Exists(link)) File.CreateSymbolicLink(link, "Data");
+            else if (target != "Data") note = " " + Resources + "/" + DataLink + " already exists and isn't UCU's link to Data; it was kept.";
+#endif
+            string prepSh = Path.Combine(prep, "mech-painter-prep.sh");
+            if (File.Exists(prepSh)) MacPlatform.SetMode(prepSh, true);
+            InstallBundledPaintReader(root, prep);
+            InstallBundledPaintPacks(root, prep);
+            File.Delete(Path.Combine(dest, Installer.ModsOffName));
+            return note;
+        }
+
         // Installer.InstallBundledModTekFiles on macOS paths: a player's own config.json is kept, and lib/ holds only this
         // release's files (a stock 4.x ModTek's libraries beside the fork's stop HarmonyX). A linked ModTek (a pack's) is
         // replaced by the link's removal, never through it.
-        // shortcut: a linked pack ModTek's Injectors are not carried over as on Windows; carry them if a Mac pack needs it.
+        // PackLinker carries a linked pack's injectors over.
         static void InstallModTek(string srcDir, string dstDir)
         {
             if (Directory.Exists(dstDir) && new DirectoryInfo(dstDir).LinkTarget != null) Directory.Delete(dstDir);
@@ -128,7 +142,7 @@ namespace ReleaseGate
                     if (!File.Exists(Path.Combine(srcDir, "lib", Path.GetRelativePath(lib, f)))) File.Delete(f);
         }
 
-        const string BundledMarker = ".ucu-bundled";
+        public const string BundledMarker = ".ucu-bundled";
 
         static void InstallBundledPaintReader(string res, string prep)
         {
@@ -165,29 +179,30 @@ namespace ReleaseGate
             }
         }
 
-        static void PreparePaintTargets(string dest, string res, string prep)
+        /// <summary>Runs Mech Painter over the installed mods (root/Mods); null when the release has no tool for this system.</summary>
+        public static System.Diagnostics.ProcessStartInfo PaintCommand(string dest, string root)
         {
-            string tool = Path.Combine(prep, "mech-painter-prep.sh");
-            if (!File.Exists(tool)) return;
-            try
+            string prep = Path.Combine(dest, "ModSupport", "MechPainterPrep"), tool = Path.Combine(prep, "mech-painter-prep.sh");
+            if (!File.Exists(tool)) return null;
+            var psi = new System.Diagnostics.ProcessStartInfo("/bin/bash") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = prep };
+            foreach (string arg in new[]
             {
-                var psi = new System.Diagnostics.ProcessStartInfo("/bin/bash")
-                {
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    WorkingDirectory = prep,
-                };
-                foreach (string arg in new[]
-                {
-                    tool,
-                    "--game", dest,
-                    "--mods", Path.Combine(res, "Mods"),
-                    "--after-link",
-                    "--catalog", Path.Combine(prep, "catalog.json.gz"),
-                    "--output", Path.Combine(res, "MechPainter", "target-map.json"),
-                }) psi.ArgumentList.Add(arg);
-                using (System.Diagnostics.Process.Start(psi)) { }
-            }
+                tool,
+                "--game", dest,
+                "--mods", Path.Combine(root, "Mods"),
+                "--after-link",
+                "--catalog", Path.Combine(prep, "catalog.json.gz"),
+                "--output", Path.Combine(root, "MechPainter", "target-map.json"),
+            }) psi.ArgumentList.Add(arg);
+            return psi;
+        }
+
+        // Not waited on: it takes minutes on a large pack, and turning mod support on shouldn't. The link window waits (PackLinker).
+        static void PreparePaintTargets(string dest, string res)
+        {
+            System.Diagnostics.ProcessStartInfo psi = PaintCommand(dest, res);
+            if (psi == null) return;
+            try { using (System.Diagnostics.Process.Start(psi)) { } }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException) { }
         }
     }

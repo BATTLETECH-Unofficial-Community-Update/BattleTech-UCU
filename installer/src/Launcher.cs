@@ -35,7 +35,15 @@ namespace ReleaseGate
         public bool PackNoSaves;                // leave the pack's saves (BTASaves, ModSaves) out
         public bool CombatSavesEnabled;         // opt in to the UCU combat-save shim for this install
 
-        public static string Folder
+        public int OpenLine;                    // the line the launcher in this line's install opens on (2 or 3); 0: its own
+        readonly bool _u7 = Gate.U7;            // the line these settings belong to; a save after a switch still goes to its own file
+
+        /// <summary>Each line keeps its own settings: BattleTechUCU (2.x) and BattleTechUCU-U7 (3.x).</summary>
+        public static string Folder { get { return FolderFor(Gate.U7); } }
+
+        public static string FolderFor(bool unity7) { return BaseFolder + (unity7 ? "-U7" : ""); }
+
+        static string BaseFolder
         {
 #if UCU_LINUX
             // The XDG config folder (the Linux launcher, mac/MacLauncher.cs and MacWindow.cs).
@@ -43,22 +51,43 @@ namespace ReleaseGate
 #elif UCU_MAC
             // The macOS launcher (mac/MacLauncher.cs): ~/Library/Application Support, where a Mac app keeps its settings.
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "BattleTechUCU"); }
-#elif UCU_UNITY7
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BattleTechUCU-U7"); }
 #else
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BattleTechUCU"); }
 #endif
         }
 
-        public static string FilePath { get { return Path.Combine(Folder, "launcher.ini"); } }
+        const string IniName = "launcher.ini";
 
+        public static string FilePath { get { return Path.Combine(Folder, IniName); } }
+
+        /// <summary>
+        /// This line's settings. A line used for the first time starts from the other line's choices; the install they name is
+        /// taken over only when it is this line's (macOS kept one file for both lines before 3.x's release).
+        /// </summary>
         public static LauncherSettings Load()
+        {
+            string own = FilePath;
+            LauncherSettings s;
+            if (File.Exists(own))
+            {
+                s = Read(own);
+                if (!Lines.Fits(s.Install)) s.Install = "";
+                return s;
+            }
+            s = Read(Path.Combine(FolderFor(!Gate.U7), IniName));
+            if (Lines.Of(s.Install) != Lines.Current) s.Install = "";
+            s.OpenLine = 0;
+            s.CombatSavesEnabled = false;       // a setting of one install, not a preference
+            return s;
+        }
+
+        static LauncherSettings Read(string file)
         {
             var s = new LauncherSettings();
             try
             {
-                if (!File.Exists(FilePath)) return s;
-                foreach (string line in File.ReadAllLines(FilePath))
+                if (!File.Exists(file)) return s;
+                foreach (string line in File.ReadAllLines(file))
                 {
                     int eq = line.IndexOf('=');
                     if (eq <= 0) continue;
@@ -66,6 +95,7 @@ namespace ReleaseGate
                     switch (k)
                     {
                         case "Install": s.Install = v; break;
+                        case "OpenLine": s.OpenLine = Lines.Parse(v); break;
                         case "RetailFolder": s.RetailFolder = v; break;
                         case "OfficialKnown": s.OfficialKnown = v; break;
                         case "OfficialChosen": s.OfficialChosen = v; break;
@@ -107,6 +137,7 @@ namespace ReleaseGate
         {
             var b = new StringBuilder();
             b.Append("Install=").Append(Install).Append("\r\n");
+            if (OpenLine != 0) b.Append("OpenLine=").Append(OpenLine).Append("\r\n");
             b.Append("RetailFolder=").Append(RetailFolder ?? "").Append("\r\n");
             if (OfficialKnown != null)
             {
@@ -118,9 +149,7 @@ namespace ReleaseGate
             b.Append("GraphicsApi=").Append(GraphicsApi).Append("\r\n");
             b.Append("AiThinking=").Append(AiThinking).Append("\r\n");
             b.Append("WeightedHitNumbers=").Append(WeightedHitNumbers ? "true" : "false").Append("\r\n");
-#if !UCU_UNITY7
-            b.Append("Dlss=").Append(Dlss == DlssDlaa ? DlssDlaa : DlssOff).Append("\r\n");
-#endif
+            if (!_u7) b.Append("Dlss=").Append(Dlss == DlssDlaa ? DlssDlaa : DlssOff).Append("\r\n");    // in 3.x it is the game's own option
             b.Append("ExtraArgs=").Append((ExtraArgs ?? "").Replace("\r", " ").Replace("\n", " ")).Append("\r\n");
             b.Append("PackKind=").Append(PackKind).Append("\r\n");
             b.Append("PackFolder=").Append(PackFolder).Append("\r\n");
@@ -129,11 +158,44 @@ namespace ReleaseGate
             b.Append("CombatSavesEnabled=").Append(CombatSavesEnabled ? "1" : "0").Append("\r\n");
             try
             {
-                Directory.CreateDirectory(Folder);
-                File.WriteAllText(FilePath, b.ToString(), new UTF8Encoding(false));
+                Directory.CreateDirectory(FolderFor(_u7));
+                File.WriteAllText(Path.Combine(FolderFor(_u7), IniName), b.ToString(), new UTF8Encoding(false));
                 return null;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return e.Message; }
+        }
+
+        /// <summary>The install a line's launcher last managed, when it is still there and still that line's; else null.</summary>
+        public static string SavedInstall(int line)
+        {
+            string dir = Read(Path.Combine(FolderFor(line == Lines.Three), IniName)).Install;
+            return Launcher.HasInstall(dir) && Lines.Of(dir) == line ? dir : null;
+        }
+
+        /// <summary>The line chosen last in a line's launcher (OpenLine), or 0.</summary>
+        public static int ChosenLine(int line) { return Read(Path.Combine(FolderFor(line == Lines.Three), IniName)).OpenLine; }
+
+        /// <summary>An install that is gone, or that became the other line's: the line's settings no longer name it.</summary>
+        public static void Forget(int line, string dest)
+        {
+            string file = Path.Combine(FolderFor(line == Lines.Three), IniName);
+            if (string.Equals(Read(file).Install.TrimEnd('\\', '/'), dest.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)) SetKey(file, "Install", "");
+        }
+
+        /// <summary>The player switched lines in the launcher of this line's install (home): it opens on that choice next time.</summary>
+        public static void ChooseLine(int home, int open) { SetKey(Path.Combine(FolderFor(home == Lines.Three), IniName), "OpenLine", open == home ? "" : open.ToString()); }
+
+        // One key of a line's file, whichever line the window is on; the rest of the file stays as it is.
+        static void SetKey(string file, string key, string value)
+        {
+            try
+            {
+                if (!File.Exists(file)) return;     // nothing saved for that line yet
+                List<string> all = File.ReadAllLines(file).Where(l => !l.StartsWith(key + "=", StringComparison.Ordinal)).ToList();
+                if (value.Length > 0) all.Insert(0, key + "=" + value);
+                File.WriteAllText(file, string.Join("\r\n", all) + "\r\n", new UTF8Encoding(false));
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
     }
 
@@ -146,16 +208,14 @@ namespace ReleaseGate
         public string LinkedAt;
         public string ModTek;                   // ModTek.dll's file version when linked; null in markers from before it was recorded
         public string[] Skipped = new string[0];
+        public string[] Injectors = new string[0];   // the pack's files in UCU's Mods\ModTek\Injectors
     }
 
     public static class Launcher
     {
         /// <summary>The name the launcher keeps in an install folder: a copy of this exe, outside the install record.</summary>
-#if UCU_UNITY7
-        public const string FileName = "BattleTech UCU Unity 7 Launcher.exe";
-#else
-        public const string FileName = "BattleTech UCU Launcher.exe";
-#endif
+        public static string FileName { get { return FileNameFor(Gate.U7); } }
+        public static string FileNameFor(bool unity7) { return unity7 ? "BattleTech UCU Unity 7 Launcher.exe" : "BattleTech UCU Launcher.exe"; }
         public const string LinkMarker = ".mod-link.json";
         /// <summary>The marker's name before the rename (2026-12-09); link-mods.ps1 moves it to LinkMarker when it runs.</summary>
         public const string LegacyLinkMarker = ".bta-link.json";
@@ -165,8 +225,11 @@ namespace ReleaseGate
         public const string IssuesPage = "https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/new/choose";
         public const string ReleasesPage = "https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases";
 
-        /// <summary>True for a folder this installer filled: BattleTech.exe and the install record.</summary>
-        public static bool IsInstall(string dir)
+        /// <summary>True for an install of the line this launcher shows: a folder this installer filled that isn't the other line's.</summary>
+        public static bool IsInstall(string dir) { return HasInstall(dir) && Lines.Fits(dir); }
+
+        /// <summary>True for a folder this installer filled, of either line: BattleTech.exe and the install record.</summary>
+        public static bool HasInstall(string dir)
         {
 #if UCU_LINUX
             try { return !string.IsNullOrEmpty(dir) && Directory.Exists(Path.Combine(dir, "BattleTech_Data")) && File.Exists(Path.Combine(dir, Installer.RecordName)); }
@@ -178,11 +241,23 @@ namespace ReleaseGate
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException) { return false; }
         }
 
-        /// <summary>The install this exe sits in (the launcher copy, or an installer saved into the folder), or null.</summary>
+        /// <summary>The install of either line this exe sits in (the launcher copy, or an installer saved into the folder), or null.</summary>
         public static string InstallBeside()
         {
             string dir = Installer.PackageFolder.TrimEnd('\\');
-            return IsInstall(dir) ? dir : null;
+            return HasInstall(dir) ? dir : null;
+        }
+
+        /// <summary>
+        /// The line to open on: the one the player chose last in this install's launcher (home) while that line still has an
+        /// install, else home's own; with no home, the line this build starts on.
+        /// </summary>
+        public static int OpeningLine(string home)
+        {
+            int own = home == null ? 0 : Lines.Of(home);
+            if (own == 0) return Lines.Current;
+            int want = LauncherSettings.ChosenLine(own);
+            return want != 0 && want != own && LauncherSettings.SavedInstall(want) != null ? want : own;
         }
 
         /// <summary>The installed port version (for example 2.1.4-2B), or null when it can't be read. Reads resources.assets, so call it off the UI thread.</summary>
@@ -254,27 +329,19 @@ namespace ReleaseGate
         public static string GameArguments(LauncherSettings s)
         {
             var l = new List<string>();
-#if UCU_UNITY7
-            // The Windows player ships DirectX 11 and 12 shaders. A -force-d3d11 kept in Extra launch options from before the setting still wins.
             string extra = (s.ExtraArgs ?? "").Trim();
-            if (extra.IndexOf("-force-d3d11", StringComparison.OrdinalIgnoreCase) < 0)
+            // The 2.x build itself ships on D3D11 with graphics jobs off; the launcher's default starts D3D12 with split jobs (the maintainer,
+            // 2026-11-30). 3.x ships both APIs' shaders; a -force-d3d11 kept in its Extra launch options from before the setting still wins.
+            if (!Gate.U7 || extra.IndexOf("-force-d3d11", StringComparison.OrdinalIgnoreCase) < 0)
                 l.Add(s.GraphicsApi == LauncherSettings.D3D11 ? "-force-d3d11" : "-force-d3d12 -force-gfx-jobs split");
-            // The game reads ai-thinking=20 or 30 (patch 226); anything else is 20 there.
-            l.Add("-ai-thinking=" + (s.AiThinking == 20 ? 20 : 30));
-            // The game reads use-weighted-hit-numbers=true or false (patch 255); anything else is true there.
-            l.Add("-use-weighted-hit-numbers=" + (s.WeightedHitNumbers ? "true" : "false"));
-            if (extra.Length > 0) l.Add(extra);
-#else
-            // The build itself ships on D3D11 with graphics jobs off; the launcher's default starts D3D12 with split jobs (the maintainer, 2026-11-30).
-            l.Add(s.GraphicsApi == LauncherSettings.D3D11 ? "-force-d3d11" : "-force-d3d12 -force-gfx-jobs split");
             // The game reads ai-thinking=20 or 30 (BattleTech-Unity6 patch 226); anything else is 20 there.
             l.Add("-ai-thinking=" + (s.AiThinking == 20 ? 20 : 30));
             // The game reads use-weighted-hit-numbers=true or false (BattleTech-Unity6 patch 255); anything else is true there.
             l.Add("-use-weighted-hit-numbers=" + (s.WeightedHitNumbers ? "true" : "false"));
             // The game reads dlss=dlaa (BattleTech-Unity6 patch 246) and falls back to its own TAA wherever DLSS can't run.
-            if (s.Dlss == LauncherSettings.DlssDlaa) l.Add("-dlss=dlaa");
-            if (!string.IsNullOrWhiteSpace(s.ExtraArgs)) l.Add(s.ExtraArgs.Trim());
-#endif
+            // 3.x has it as its own Video > Upscaling option instead.
+            if (!Gate.U7 && s.Dlss == LauncherSettings.DlssDlaa) l.Add("-dlss=dlaa");
+            if (extra.Length > 0) l.Add(extra);
             return string.Join(" ", l);
         }
 
@@ -323,14 +390,18 @@ namespace ReleaseGate
         /// <summary>
         /// The pack's mods folder: folder\Mods for a pack install, or the folder itself when it is a Mods folder (a pack kept
         /// beside retail's own, such as BATTLETECH\Mods_HyadesRim). Null when neither holds ModTek v4. What link-mods.ps1
-        /// accepts (Pack-Mods).
+        /// accepts (Pack-Mods). On a Mac an install's Mods is inside BattleTech.app.
         /// </summary>
         public static string PackMods(string folder)
         {
             try
             {
                 if (string.IsNullOrEmpty(folder)) return null;
+#if UCU_MAC
+                foreach (string m in new[] { Path.Combine(folder, "BattleTech.app", "Contents", "Resources", "Mods"), Path.Combine(folder, "Mods"), folder })
+#else
                 foreach (string m in new[] { Path.Combine(folder, "Mods"), folder })
+#endif
                     if (File.Exists(Path.Combine(m, "ModTek", "lib", "ModTek.Preloader.dll"))) return m;
             }
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException) { }
@@ -385,11 +456,15 @@ namespace ReleaseGate
                 l.Junction = d.TryGetValue("junction", out v) && true.Equals(v);
                 l.Saves = !d.TryGetValue("saves", out v) || !false.Equals(v);
                 if (d.TryGetValue("modtek", out v)) l.ModTek = v as string;
-                if (d.TryGetValue("skipped", out v)) l.Skipped = v is object[] ? ((object[])v).OfType<string>().ToArray() : v is string ? new[] { (string)v } : new string[0];   // ConvertTo-Json writes one skipped mod as a string
+                if (d.TryGetValue("skipped", out v)) l.Skipped = Strings(v);
+                if (d.TryGetValue("injectors", out v)) l.Injectors = Strings(v);
                 return l;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is InvalidOperationException) { return new PackLink(); }
         }
+
+        // ConvertTo-Json writes a list of one as a string.
+        static string[] Strings(object v) { return v is object[] ? ((object[])v).OfType<string>().ToArray() : v is string ? new[] { (string)v } : new string[0]; }
 
         /// <summary>True when the install's ModSupport folder holds what link-mods.ps1 places: the loader (winhttp.dll) and its
         /// config, Doorstop's (Unity 6, and Unity 7 up to 3.0.0-16A) or BattleHinge's (Unity 7).</summary>
@@ -493,15 +568,16 @@ namespace ReleaseGate
         static string Ps(string s) { return "'" + s.Replace("'", "''") + "'"; }
 
         /// <summary>
-        /// Runs this exe's link-mods.ps1 on the install in its own console window, which stays open on its result until Enter. An empty
-        /// pack lets the script search for BTA. The script makes every check itself (game running, NTFS, free space, a Mods
-        /// folder it didn't make).
+        /// The command that runs this exe's link-mods.ps1 on the install, for LinkForm. An empty pack lets the script search for BTA.
+        /// The script makes every check itself (game running, NTFS, free space, a Mods folder it didn't make).
         /// </summary>
-        public static Process RunLink(string dest, string pack, bool copy, bool noSaves, bool unlink, string packName = null)
+        public static ProcessStartInfo LinkCommand(string dest, string pack, bool copy, bool noSaves, bool unlink, string packName = null)
         {
             Installer.WritePlacedModsIndex(dest);
             string script = WriteLinkScript();
-            var cmd = new StringBuilder("& ").Append(Ps(script)).Append(" -Ucu ").Append(Ps(dest.TrimEnd('\\')));
+            // UTF-8 for the pipe LinkForm reads: the console's own code page can't carry every folder name.
+            const string before = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; & ", after = "; exit $LASTEXITCODE", options = "-NoProfile -NonInteractive";
+            var cmd = new StringBuilder(before).Append(Ps(script)).Append(" -Ucu ").Append(Ps(dest.TrimEnd('\\')));
             if (unlink) cmd.Append(" -Unlink");
             else
             {
@@ -512,13 +588,9 @@ namespace ReleaseGate
                 if (noSaves) cmd.Append(" -NoSaves");
                 if (!string.IsNullOrEmpty(packName)) cmd.Append(" -PackName ").Append(Ps(packName));
             }
-            cmd.Append("; $code = $LASTEXITCODE; Write-Host ''; Read-Host 'Press Enter to close this window' | Out-Null; exit $code");
+            cmd.Append(after);
             string ps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe");
-            return Process.Start(new ProcessStartInfo(ps, "-NoProfile -ExecutionPolicy Bypass -Command \"" + cmd.ToString().Replace("\"", "\\\"") + "\"")
-            {
-                WorkingDirectory = dest,
-                UseShellExecute = false,
-            });
+            return new ProcessStartInfo(ps, options + " -ExecutionPolicy Bypass -Command \"" + cmd.ToString().Replace("\"", "\\\"") + "\"") { WorkingDirectory = dest, UseShellExecute = false };
         }
 
         // ---- the launcher copy and shortcuts ----
@@ -532,7 +604,17 @@ namespace ReleaseGate
         /// </summary>
         public static string PlaceCopy(string dest)
         {
-            string self = Assembly.GetExecutingAssembly().Location, target = CopyPath(dest);
+            string problem = PlaceCopy(dest, CopyPath(dest));
+            // 3.x installed over 2.x: the 2.x launcher there becomes this one too, so shortcuts to it keep working and an old one
+            // can't put 2.x back over the install.
+            string other = Path.Combine(dest, FileNameFor(!Gate.U7));
+            if (File.Exists(other)) problem = problem ?? PlaceCopy(dest, other);
+            return problem;
+        }
+
+        static string PlaceCopy(string dest, string target)
+        {
+            string self = Assembly.GetExecutingAssembly().Location;
             try
             {
                 if (string.Equals(Path.GetFullPath(self), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)) return null;
@@ -576,7 +658,7 @@ namespace ReleaseGate
             }
         }
 
-        static bool Same(string a, string b)
+        internal static bool Same(string a, string b)
         {
             var fa = new FileInfo(a);
             var fb = new FileInfo(b);
@@ -610,6 +692,28 @@ namespace ReleaseGate
             {
                 return "The shortcut couldn't be made: " + (e.InnerException ?? e).Message;
             }
+        }
+
+        /// <summary>The name of a shortcut to a line's launcher, without .lnk.</summary>
+        public static string ShortcutNameFor(bool unity7) { return unity7 ? "BattleTech UCU (Unity 7)" : "BattleTech UCU"; }
+
+        /// <summary>What a .lnk file starts, or null when it can't be read.</summary>
+        public static string ShortcutTarget(string lnk)
+        {
+            try
+            {
+                Type t = Type.GetTypeFromProgID("WScript.Shell");
+                if (t == null || !File.Exists(lnk)) return null;
+                object shell = Activator.CreateInstance(t);
+                try
+                {
+                    object link = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnk });
+                    try { return link.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, link, null) as string; }
+                    finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(link); }
+                }
+                finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell); }
+            }
+            catch (Exception e) when (e is TargetInvocationException || e is System.Runtime.InteropServices.COMException || e is UnauthorizedAccessException || e is IOException) { return null; }
         }
 
         // ---- folders ----

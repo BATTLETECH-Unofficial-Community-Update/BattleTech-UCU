@@ -20,7 +20,7 @@ namespace ReleaseGate
     static class MacLauncher
     {
         public const string BundleName = "BattleTech UCU Launcher.app";
-        public const string ShortcutName = "BattleTech UCU";
+        public static string ShortcutName { get { return ReleaseGate.Launcher.ShortcutNameFor(Gate.U7); } }
         const string Exe = "ucu";
 
         /// <summary>This tool's own file (a single-file app has no assembly location).</summary>
@@ -46,13 +46,13 @@ namespace ReleaseGate
         /// again, and macOS may run a download from a read-only copy.</summary>
         public static bool InInstalledLauncher { get { return InBundle && Path.GetFileName(OwnApp) == BundleName && InstallBeside() != null; } }
 
-        /// <summary>The install a launcher bundle sits in (the folder holding the .app), or null.</summary>
+        /// <summary>The install of either line a launcher bundle sits in (the folder holding the .app), or null.</summary>
         public static string InstallBeside()
         {
             if (!InBundle) return null;
             string app = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(Self)));
             string dir = Path.GetDirectoryName(app);
-            return Launcher.IsInstall(dir) ? dir : null;
+            return Launcher.HasInstall(dir) ? dir : null;
         }
 
         public static string BundlePath(string dest) { return Path.Combine(dest, BundleName); }
@@ -183,6 +183,8 @@ namespace ReleaseGate
             string exe = OwnApp != null ? Path.Combine(OwnApp, "Contents", "MacOS", Exe) : Self;
             var p = new ProcessStartInfo(exe) { UseShellExecute = false };
             p.ArgumentList.Add("launcher");
+            p.ArgumentList.Add("--line");
+            p.ArgumentList.Add(Lines.Current.ToString());
             if (dest != null) { p.ArgumentList.Add("--dest"); p.ArgumentList.Add(dest); }
             Process.Start(p)?.Dispose();
         }
@@ -206,8 +208,9 @@ namespace ReleaseGate
             string game = Path.GetFullPath(Path.Combine(dest, "BattleTech"));   // this install's own player, not the tool or another copy
             foreach (Process p in Process.GetProcesses())
             {
-                try { if (p.MainModule?.FileName == game) return true; }
-                catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is InvalidOperationException || e is NotSupportedException) { }
+                // Under Proton the process is Wine's and its command line names the game by its Windows path, ending in BattleTech.exe.
+                try { if (p.MainModule?.FileName == game || File.ReadAllText("/proc/" + p.Id + "/cmdline").Split('\0')[0].EndsWith("BattleTech.exe", StringComparison.OrdinalIgnoreCase)) return true; }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is InvalidOperationException || e is NotSupportedException || e is IOException || e is UnauthorizedAccessException) { }
                 finally { p.Dispose(); }
             }
             return false;
@@ -333,10 +336,13 @@ namespace ReleaseGate
 
         public static string ModsFolder(string dest) { return dest == null ? null : Path.Combine(dest, "BattleTech.app", "Contents", "Resources", "Mods"); }
 
-        public static string DefaultDest(string retail)
+        /// <summary>Beside the player's BATTLETECH: BATTLETECH-UCU for 2.x, BATTLETECH-UCU-U7 for 3.x, as on Windows.</summary>
+        public static string DefaultDest(string retail) { return DefaultDestFor(retail, Gate.U7); }
+
+        public static string DefaultDestFor(string retail, bool unity7)
         {
             string parent = Path.GetDirectoryName(retail.TrimEnd('/')) ?? retail;
-            return Path.Combine(parent, "BATTLETECH-UCU");
+            return Path.Combine(parent, unity7 ? "BATTLETECH-UCU-U7" : "BATTLETECH-UCU");
         }
 
         /// <summary>Copies text to the clipboard (pbcopy). False when it couldn't.</summary>

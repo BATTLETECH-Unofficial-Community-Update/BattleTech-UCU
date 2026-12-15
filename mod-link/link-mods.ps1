@@ -41,6 +41,7 @@
 .PARAMETER Unlink    Remove what this script added. Saves are kept. Junctions are removed as links: what they point to,
                      the BTA install, is never touched.
 .PARAMETER PackName  Display name of the mod pack for messages (defaults to BTA).
+.PARAMETER PaintTool Run this in place of the install's MechPainterPrep.exe, with the same arguments (UCU's test harness).
 #>
 [CmdletBinding()]
 param(
@@ -51,7 +52,8 @@ param(
     [switch]$Copy,
     [switch]$Junction,
     [switch]$Unlink,
-    [string]$PackName
+    [string]$PackName,
+    [string]$PaintTool
 )
 $ErrorActionPreference = 'Stop'
 if ($Copy -and $Junction) { Write-Host "`nERROR: -Copy and -Junction are opposites; pass one." -ForegroundColor Red; exit 1 }
@@ -82,6 +84,15 @@ $WinhttpSha256 = '0F39399EBA05DEA9419781187AE2A6B0555AFCDF1859F1319B6213BE772901
 
 function Fail($m) { Write-Host "`nERROR: $m" -ForegroundColor Red; exit 1 }
 function Say($m) { Write-Host $m }
+# The launcher's link window sets UCU_PROGRESS=1 and reads these lines (tools/release-gate/src/LinkProgress.cs). It has no
+# console to answer a question in. MechPainterPrep.exe inherits the variable and reports its own.
+$Progress = $env:UCU_PROGRESS -eq '1'
+$progressClock = [Diagnostics.Stopwatch]::StartNew()
+function Step($stage, $done, $total, $text) {
+    if (-not $Progress -or ($done -gt 0 -and $done -lt $total -and $progressClock.ElapsedMilliseconds -lt 100)) { return }
+    $progressClock.Restart()
+    Write-Host "##ucu|$stage|$done|$total|$text"
+}
 
 function Pick-Folder($title) {
     Add-Type -AssemblyName System.Windows.Forms
@@ -126,6 +137,10 @@ function Resolve-Folder($given, $found, $what, $test, $hint) {
     }
     $found = @($found | Select-Object -Unique)
     if ($found.Count -eq 1) { Say "Found $what at $($found[0])"; return $found[0] }
+    if ($Progress) {
+        if ($found.Count -gt 1) { Fail "Found more than one folder that could be $what. Choose one in the launcher: $($found -join '; ')" }
+        Fail "Couldn't find $what. Choose its folder in the launcher. $hint"
+    }
     if ($found.Count -gt 1) {
         for ($i = 0; $i -lt $found.Count; $i++) { Say "  [$($i + 1)] $($found[$i])" }
         $n = Read-Host "Which one is $what? Number, or Enter to browse"
@@ -142,10 +157,24 @@ function Folder-Bytes($p) {
     if ($s) { $s } else { 0 }
 }
 
+# One robocopy run. With progress on it lists each file it copies with its size (/BYTES /NC) and the bar follows the bytes in
+# $script:copied out of $script:copyTotal, across every copy of a stage. Leaves robocopy's exit code in $LASTEXITCODE.
+$script:copyStage = 'mods'; $script:copied = 0; $script:copyTotal = 0
+function Copy-Tree($src, $dst, $options) {
+    if (-not $Progress) { $null = & robocopy $src $dst @options /XJ /MT:16 /R:1 /W:1 /NFL /NDL /NJH /NJS /NP; return }
+    $name = Split-Path $src -Leaf
+    & robocopy $src $dst @options /XJ /MT:16 /R:1 /W:1 /NC /BYTES /NDL /NJH /NJS /NP | ForEach-Object {
+        if ($_ -match '^\s*(\d+)\s+\S') {
+            $script:copied = [Math]::Min($script:copied + [long]$Matches[1], $script:copyTotal)
+            Step $script:copyStage $script:copied $script:copyTotal "Copying $name"
+        }
+    }
+}
+
 # robocopy exit codes 0-7 are success, 8 and up are failures. /XJ: never follow a junction, so a copy can't write
 # through a link into the BTA install.
 function Robo($src, $dst, $extra) {
-    $null = & robocopy $src $dst /E /XJ /MT:16 /R:1 /W:1 /NFL /NDL /NJH /NJS /NP @extra
+    Copy-Tree $src $dst (@('/E') + $extra)
     if ($LASTEXITCODE -ge 8) { Fail "Copying $src failed (robocopy exit $LASTEXITCODE)." }
 }
 
@@ -192,6 +221,7 @@ if (-not $Ucu) {
 $Ucu = Resolve-Folder $Ucu $ucuFound 'your BattleTech UCU install' ${function:Is-Ucu} 'It holds BattleTech.exe and .btu6-install.tsv; run the UCU installer first.'
 $Ucu = $Ucu.TrimEnd('\')
 
+Step 'check' 0 0 'Checking both installs'
 if (Game-Running $Ucu) { Fail 'BattleTech UCU is running. Close it and run this again.' }
 $markerPath = Join-Path $Ucu $Marker
 $legacyPath = Join-Path $Ucu $LegacyMarker
@@ -201,7 +231,7 @@ $linked = Test-Path $markerPath
 $Payload = Join-Path $Ucu 'ModSupport'
 $CoreClr = Test-Path -LiteralPath (Join-Path $Payload 'ModTek\lib\ModTek.Preloader.dll')
 # The Mods folders that are UCU's own, never the pack's: kept on a link, -Copy and -Unlink, and never "someone else's".
-$ucuOwn = @($OfficialDir)
+$ucuOwn = @($OfficialDir, '.modoptions')   # .modoptions: the launcher's and Mod Options' default settings (ModOptionsCore.cs)
 if ($CoreClr) { $ucuOwn += 'ModTek' }
 $indexPath = Join-Path $Ucu $PlacedIndex
 if (Test-Path -LiteralPath $indexPath) { $ucuOwn += @(Get-Content -LiteralPath $indexPath | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '[\\/]' }) }
@@ -220,6 +250,7 @@ if ($linked) {
 # --- unlink ---
 if ($Unlink) {
     if (-not $linked) { Fail "Nothing to remove: $Ucu was not linked by this script." }
+    Step 'mods' 0 0 'Removing the pack''s mods'
     if ($CoreClr) {
         $ucuInj = Join-Path $Ucu 'Mods\ModTek\Injectors'
         try { foreach ($f in @((Get-Content $markerPath -Raw | ConvertFrom-Json).injectors)) { if ($f) { Remove-Item -LiteralPath (Join-Path $ucuInj $f) -Force -ErrorAction SilentlyContinue } } } catch { }
@@ -316,9 +347,11 @@ if ($Junction) {
     }
     $need = 0
 } else {
+    Step 'check' 0 0 'Measuring the pack'
     $need = Folder-Bytes $btaMods
     if ($btaRoot) { $need += ($CopyDirs | Where-Object { $_ -ne 'Mods' } | ForEach-Object { Folder-Bytes (Join-Path $btaRoot $_) } | Measure-Object -Sum).Sum }
 }
+$modBytes = $need
 if (-not $NoSaves -and $btaRoot) { $need += ($SaveDirs | ForEach-Object { Folder-Bytes (Join-Path $btaRoot $_) } | Measure-Object -Sum).Sum }
 $free = (New-Object System.IO.DriveInfo ([IO.Path]::GetPathRoot($Ucu))).AvailableFreeSpace
 if ($free -lt $need * 1.05) { Fail ('Needs {0:N1} GiB free on {1}, has {2:N1} GiB.' -f ($need / 1GB), [IO.Path]::GetPathRoot($Ucu), ($free / 1GB)) }
@@ -341,7 +374,11 @@ if ($Junction) {
     $null = New-Item -ItemType Directory -Force $ucuMods
     $want = @{}
     $linkedN = 0; $kept = @()
-    foreach ($e in Get-ChildItem -LiteralPath $btaMods -Force) {
+    $entries = @(Get-ChildItem -LiteralPath $btaMods -Force)
+    $entryN = 0
+    foreach ($e in $entries) {
+        Step 'mods' $entryN $entries.Count $e.Name
+        $entryN++
         if ($CacheDirs -contains $e.Name -or $Skip -contains $e.Name -or $ucuOwn -contains $e.Name) { continue }
         $want[$e.Name] = $true
         $dst = Join-Path $ucuMods $e.Name
@@ -386,7 +423,9 @@ if ($Junction) {
         foreach ($d in 'Mods_sfx', 'Music') { $p = Join-Path $Ucu $d; if (Is-Link $p) { Remove-Link $p } }
         Say 'Copying Mods ...'
         $null = New-Item -ItemType Directory -Force $ucuMods
-        $null = & robocopy $btaMods $ucuMods /MIR /XJ /XD @skipDirs /MT:16 /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
+        $script:copyTotal = $modBytes
+        Step 'mods' 0 $modBytes 'Copying Mods'
+        Copy-Tree $btaMods $ucuMods (@('/MIR', '/XD') + $skipDirs)
         if ($LASTEXITCODE -ge 8) { Fail "Copying Mods failed (robocopy exit $LASTEXITCODE)." }
     }
     foreach ($d in 'Mods_sfx', 'Music') {
@@ -394,6 +433,8 @@ if ($Junction) {
     }
 }
 $carried = @()
+Step 'modtek' 0 0 'Setting up ModTek'
+$script:copyStage = 'modtek'; $script:copied = 0; $script:copyTotal = 0
 if ($CoreClr) {
     # UCU's ModTek: a link left by an earlier (Unity 6) run points at the pack's Mono ModTek; replace it with the bundled one.
     $ucuModTek = Join-Path $ucuMods 'ModTek'
@@ -445,6 +486,8 @@ if ($CoreClr) {
     if ($disabledInj) { Say ("Left out (their mods are off in UCU's mod policy): " + ($disabledInj -join ', ')) }
 }
 if (-not $NoSaves -and $btaRoot) {
+    $script:copyStage = 'saves'; $script:copied = 0; $script:copyTotal = $need - $modBytes
+    Step 'saves' 0 $script:copyTotal 'Copying saves'
     # /XO: a file newer in UCU than in BTA is a save made since the last run, so it is never replaced.
     foreach ($d in $SaveDirs) { if (Test-Path (Join-Path $btaRoot $d)) { Say "Copying $d ..."; Robo (Join-Path $btaRoot $d) (Join-Path $Ucu $d) @('/XO') } }
 }
@@ -467,10 +510,12 @@ $modtek = if (-not $CoreClr -and (Test-Path -LiteralPath $modtekDll)) { (Get-Ite
 
 # Link completed successfully. Use the active Mods directory, before ModTek rebuilds its cache.
 $paintSupport = Join-Path $Ucu 'ModSupport\MechPainterPrep'
-$paintTool = Join-Path $paintSupport 'MechPainterPrep.exe'
-if (Test-Path -LiteralPath $paintTool -PathType Leaf) {
+$paintExe = Join-Path $paintSupport 'MechPainterPrep.exe'
+if (-not $PaintTool) { $PaintTool = $paintExe }
+if (Test-Path -LiteralPath $paintExe -PathType Leaf) {
     $paintOutput = Join-Path $Ucu 'MechPainter\target-map.json'
     Say 'Preparing mech paint mappings for the linked modpack ...'
+    Step 'paint' 0 0 'Starting Mech Painter'
     try {
         $paintLoader = Join-Path $paintSupport 'MechPaintProof'
         $activeLoader = Join-Path $ucuMods 'MechPaintProof'
@@ -493,13 +538,14 @@ if (Test-Path -LiteralPath $paintTool -PathType Leaf) {
                 }
             }
         }
-        & $paintTool --game $Ucu --mods $ucuMods --after-link --catalog (Join-Path $paintSupport 'catalog.json.gz') --output $paintOutput
+        & $PaintTool --game $Ucu --mods $ucuMods --after-link --catalog (Join-Path $paintSupport 'catalog.json.gz') --output $paintOutput
         if ($LASTEXITCODE -ne 0) { Say "Mech Painter Prep exited with $LASTEXITCODE. The modpack link succeeded." }
     } catch {
         Say "Mech Painter Prep failed: $_. The modpack link succeeded."
     }
 }
 
+Step 'done' 1 1 'Done'
 Say "`nDone. Start BattleTech UCU as usual. The first start builds ModTek's cache and is slow; later starts are quicker."
 if ($CoreClr) { Say "If the game opens without mods, read UcuCoreClrBootstrap.log and Mods\.modtek\ModTekPreloader.log in $Ucu ." }
 else { Say "If the game opens without mods, read BattleTechPortBootstrap.log in $Ucu : a good run ends with 'done|retargeted=5'." }

@@ -44,6 +44,7 @@ public static class Win {
     public static string Class(IntPtr h) { var sb = new StringBuilder(256); GetClassName(h, sb, 256); return sb.ToString(); }
     public static bool Visible(IntPtr h) { return IsWindowVisible(h); }
     public static void SetText(IntPtr h, string s) { SendMessage(h, 0x0C, IntPtr.Zero, s); }
+    public static void Tab(IntPtr h, int i) { PostMessage(h, 0x1330, (IntPtr)i, IntPtr.Zero); }   // TCM_SETCURFOCUS: selects the page as a click does
     public static void Click(IntPtr h) { PostMessage(h, 0xF5, IntPtr.Zero, IntPtr.Zero); }
     public static void Shot(IntPtr h, string path) {
         RECT r; GetWindowRect(h, out r);

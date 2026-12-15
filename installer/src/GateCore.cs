@@ -80,8 +80,20 @@ namespace ReleaseGate
         public const string U7MacVaultName = "package-mac-u7.vault";
         /// <summary>Unity 7 CoreCLR Windows preview packages keep their own vault name so already-shipped Unity 6 launchers never see them.</summary>
         public const string U7VaultName = "package-u7.vault";
+        public const string U6VaultName = "package.vault";
+        /// <summary>
+        /// The UCU line this process works on: 3.x (Unity 7, CoreCLR) when true, 2.x (Unity 6, Mono) when false. One launcher
+        /// manages both, so it is a value, not a build: a build only sets the line it starts on (UCU_UNITY7, and Linux, where only 3.x is native).
+        /// Lines.Use switches it; the release tools never do, and name the line they pack themselves.
+        /// </summary>
+        public static bool U7 =
+#if UCU_UNITY7 || UCU_LINUX
+            true;
+#else
+            false;
+#endif
 #if UCU_MAC
-        public static string VaultName = "package.vault";
+        public static string VaultName = U6VaultName;
         /// <summary>The platform string of a macOS Steam package (vault BTU6GAM4). A Windows package has none.</summary>
         public const string MacPlatform = "mac-steam";
 #if UCU_LINUX
@@ -95,17 +107,15 @@ namespace ReleaseGate
         {
             Platform = platform;
 #if UCU_LINUX
-            VaultName = platform == null ? "package.vault" : "package-linux.vault";
-            PublicManifest.FileName = platform == null ? "ucu-manifest.tsv" : "ucu-manifest-linux.tsv";
-            PublicManifest.GogFileName = platform == null ? "ucu-manifest-gog.tsv" : "ucu-manifest-linux-gog.tsv";
-#elif UCU_UNITY7
-            VaultName = platform == null ? U7VaultName : U7MacVaultName;
-            PublicManifest.FileName = platform == null ? PublicManifest.U7FileName : PublicManifest.U7MacFileName;
-            PublicManifest.GogFileName = platform == null ? PublicManifest.U7GogFileName : PublicManifest.U7MacGogFileName;
+            // 2.x has no native Linux player: a 2.x install there is the Windows one (under Proton), with the Windows names.
+            bool windows = platform == null || !U7;
+            VaultName = windows ? U6VaultName : "package-linux.vault";
+            PublicManifest.FileName = windows ? PublicManifest.U6FileName : PublicManifest.LinuxFileName;
+            PublicManifest.GogFileName = windows ? PublicManifest.U6GogFileName : PublicManifest.LinuxGogFileName;
 #else
-            VaultName = platform == null ? "package.vault" : MacVaultName;
-            PublicManifest.FileName = platform == null ? "ucu-manifest.tsv" : "ucu-manifest-mac.tsv";
-            PublicManifest.GogFileName = platform == null ? "ucu-manifest-gog.tsv" : "ucu-manifest-mac-gog.tsv";
+            VaultName = VaultNameFor(U7);
+            PublicManifest.FileName = PublicManifest.FileNameForUnity7(U7);
+            PublicManifest.GogFileName = PublicManifest.GogFileNameForUnity7(U7);
 #endif
         }
 
@@ -120,17 +130,15 @@ namespace ReleaseGate
         {
             return platform == null ? RetailOk : RetailOk + "|" + platform;
         }
-#elif UCU_UNITY7
-        public const string VaultName = "package-u7.vault";
 #else
-        public const string VaultName = "package.vault";
+        public static string VaultName { get { return U7 ? U7VaultName : U6VaultName; } }
 #endif
         public static string VaultNameFor(bool unity7)
         {
 #if UCU_MAC
             if (Platform != null) return unity7 ? U7MacVaultName : MacVaultName;
 #endif
-            return unity7 ? U7VaultName : VaultName;
+            return unity7 ? U7VaultName : U6VaultName;
         }
         public static bool IsU7Package(string dir)
         {

@@ -437,6 +437,10 @@ namespace ReleaseGate
             {
                 string rel = Rel(retail, f);
                 if (rel.StartsWith("DumpBox/", StringComparison.OrdinalIgnoreCase)) continue;
+                // Steam's depot has no ModSupport/ or Mods/ (GitHub issue 101: a packaging retail folder with ModTek in it made
+                // 3.0.0-16A and 17A mark three ModTek files retail, and a clean install then failed to find them). A modded
+                // retail folder must not turn a mod loader file into a retail copy, so neither folder is ever indexed.
+                if (rel.StartsWith("ModSupport/", StringComparison.OrdinalIgnoreCase) || rel.StartsWith("Mods/", StringComparison.OrdinalIgnoreCase)) continue;
                 string k = Path.GetFileName(f) + "|" + new FileInfo(f).Length;
                 List<string> l;
                 if (!index.TryGetValue(k, out l)) index[k] = l = new List<string>();

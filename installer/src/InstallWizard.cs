@@ -78,6 +78,7 @@ namespace ReleaseGate
             // 2: where to install, and with which options.
             p = _pages[1] = StepPage();
             Span(p, StepHeading("Choose where and how to install"));
+            Span(p, BuildPlace());
             AddRow(p, "Install to", _dest, _browseDest, _destNote);
             Span(p, _mods);
             var official = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 8), WrapContents = true };
@@ -171,6 +172,7 @@ namespace ReleaseGate
             _installed = false;
             _repair = null;
             _noPack.Checked = true;
+            _placeBeside.Checked = true;
             ShowStep(Step.Confirm);
             if (!Installer.HasPackage && Installer.Remote == null) { if (!_opening) OpenRemote(_source); }
             else QueueCheck();
@@ -208,6 +210,7 @@ namespace ReleaseGate
                 _stepLabels[i].ForeColor = now ? SystemColors.ControlText : done ? Good : SystemColors.GrayText;
             }
             if (s == Step.ModPack) BorrowPack();
+            if (s == Step.Options) ShowPlace();
             _body.AutoScrollPosition = Point.Empty;
             WrapLabels();
             ShowFooter();
@@ -250,7 +253,7 @@ namespace ReleaseGate
                 case Step.ModPack:
                     if (!_wantPack.Checked) { FinishToHome("UCU is installed."); break; }
                     _linking = true;
-                    Show(_wizPackState, "Linking in the window that opened. Follow it there, then press Enter in it to close it.", SystemColors.ControlText);
+                    Show(_wizPackState, "Linking...", SystemColors.ControlText);
                     ShowFooter();
                     RunLink(false, code =>
                     {
@@ -258,7 +261,7 @@ namespace ReleaseGate
                         if (code == 0) FinishToHome("UCU is installed and your mod pack is linked.");
                         else
                         {
-                            Show(_wizPackState, "The link stopped with an error (exit " + code + "); its window said why. Fix it and link again, or choose No mod pack.", Bad);
+                            Show(_wizPackState, "The link stopped with an error (exit " + code + "); see its window. Fix it and link again, or choose No mod pack.", Bad);
                             ShowFooter();
                         }
                     });

@@ -4,20 +4,34 @@ The most recent public release is [2.4.10-5B](https://github.com/BATTLETECH-Unof
 
 ## 3.0.0-1B (BTUCU 3.0 Beta 1)
 
-This version is in progress and has not been released to players yet. A developer preview, [3.0.0-17A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-17A) (built on Unity `7000.0.0b1`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
+The BTUCU team is pleased to announce the first beta release of Harebrained Studios' BATTLETECH, updated to Unity 7 with CoreCLR support. This has two main components:
 
-UCU 3.0 moves the game to Unity 7. The move has two main pieces:
+- Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make.
+- Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals.
 
-- Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make
-- Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
+**Saves** 
 
-This list covers what 3.0 adds compared with the 2.x line (Unity 6).
+Saves should not be affected and are backwards-compatible with UCU 2.x and retail.
+
+**Platforms and installer**
+
+- **Windows:** The 3.x launcher will manage both a 2.x install and a 3.x install and adds a GUI for mod linking along with our new mascot in the mech painter setup.
+- **macOS:** Apple silicon (`arm64`) only. UCU 2.x keeps its Universal 2 build; Rosetta ends with 2.x.
+- **Linux:** BTUCU now supports a native Linux install with Vulkan shaders.
+- **Mech Painter Recycles**: When re-linking a mod pack after an update (or for any reason), Mech Painter will re-use geometery that hasn't changed since the previous run.
 
 **Runtime and performance**
 
-- **CoreCLR (.NET 10) replaces Mono.** UCU also retired `BinaryFormatter` and `Ionic.Zip` in the game code for this move, and the old JIT warm-up is gone.
+Performance testing (vanilla) with a prerelease build showed:
+
+- **Boot to Main Menu**: 16.9 seconds to 11.4 seconds (32.5% faster)
+- **Combat AI time per decision**: 285 miliseconds to 95 miliseconds (67% faster)
+- **Mean Loading Time**: 13.4 seconds to 4.3 seconds (68% faster)
+
+- **CoreCLR (.NET 10) replaces Mono.** UCU also retired the old JIT warm-up, `BinaryFormatter` and `Ionic.Zip` in the game code.
 - **Faster combat and loading.** Faster combat encounter-object lookups, single-batch store population, capped salvage priority sorting, less per-frame rendering setup and per-camera scene searching, a smaller shader bundle (about 19 MB, down from about 36 MB) and no Surface Cache GI scene-load hitch. Post-mission memory use is lower: a fog cache no longer keeps finished battles in memory.
-- **Automatic save repair** for contracts and flashpoints whose mod defs were removed, and no more external IP lookups. Each of the performance changes can be turned off with `-ucu-perf-<name>=off` or `Mods/.port/ucu-perf-<name>.off`, and they switch themselves off when another mod patches the same method (for example BattletechPerfFixes), so they don't compete with modpacks.
+- **Smoother combat camera.** The combination of much faster rendering and the legacy combat camera made for a jumpy experience. Camera motion and mouse wheel zoom in/out have been smoothed.
+- **Automatic save repair** for contracts and flashpoints whose mod defs were removed. Each of the performance changes can be turned off with `-ucu-perf-<name>=off` or `Mods/.port/ucu-perf-<name>.off`, and they switch themselves off when another mod patches the same method (for example BattletechPerfFixes), so they don't compete with modpacks.
 
 **Graphics**
 
@@ -27,7 +41,7 @@ This list covers what 3.0 adds compared with the 2.x line (Unity 6).
 - **Optional DirectX Raytracing (Windows, DirectX 12, DXR-capable GPUs; off by default).** **RT Sun Shadows**, **RT Reflections** and **Combat RT Global Illumination**.
 - **Reflections** now drive screen-space reflections in combat (off by default). Motion blur is new under URP: light in combat, strong in the space view, off in Argo rooms and portraits.
 - **Depth of Field** on character close-ups, with a **Depth of Field** option on the Advanced video tab to turn it off (on by default).
-- Advanced video settings now apply from the first frame of each scene.
+- Advanced video settings now apply from the first frame of each scene, without a restart.
 
 **Gameplay options**
 
@@ -38,38 +52,28 @@ This list covers what 3.0 adds compared with the 2.x line (Unity 6).
 
 **Fixes**
 
-- **Mech Painter: the crest picker no longer draws over the decal preview.** ([issue #77](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/77))
 - **Magistracy of Canopus heraldry error.** Loading a save whose contract employer is the Magistracy of Canopus no longer logs a heraldry interpolation error and an "Invalid custom heraldry id" the first time it loads.
 - **MissionControl skirmishes** no longer stall before the briefing with a null-reference error on some maps when run with BTA Light (UCU 2.x has the same error; UCU's compatibility fix now covers it).
 
 **Mods**
 
-- **New mod loader.** Mod support starts through [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) `0.4.0` and bundles ModTek `5.0.7-UCU`, a universal ModTek build for CoreCLR. UCU's builds prefer it to a modpack's own ModTek. `link-mods` and the launcher check keep UCU's ModTek when you link or unlink a pack.
-- **Compatibility with Mono-era mods.** Adapters let mods built for Unity 6 and Mono load on CoreCLR, including BTA Light, and mods that bring their own copies of Unity's old built-in shaders (such as CustomAmmoCategories' forest fires) draw with UCU's replacement shaders. Mods also find the Unity 7 shader bundle.
+BTAU (20.3) and BEX:T have had career start, skirmish, and save loads tested with 3.0.0-1B. Please report any issues you find to [issues.btucu.org](https://issues.btucu.org).
+
+- **ModTek5-UCU and BattleHinge.** Mod support starts through [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) instead of Unity Doorstop and bundles ModTek 5.x, a universal ModTek build for CoreCLR. UCU will use it instead of the version bundled with a modpack, as ModTek 4.x will not work with CoreCLR. 
+- **Compatibility with retail (Mono) mods.** Adapters let mods built for Unity (2018/retail or 6) and Mono load on CoreCLR, adjusting for mods that use copies of Unity's old built-in shaders (such as CustomAmmoCategories' forest fires) that now draw with UCU's replacement shaders. Mods also find the Unity 7 shader bundle.
 - **UCU's compatibility fixes for mods carry over,** for mods in co-op, combat saves with MissionControl, and several other mods (including CustomUnits, Abilifier and CustomUnitsEngineAudio).
 - **Text of BTA mods:** CustomAmmoCategories, CustomActivatableEquipment and AIM show their text instead of raw `__/CAC...__` and `__/AIM...__` keys.
 
 **For mod authors**
 
-None of the following ships content of its own; it is inactive unless a mod uses it.
+None of the following ships content of its own and the code is dormant unless used by a mod designed for it. Stop by our [Discord](https://discord.gg/EwjeK3WWdG) for more information about building mods for UCU.
 
 - **Mod save data.** Each mod can keep its own data in the career save, carried to co-op guests and kept in combat saves. See [Mod save data: notes for mod authors](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/blob/main/docs/mod-authors-save-data.md).
 - **Quirks.** First-class support for UCU-style quirks: shown in the Mech Bay, MechLab, tooltips and Combat HUD; weapon quirks bind to their mount, with new head-damage and range-band to-hit stats. Adds a `UCU` block on defs, `PropulsionDef` and `BodyPlanDef`, and a capability registry.
 - **Stat registry.** `StatDeclarationDef` and `QuirkDef` resource types, default stat application on spawn, load-time validation of quirks against declared stats, `Quirks[]` on chassis and unit defs, and co-op stat-registry compatibility hashing.
-- **Hooks for pilot, AI and ship mods.** Pilot hooks (per-unit sortie log, pilot trait tags, roster highlights), AI hooks (path cost, target choice, position scoring, weapon facts, cell overlays), and a `MechBayRoom` field that gives a mod ship its own Mech bay room.
 - **Alternate base ships.** Hooks for ships besides the Argo and the Leopard (UCU does not supply them), with host/guest validation of custom dropship definitions in co-op.
+- **Hooks for pilot, AI and mech bay mods.** Pilot hooks (per-unit sortie log, pilot trait tags, roster highlights), AI hooks (path cost, target choice, position scoring, weapon facts, cell overlays), and a `MechBayRoom` field that gives a non-Argo ship its own Mech bay room.
 - **Mech Bay expansion.** `UcuMechBay` bay capacity and slot APIs, scrollable Mech Bay rows past three bays, bay-type tabs (Mechs, Vehicles, Battle Armor, Infantry; hidden unless a non-'Mech bay or infantry exists), battle armor slots starting at `1000`, company vehicle roster, storage, repair and readying orders (`WorkOrderType` `106`/`107`) with `VehicleCostPerQuarter` and `BattleArmorCostPerQuarter` upkeep, and co-op sync of vehicle orders. UCU does not enable expanded Mech bays on its own.
-
-**Platforms and installer**
-
-- **Windows:** the Unity 7 installer (`BattleTechUCUSetup-u7.exe`) keeps Unity 7 builds apart from UCU 2.x, always starts the game on DirectX 12, and hides the launcher's Graphics API and NVIDIA DLSS options, which don't apply on Unity 7. It asks per conflict when modified whole retail files are present.
-- **macOS:** Apple silicon (`arm64`) only. UCU 2.x keeps its Universal 2 build; Rosetta ends with 2.x.
-- **Linux:** no native Linux build is published yet (see the known issues below).
-
-Known issues in the Unity 7 preview:
-
-- Mods: universal ModTek (CoreCLR) and compatibility adapters for Mono-era mod packs (including BTA Light injectors and shims) are bundled. Full modpack gameplay has not been verified on Unity 7 yet.
-- Linux: not ready. In a developer test of 3.0.0-17A, the unmodded game reached the main menu and played a skirmish round on an Intel GPU under Vulkan, but with mods the game stops at a black screen (the game loads its original assembly instead of the one ModTek patches; the fault appears to be in BattleHinge's file redirection on Linux). Sound starts silent unless a `ucu-wwise-audio.json` config file points at the retail Linux sound library. Saves, career screens, firing weapons, performance and audible sound were not tested.
 
 ## 2.4.10-5B (BT-UCU Beta 5.0.10)
 

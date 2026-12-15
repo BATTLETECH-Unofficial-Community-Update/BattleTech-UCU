@@ -2,7 +2,9 @@
 
 # BattleTech: Unofficial Community Update (UCU)
 
-A (lowercase h) harebrained scheme to port (uppercase) Harebrained Schemes' [*BATTLETECH*](https://www.paradoxinteractive.com/games/battletech) (Unity 2018.4) and all DLC to Unity 6 (and, soon, Unity 7!). It adds campaign/career co-op, multicore DirectX 12 rendering, faster loading, numerous bugfixes, and an attempt to re-enable combat saves in the big modpacks using on-the-fly adaptations to numerous mods that complicate combat saves. Retail release (Steam or GOG) is required to run it.
+A (lowercase h) harebrained scheme to port (uppercase) Harebrained Schemes' [*BATTLETECH*](https://www.paradoxinteractive.com/games/battletech) (Unity 2018.4) and all DLC to Unity 7 (CoreCLR). It adds campaign/career co-op, multicore DirectX 12 and Vulkan rendering, native Apple arm64 support, faster loading, numerous bugfixes, and on-the-fly mod fixes to re-enable combat saves in the big modpacks.
+
+Retail release (Steam or GOG) is required to run UCU.
 
 **[btucu.org](https://btucu.org)**
 
@@ -66,9 +68,9 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 ## Current Release
 
 <!-- release-version -->
-**Version 2.4.10-5B** (more simply: UCU Beta 5.0.10). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
+**Version 3.0.0-1B** (UCU 3.0.0 Beta 1). ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
 
-- **2**: Major release: 2.0 is defined as Unity 6-built feature parity with retail and its DLC along with bugfixes, optimizations, and the multiplayer changes below. When a Unity 7 build is released, it will be 3.0.
+- **2**: Major release: 2.0 was our first release with Unity 6 feature parity with retail and its DLC along with bugfixes, optimizations, and the multiplayer changes below. 3.0 is our currently supported, Unity7/CoreCLR release.
 - **4**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
 - **7**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
 - **5B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 5' in this example)
@@ -78,9 +80,7 @@ UCU is committed to **zero breaking changes**, meaning that a save from the reta
 
 ## Known Issues
 
-- **Flickering graphics on NVIDIA RTX 40-series GPUs with DirectX 12 multi-core rendering and DLAA ([#67](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/67), [#78](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/78)):** Enabling both **DirectX 12** (multi-core rendering) and **DLAA** in the UCU Launcher can cause intermittent single-frame shadow flickers or brief lighting blackouts on the Argo and in combat on RTX 4070 / 4080 / 4090 GPUs in the Unity 6 (2.x) release. This is an engine-level interaction between Unity 6's Built-in Render Pipeline D3D12 graphics jobs and NVIDIA's DLSS module; because UCU is moving to Unity 7's Scriptable Render Pipeline (URP) for 3.0, no further Unity 6 rendering fixes are planned.
-  - **Recommended workaround:** Keep **DLAA** off on the launcher's *Settings* tab to retain DirectX 12 multi-core rendering with TAA.
-  - **Alternatives:** Switch **Graphics API** to **DirectX 11** in the launcher to use DLAA, or launch `BattleTech.exe -force-d3d12 -dlss=dlaa` directly from your UCU install folder to run DirectX 12 + DLAA without multi-core graphics jobs.
+Known issues with 3.x will go here!
 
 ## Mission and Scope
 
@@ -90,13 +90,13 @@ We are not game designers and we are not here to impose our vision upon BATTLETE
 
 ## Linux and MacOS
 
-Linux (Proton) is supported via Proton. Our Unity 7 release will include a native Linux build with Vulkan support.
+Linux (Proton) is supported via Proton and a native Linux build with Vulkan support.
 
-The MacOS build supports ARM64/Apple Silicon. Rosetta is deprecated and will end with the 2.x line once the Unity 7 release of UCU is final.
+The MacOS build supports ARM64/Apple Silicon. Rosetta is deprecated and Apple Intel users must use the last 2.x release.
 
 ### Mods on Apple silicon (arm64)
 
-Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.com/BattletechModders/ModTek) 4.5.2 or newer (ModTek 5+ is bundled with UCU 3.x / Unity 7, which requires it)
+Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.com/BattletechModders/ModTek) 5, which is now bundled with UCU 3.x.
 
 ## Headline Features and Bugfixes
 
@@ -130,16 +130,14 @@ Updates to BT-UCU will update the installed folder in place. To uninstall, simpl
 
 Requires: macOS 14 or later, and BATTLETECH for macOS from Steam or GOG, installed and run at least once.
 
-1. From the [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases), download `ucu-setup-macos-arm64.zip` (Apple silicon) or `ucu-setup-macos-intel.zip` (Intel, unsupported for 3.x+).
+1. From the [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases), download `ucu-setup-macos-arm64.zip`.
 2. Open the zip, then double-click **BattleTech UCU Setup**. If macOS asks whether to open an app downloaded from the internet, choose **Open**.
 3. On the **Install / Update** tab, check the BATTLETECH folder and the folder to install to, then press **Install**. If your game wasn't found, use **Browse**.
 4. From then on, play and update with **BattleTech UCU Launcher** in the folder you installed to.
 
-The command-line tool (`ucu-macos-arm64` or `ucu-macos-intel`) works in Terminal, if you prefer.
-
 ## Mod packs on UCU
 
-UCU supports [ModTek](https://github.com/BattletechModders/ModTek/pull) and is a contributor to the project. Some mod packs have their own installers, which often need retail BATTLETECH 1.9.1 and won't install onto UCU directly. UCU supports most of them with the following instructions:
+UCU supports [ModTek](https://github.com/BattletechModders/ModTek) and is a contributor to the project. Some mod packs have their own installers, which often need retail BATTLETECH 1.9.1 and won't install onto UCU directly. UCU supports most of them with the following instructions:
 
 ![Mod packs: BTAU, BEX:T, Hyades Rim and XAI are supported with a check mark; RogueTech is incompatible.](docs/mod-packs.svg)
 
@@ -159,7 +157,7 @@ Good to know:
 - **Back to unmodded UCU:** Use the un-link button on our launcher.
 - **Mods didn't load?** Use the launcher option to report a bug and collect logs, and send them to issues.btucu.org. 
 
-### BTAU on Apple silicon (experimental native ARM64 setup)
+### BTAU on Apple silicon (native ARM64 setup)
 
 **Mods run natively on Apple silicon, and need ModTek 4.5.2 or newer.** With mod support on, the launcher's Play button and the bundled `BattleTech with mods.command` start the ARM64 game, not the Intel one under Rosetta. BTA 20.3 comes with an older ModTek (4.4.x): until you update it, as below, the modded game won't start and tells you why.
 
@@ -203,8 +201,7 @@ Our priorities:
 
 - **Your feedback.** This has been our pet project for the last seven months; now it's up to you to put the 'UC' in this update.
 - **Career and campaign co-op.** Since this is the flagship feature, we'd like to reduce any further barriers to people playing Battletech together!
-- **Scriptable Render Pipeline.** Now that we have D3D12 and multi-core rendering, the next step is replacing the rendering pipeline with the newer Scriptable Rendering Pipeline. This is underway as we bring the project into Unity 7.
-- **CoreCLR** Replacing the Mono runtime with CoreCLR in Unity 7 is already underway: developer preview builds (the latest is [3.0.0-17A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-17A)) are available to UCU developers, with a public release once the Unity 7 beta is stable enough to support it.
+- **Future Mod Support.** UCU is not a modpack and supports as many community modpacks as it can. UCU 3.x introduces new mechanisms to mod the game and we look forward to supporting the community in taking advantage of them!
 
 ## Rights and Licensing
 

@@ -9,6 +9,8 @@ BTUCU was founded by a veteran software developer and its development team has f
 
 Because BTUCU is fundamentally a game engine update and not a content mod, we are able to measure the quality of what we produce through automated testing and the below count of bugs shipped. We do not have to address questions concerning AI usage in art, sprites, 3D models, animations, music, or narrative writing. We approach those things the way we expect most people do: with skepticism, whether because we are artists ourselves in some capacity or simply because we prefer an organic component to such things. But the BTUCU Core release does not contain any of those things, with the exception of a couple of small SVG icons, so those questions are properly left to content mod authors and the community.
 
+ONE EXCEPTION: We used AI to make the little stick figure guy in the launcher throwing the bucket of paint on a mech and we aren't sorry.
+
 ## Our Commitment to Quality and Bugfixes
 
 We believe that users should expect a stable experience that does not crash or break their saves. We appreciate that you are entrusting your recreational time to our project and we believe that you should expect the same quality and consistency from BTUCU that you expect from a retail product.

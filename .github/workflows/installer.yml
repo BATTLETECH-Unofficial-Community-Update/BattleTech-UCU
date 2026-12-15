@@ -3,6 +3,9 @@
 #   gh attestation verify BattleTechUCUSetup.exe -R BATTLETECH-Unofficial-Community-Update/BattleTech-UCU
 # The build is reproducible (installer/build.ps1): the same commit gives the same bytes on any Windows machine with the
 # pinned .NET SDK, so a maintainer's local build of a tagged commit carries this run's attestation too.
+# The sign job is off until the repository variable WINDOWS_SIGNING_PUBLISHER holds the certificate's publisher name. Then a
+# run started by hand on main also signs the two installers (Azure Artifact Signing) and attests the signed files, which no
+# local build can reproduce: a release must carry the signed-installer artifact of that run.
 # Source of truth: tools/release-gate/ci/installer.yml in the development repository, copied here by publish-source.ps1.
 name: Installer
 
@@ -46,3 +49,57 @@ jobs:
             installer/bin/*.exe
             installer/bin/SHA256SUMS.txt
             installer/verify.ps1
+
+  sign:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.WINDOWS_SIGNING_PUBLISHER != ''
+    needs: build
+    runs-on: windows-2025
+    environment: windows-signing   # its required reviewer approves each run; Azure trusts only this environment
+    steps:   # no checkout, and every action pinned: nothing here runs code from this repository
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8
+        with:
+          name: installer-${{ github.sha }}
+          path: unsigned
+      - name: Pick the two installers
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory signed | Out-Null
+          Copy-Item unsigned\bin\BattleTechUCUSetup.exe, unsigned\bin\BattleTechUCUSetup-u7.exe signed
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906   # v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82   # v2
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\signed
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com   # the certificate lasts days; the timestamp keeps the signature valid
+          timestamp-digest: SHA256
+      - name: Check the signatures
+        shell: powershell
+        env:
+          PUBLISHER: ${{ vars.WINDOWS_SIGNING_PUBLISHER }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($f in Get-ChildItem signed\*.exe) {
+            $s = Get-AuthenticodeSignature $f.FullName
+            if ($s.Status -ne 'Valid') { throw "$($f.Name): $($s.Status) $($s.StatusMessage)" }
+            $name = $s.SignerCertificate.GetNameInfo('SimpleName', $false)
+            if ($name -cne $env:PUBLISHER) { throw "$($f.Name) is signed by '$name', not '$env:PUBLISHER'" }
+            if (-not $s.TimeStamperCertificate) { throw "$($f.Name) has no timestamp" }
+          }
+          Get-ChildItem signed\*.exe | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName).Hash.ToLower(), $_.Name } | Tee-Object signed\SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8   # v4
+        with:
+          subject-path: signed/*.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7
+        with:
+          name: signed-installer-${{ github.sha }}
+          path: signed/
+          if-no-files-found: error

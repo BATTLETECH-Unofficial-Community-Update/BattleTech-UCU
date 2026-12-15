@@ -597,11 +597,9 @@ namespace ReleaseGate
         {
             TableLayoutPanel t = Page(_settingsTab);
             Span(t, Heading("Starting the game"));
-#if !UCU_UNITY7
             Span(t, new Label { Text = "Graphics API", AutoSize = true, Margin = new Padding(3, 0, 3, 3) });
             _api.Items.AddRange(new object[] { "DirectX 12 with multi-core rendering (default)", "DirectX 11" });
             Span(t, _api);
-#endif
             Label aiLabel = new Label { Text = "AI Thinking Time", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
             Span(t, aiLabel);
             _aiThinking.Items.AddRange(new object[] { "30ms (default)", "20ms" });
@@ -647,8 +645,8 @@ namespace ReleaseGate
             Span(t, _settingsNote);
             Show(_settingsNote, "Settings are kept for this Windows user in " + LauncherSettings.FilePath + ". The game's own options (resolution, sound, controls) stay in its options menu.", SystemColors.ControlText);
 
-#if !UCU_UNITY7
             _api.SelectedIndexChanged += (s, e) => SettingsChanged();
+#if !UCU_UNITY7
             _dlss.SelectedIndexChanged += (s, e) => SettingsChanged();
 #endif
             _aiThinking.SelectedIndexChanged += (s, e) => SettingsChanged();
@@ -661,8 +659,8 @@ namespace ReleaseGate
         void SettingsChanged()
         {
             if (_loadingSettings) return;
-#if !UCU_UNITY7
             _settings.GraphicsApi = ApiValues[Math.Max(0, _api.SelectedIndex)];
+#if !UCU_UNITY7
             _settings.Dlss = DlssValues[Math.Max(0, _dlss.SelectedIndex)];
 #endif
             _settings.AiThinking = AiThinkingValues[Math.Max(0, _aiThinking.SelectedIndex)];
@@ -682,8 +680,8 @@ namespace ReleaseGate
         void LoadSettingsIntoTabs()
         {
             _loadingSettings = true;
-#if !UCU_UNITY7
             _api.SelectedIndex = Math.Max(0, Array.IndexOf(ApiValues, _settings.GraphicsApi));
+#if !UCU_UNITY7
             _dlss.SelectedIndex = Math.Max(0, Array.IndexOf(DlssValues, _settings.Dlss));
 #endif
             _aiThinking.SelectedIndex = Math.Max(0, Array.IndexOf(AiThinkingValues, _settings.AiThinking));

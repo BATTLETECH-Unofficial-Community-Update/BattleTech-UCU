@@ -69,7 +69,7 @@ namespace ReleaseGate
                 "<readme>README.md</readme>" +
                 "<description>Compile-time references from the UCU Unity 7 CoreCLR player " + version + ".</description>" +
                 "<tags>battletech ucu unity7 coreclr</tags>" +
-                "<repository type=\"git\" url=\"https://github.com/BATTLETECH-Unofficial-Community-Update/BTUCU-Internal\" branch=\"unity7-srp\" />" +
+                "<repository type=\"git\" url=\"https://github.com/BATTLETECH-Unofficial-Community-Update/BTUCU-Internal\" branch=\"main\" />" +
                 "<dependencies><group targetFramework=\"net10.0\" /></dependencies>" +
                 "</metadata></package>";
         }

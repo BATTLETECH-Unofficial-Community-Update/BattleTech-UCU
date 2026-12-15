@@ -456,7 +456,7 @@ namespace ReleaseGate
             Row(t, "Upload token file", _token, Browse(_token, false, "Choose the file holding the GitHub token that uploads releases"));
             Row(t, "Tag", _tag, null);
             Row(t, "Release title", _relName, null);
-            Row(t, "Changelog file", _changelog, Browse(_changelog, false, "Choose PUBLIC-CHANGELOG.md (the player-facing one): the selected release's section is appended to the notes"));
+            Row(t, "Changelog file", _changelog, Browse(_changelog, false, "Choose CHANGELOG.md in the public repository's clone (the player-facing one): the selected release's section is appended to the notes"));
             Row(t, "Notes", _notes, null);
             Wide(t, Buttons(_draft, _pre, _devOnly));
             Wide(t, _ghNote);
@@ -604,7 +604,7 @@ namespace ReleaseGate
 
         /// <summary>
         /// The notes of a Unity 7 developer preview: the preview header, the changelog's "New in &lt;version&gt; ..." subsection, then its "Known issues in the
-        /// Unity 7 preview" list. 3.x builds have no "## &lt;version&gt;" section: both blocks sit under the "## (Unreleased) 3.0.0" heading of PUBLIC-CHANGELOG.md,
+        /// Unity 7 preview" list. 3.x builds have no "## &lt;version&gt;" section: both blocks sit under the "## (Unreleased) 3.0.0" heading of the public CHANGELOG.md,
         /// where the known issues are edited once for every preview.
         /// </summary>
         internal static string U7Notes(string version, string changelog)
@@ -688,36 +688,50 @@ namespace ReleaseGate
             return null;
         }
 
-        /// <summary>The player-facing changelog in the nearest folder above this tool or the working directory:
-        /// PUBLIC-CHANGELOG.md, else a CHANGELOG.md (a folder from before the split, or the public repository).</summary>
+        /// <summary>The player-facing changelog: CHANGELOG.md of the public repository's clone (UCU_PUBLIC_REPO, else a
+        /// BattleTech-UCU-public folder beside any folder above this tool or the working directory), or of the public
+        /// clone this tool runs in. Since 2026-12-13 it lives only there; a development checkout's CHANGELOG.md is the
+        /// developers' own and is never picked.</summary>
         static string FindChangelog()
         {
+            string env = Environment.GetEnvironmentVariable("UCU_PUBLIC_REPO");
+            if (!string.IsNullOrEmpty(env) && File.Exists(Path.Combine(env, "CHANGELOG.md"))) return Path.Combine(env, "CHANGELOG.md");
             foreach (string start in new[] { AppDomain.CurrentDomain.BaseDirectory, Environment.CurrentDirectory })
             {
                 try
                 {
                     for (var d = new DirectoryInfo(start); d != null; d = d.Parent)
-                        foreach (string name in new[] { PublicChangelogName, "CHANGELOG.md" })
-                            if (File.Exists(Path.Combine(d.FullName, name))) return Path.Combine(d.FullName, name);
+                    {
+                        if (IsPublicClone(d.FullName)) return Path.Combine(d.FullName, "CHANGELOG.md");
+                        string clone = Path.Combine(d.FullName, PublicCloneName);
+                        if (IsPublicClone(clone)) return Path.Combine(clone, "CHANGELOG.md");
+                    }
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
             }
             return null;
         }
 
-        const string PublicChangelogName = "PUBLIC-CHANGELOG.md";
+        const string PublicCloneName = "BattleTech-UCU-public";
 
-        /// <summary>Since 2026-11-22 the development repository's root CHANGELOG.md is the developers' own and the release
-        /// notes come from PUBLIC-CHANGELOG.md beside it, so a path to that CHANGELOG.md (a saved setting, a --changelog
-        /// argument) is moved to its sibling when there is one.</summary>
+        /// <summary>The public repository's root carries installer\build.ps1 (publish-source.ps1 mirrors it there) beside its
+        /// CHANGELOG.md; a development checkout keeps that script under tools\release-gate.</summary>
+        static bool IsPublicClone(string dir) =>
+            File.Exists(Path.Combine(dir, "CHANGELOG.md")) && File.Exists(Path.Combine(dir, "installer", "build.ps1"));
+
+        /// <summary>A saved setting or --changelog argument may still name a development checkout's CHANGELOG.md or its
+        /// PUBLIC-CHANGELOG.md (both before 2026-12-13); either moves to the public clone beside that checkout when there is one.</summary>
         internal static string PublicChangelog(string path)
         {
             if (string.IsNullOrEmpty(path)) return path;
             try
             {
-                if (!Path.GetFileName(path).Equals("CHANGELOG.md", StringComparison.OrdinalIgnoreCase)) return path;
-                string sibling = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)), PublicChangelogName);
-                return File.Exists(sibling) ? sibling : path;
+                string name = Path.GetFileName(path), dir = Path.GetDirectoryName(Path.GetFullPath(path));
+                bool devFile = name.Equals("PUBLIC-CHANGELOG.md", StringComparison.OrdinalIgnoreCase) ||
+                    (name.Equals("CHANGELOG.md", StringComparison.OrdinalIgnoreCase) && !IsPublicClone(dir));
+                if (!devFile) return path;
+                string clone = Path.Combine(Path.GetDirectoryName(dir) ?? dir, PublicCloneName);
+                return IsPublicClone(clone) ? Path.Combine(clone, "CHANGELOG.md") : path;
             }
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException || e is UnauthorizedAccessException) { return path; }
         }
@@ -1171,10 +1185,16 @@ namespace ReleaseGate
 
         internal static VaultLock LockOf(string dir)
         {
-            string v = Path.Combine(dir ?? "", Gate.VaultNameFor(Gate.IsU7Package(dir)));
+            if (string.IsNullOrEmpty(dir)) return null;
+            string v = null;
+            foreach (string name in new[] { Gate.U7MacVaultName, Gate.U7VaultName, Gate.MacVaultName, Gate.VaultName })
+            {
+                string cand = Path.Combine(dir, name);
+                if (File.Exists(cand)) { v = cand; break; }
+            }
+            if (v == null) return null;
             try
             {
-                if (!File.Exists(v)) return null;
                 using (var f = new FileStream(v, FileMode.Open, FileAccess.Read, FileShare.Read)) return Gate.PeekLock(f);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { return null; }
@@ -1526,11 +1546,13 @@ namespace ReleaseGate
         /// </summary>
         internal static string U7PublishProblem(GitHub data, string tag, string assets, string masterFile, Action<string> log)
         {
-            bool u7Assets = !string.IsNullOrEmpty(assets) && Gate.IsU7Package(assets);
+            bool u7Assets = !string.IsNullOrEmpty(assets) && (Gate.IsU7Package(assets) || Gate.IsU7MacPackage(assets));
             if (!u7Assets)
             {
                 var d = data.FindRelease(tag);
-                if (d == null || !GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, Gate.U7VaultName, StringComparison.OrdinalIgnoreCase))) return null;
+                if (d == null || !GitHub.Assets(d).Any(a =>
+                    string.Equals(a["name"] as string, Gate.U7VaultName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(a["name"] as string, Gate.U7MacVaultName, StringComparison.OrdinalIgnoreCase))) return null;
                 return "Unity 7 preview " + tag + " can't be checked for developer-only: the assets folder isn't its package, so its release id can't be read.";
             }
             string problem = DevOnlyProblem(assets, masterFile ?? "");

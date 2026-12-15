@@ -223,7 +223,7 @@ try {
     Case 'Remote.Newest skips prereleases with package.vault or package-u7.vault' ($picked -ne $null -and $picked['tag_name'] -eq 'v2.3.11-4B') ($picked | ConvertTo-Json)
 
     # Unity 7 launcher (BattleTechUCUSetup-u7.exe): picks newest package-u7.vault prerelease, ignores regular Unity 6 releases,
-    # removes Graphics API / DLSS / Mods, defaults to D3D12 split jobs, and isolates install/settings paths.
+    # removes DLSS / Mods, defaults to D3D12 split jobs with a D3D11 choice, and isolates install/settings paths.
     $u7Asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $binDir 'BattleTechUCUSetup-u7.exe')))
     $u7Newest = $u7Asm.GetType('ReleaseGate.Remote').GetMethod('Newest', [Reflection.BindingFlags]'NonPublic,Static')
     $u7Picked = $u7Newest.Invoke($null, @(, $ser.DeserializeObject($feed)))
@@ -233,12 +233,16 @@ try {
     $u7LauncherT = $u7Asm.GetType('ReleaseGate.Launcher')
     $u7FormT = $u7Asm.GetType('ReleaseGate.SetupForm')
     $sDef = [Activator]::CreateInstance($u7SettingsT)
-    $sDef.GraphicsApi = 'd3d11'; $sDef.Dlss = 'dlaa'; $sDef.AiThinking = 30; $sDef.ExtraArgs = ''
+    $sDef.Dlss = 'dlaa'; $sDef.AiThinking = 30; $sDef.ExtraArgs = ''
     $argsDef = $u7LauncherT.GetMethod('GameArguments').Invoke($null, @($sDef))
+    $s11 = [Activator]::CreateInstance($u7SettingsT)
+    $s11.GraphicsApi = 'd3d11'
+    $args11 = $u7LauncherT.GetMethod('GameArguments').Invoke($null, @($s11))
+    Case 'U7 launcher GameArguments passes -force-d3d11 alone for the DirectX 11 setting' ($args11 -eq '-force-d3d11 -ai-thinking=30 -use-weighted-hit-numbers=false') "d3d11='$args11'"
     $sOvr = [Activator]::CreateInstance($u7SettingsT)
     $sOvr.AiThinking = 20; $sOvr.ExtraArgs = '-force-d3d11 -screen-fullscreen 0'
     $argsOvr = $u7LauncherT.GetMethod('GameArguments').Invoke($null, @($sOvr))
-    Case 'U7 launcher GameArguments defaults to D3D12 split jobs, drops DLSS/API selector, keeps ai-thinking' ($argsDef -eq '-force-d3d12 -force-gfx-jobs split -ai-thinking=30 -use-weighted-hit-numbers=false' -and $argsOvr -eq '-ai-thinking=20 -use-weighted-hit-numbers=false -force-d3d11 -screen-fullscreen 0') "def='$argsDef' ovr='$argsOvr'"
+    Case 'U7 launcher GameArguments defaults to D3D12 split jobs, drops DLSS, keeps ai-thinking' ($argsDef -eq '-force-d3d12 -force-gfx-jobs split -ai-thinking=30 -use-weighted-hit-numbers=false' -and $argsOvr -eq '-ai-thinking=20 -use-weighted-hit-numbers=false -force-d3d11 -screen-fullscreen 0') "def='$argsDef' ovr='$argsOvr'"
 
     $u7RetailMock = Join-Path $work 'BATTLETECH'
     $u7Dest = $u7FormT.GetMethod('DefaultDest').Invoke($null, [object[]]@([string]$u7RetailMock))
@@ -251,17 +255,19 @@ try {
     $u7ModDir = Join-Path $work 'u7-mod-install'
     New-Item -ItemType Directory -Force (Join-Path $u7ModDir 'ModSupport\ModTek\lib\net10') | Out-Null
     [IO.File]::WriteAllText((Join-Path $u7ModDir 'ModSupport\winhttp.dll'), 'doorstop-stub')
-    [IO.File]::WriteAllText((Join-Path $u7ModDir 'ModSupport\doorstop_config.ini'), "target_assembly=Mods\ModTek\lib\ModTek.Preloader.dll`r`n")
+    [IO.File]::WriteAllText((Join-Path $u7ModDir 'ModSupport\battlehinge_config.ini'), "target_assembly=Mods\ModTek\lib\UcuCoreClrBootstrap.dll`r`n")
+    [IO.File]::WriteAllText((Join-Path $u7ModDir 'doorstop_config.ini'), 'left by 3.0.0-16A')
     [IO.File]::WriteAllText((Join-Path $u7ModDir 'ModSupport\ModTek\lib\ModTek.Preloader.dll'), 'preloader-stub')
     [IO.File]::WriteAllText((Join-Path $u7ModDir 'ModSupport\ModTek\lib\net10\ModTek.Preloader.Platform.CoreCLR.dll'), 'coreclr-stub')
     $applyOn = $u7InstT.GetMethod('ApplyMods').Invoke($null, [object[]]@([string]$u7ModDir, [bool]$true))
+    $u7LoaderOn = (Test-Path (Join-Path $u7ModDir 'winhttp.dll')) -and (Test-Path (Join-Path $u7ModDir 'battlehinge_config.ini')) -and -not (Test-Path (Join-Path $u7ModDir 'doorstop_config.ini'))
     $applyOff = $u7InstT.GetMethod('ApplyMods').Invoke($null, [object[]]@([string]$u7ModDir, [bool]$false))
     Case 'U7 ApplyMods installs universal CoreCLR ModTek from ModSupport\ModTek and toggles loader cleanly' (
-        $applyOn -match 'universal ModTek \(CoreCLR\)' -and
+        $applyOn -match 'universal ModTek \(CoreCLR\)' -and $u7LoaderOn -and $u7LauncherT.GetMethod('CanLink').Invoke($null, [object[]]@([string]$u7ModDir)) -and
         (Test-Path (Join-Path $u7ModDir 'Mods\ModTek\lib\ModTek.Preloader.dll')) -and
         (Test-Path (Join-Path $u7ModDir 'Mods\ModTek\lib\net10\ModTek.Preloader.Platform.CoreCLR.dll')) -and
         $applyOff -eq 'Mod support is off.' -and
-        -not (Test-Path (Join-Path $u7ModDir 'winhttp.dll')) -and
+        -not (Test-Path (Join-Path $u7ModDir 'winhttp.dll')) -and -not (Test-Path (Join-Path $u7ModDir 'battlehinge_config.ini')) -and
         (Test-Path (Join-Path $u7ModDir '.ucu-mods-off'))) "on='$applyOn' off='$applyOff'"
 
     # Unity 7 package-u7.vault release guard: upload refuses without --prerelease, publishes with make_latest=false when prerelease.
@@ -293,6 +299,39 @@ try {
     $u7d = (Invoke-RestMethod "$api/repos/T/u7data/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7' }
     $u7m = (Invoke-RestMethod "$api/repos/T/u7main/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7' }
     Case 'U7 publish accepts package-u7.vault prerelease and keeps make_latest=false' ($r.Code -eq 0 -and -not $u7d.draft -and -not $u7m.draft -and $u7d.prerelease -and $u7m.prerelease -and $u7m.make_latest -eq 'false' -and -not ($u7d.assets.name -contains 'package.vault')) $r.Out
+
+    # Unity 7 macOS (ARM64-only, package-mac-u7.vault, prerelease + dev-only guard, shares Windows v3.0.0-u7 page).
+    $macU7Pkg = Join-Path $work 'mac-u7-package'; $macU7Data = Join-Path $macU7Pkg 'data'; $macU7Assets = Join-Path $work 'mac-u7-assets'
+    New-Item -ItemType Directory -Force $macU7Data | Out-Null
+    $mv7s = New-Object IO.MemoryStream; $mv7w = New-Object IO.BinaryWriter($mv7s)
+    $mv7w.Write([Text.Encoding]::ASCII.GetBytes('BTU6GAM4')); $mv7w.Write($true); $mv7w.Write((New-Object byte[] 16))
+    $mv7w.Write('http://127.0.0.1:1'); $mv7w.Write('mac-steam'); $mv7w.Flush()
+    [IO.File]::WriteAllBytes((Join-Path $macU7Pkg 'package-mac-u7.vault'), $mv7s.ToArray())
+    $mv7w.Dispose(); $mv7s.Dispose()
+    [IO.File]::WriteAllText((Join-Path $macU7Pkg 'ucu-manifest-mac-u7.tsv'), "# synthetic mac u7 manifest`n")
+    [IO.File]::WriteAllBytes((Join-Path $macU7Data 'fixture.pak'), [byte[]](1..64))
+    $r = Run @('prepare', '--platform', 'mac', '--package', $macU7Pkg, '--assets', $macU7Assets, '--label', 'macU7R1', '--ucu-arm64', $arm)
+    Case 'Mac U7 prepare emits ARM64-only assets without --ucu-x64' ($r.Code -eq 0 -and $r.Out -match 'all 1 blobs found in 1 parts' -and
+        (Test-Path (Join-Path $macU7Assets 'package-mac-u7.vault')) -and (Test-Path (Join-Path $macU7Assets 'ucu-manifest-mac-u7.tsv')) -and
+        (Test-Path (Join-Path $macU7Assets 'ucu-macos-arm64-u7')) -and -not (Test-Path (Join-Path $macU7Assets 'ucu-macos-intel'))) $r.Out
+    $macU7Common = @('--platform', 'mac', '--repo', 'T/u7main', '--data-repo', 'T/u7macdata', '--token', $token, '--master-secret', $master, '--tag', 'v3.0.0-u7-mac', '--name', 'Mac U7', '--label', '3.0.0-u7')
+    $r = Run (@('upload', '--assets', $macU7Assets) + $macU7Common)
+    Case 'Mac U7 upload refuses package-mac-u7.vault without --prerelease' ($r.Code -eq 1 -and $r.Out -match 'must be uploaded with --prerelease') $r.Out
+    $r = Run (@('upload', '--assets', $macU7Assets, '--prerelease') + $macU7Common)
+    $mu7d = (Invoke-RestMethod "$api/repos/T/u7macdata/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7-mac' }
+    $mu7m = (Invoke-RestMethod "$api/repos/T/u7main/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7' }
+    Case 'Mac U7 upload puts package-mac-u7.vault in mac-data and ucu-macos-arm64-u7 on Windows U7 page' ($r.Code -eq 0 -and $mu7d.prerelease -and
+        ($mu7d.assets.name -contains 'package-mac-u7.vault') -and ($mu7m.assets.name -contains 'ucu-macos-arm64-u7') -and
+        ($mu7m.assets.name -contains 'ucu-manifest-mac-u7.tsv') -and ($mu7m.assets.name -contains 'BattleTechUCUSetup-u7.exe')) $r.Out
+    $r = Run @('verify', '--platform', 'mac', '--assets', $macU7Assets, '--repo', 'T/u7main', '--data-repo', 'T/u7macdata', '--token', $token, '--tag', 'v3.0.0-u7-mac')
+    Case 'Mac U7 verify checks its own files and skips Windows U7 assets' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 5 assets') $r.Out
+    $r = Run @('verify', '--assets', $u7Assets, '--repo', 'T/u7main', '--data-repo', 'T/u7data', '--token', $token, '--tag', 'v3.0.0-u7')
+    Case 'Windows U7 verify skips Mac U7 assets on shared page' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 8 assets') $r.Out
+    $r = Run @('publish', '--platform', 'mac', '--repo', 'T/u7main', '--data-repo', 'T/u7macdata', '--token', $token, '--tag', 'v3.0.0-u7-mac')
+    Case 'Mac U7 publish refuses without dev-only check or --public' ($r.Code -eq 1 -and $r.Out -match "can't be checked for developer-only") $r.Out
+    $r = Run @('publish', '--public', '--platform', 'mac', '--repo', 'T/u7main', '--data-repo', 'T/u7macdata', '--token', $token, '--tag', 'v3.0.0-u7-mac')
+    $mu7d = (Invoke-RestMethod "$api/repos/T/u7macdata/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7-mac' }
+    Case 'Mac U7 publish --public publishes Mac U7 data prerelease' ($r.Code -eq 0 -and -not $mu7d.draft -and $mu7d.prerelease) $r.Out
 
     $env:BTUCU_GITHUB_API = 'https://example.invalid/repos/'
     $r = Run (@('check') + $common + @('--tag', 'vT'))

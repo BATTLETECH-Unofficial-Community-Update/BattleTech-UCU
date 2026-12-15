@@ -85,6 +85,24 @@ namespace ReleaseGate
             LastRoute = "linux";
             return linuxShare;
 #elif UCU_MAC
+#if UCU_UNITY7
+            // Unity 7 developer previews on macOS may require a developer access code (or fall back to the Mac file proof).
+            string code = Normalize(Code ?? LoadSaved());
+            if (code.Length > 0)
+            {
+                if (code.Length != CodeLength) throw new UnlockException("An access code has " + CodeLength + " letters and digits (dashes don't count).");
+                string codeKey = lk.Id + "|code|" + code;
+                lock (Cache)
+                {
+                    byte[] hit;
+                    if (Cache.TryGetValue(codeKey, out hit)) { LastRoute = "code"; return hit; }
+                }
+                byte[] codeShare = Ask((UrlOverride ?? lk.Url).TrimEnd('/') + "/v1/unlock", new Dictionary<string, object> { { "release", lk.Id }, { "code", code }, { "platform", "mac" }, { "installer", Version } });
+                lock (Cache) Cache[codeKey] = codeShare;
+                LastRoute = "code";
+                return codeShare;
+            }
+#endif
             // A Mac install unlocks on its own game files, as a GOG install does: the proof is an HMAC of the install's
             // fingerprint bound to the release, and the server checks it against the Mac fingerprints it was given. The fingerprint
             // and the share stay in memory: nothing is written, and nothing secret is a command-line argument.

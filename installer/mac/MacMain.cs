@@ -126,6 +126,10 @@ namespace ReleaseGate
                 else if (a[i] == "--official-mods" && i + 1 < a.Length && cmd != "official-mods") official = OfficialIds(a[++i]);
                 else if (a[i] == "--official-mods-source" && i + 1 < a.Length) OfficialMods.Source = SourceArg(a[++i]);
                 else if (a[i] == "--tool-feed" && i + 1 < a.Length) Remote.ToolFeed = a[++i];
+#if UCU_MAC && UCU_UNITY7
+                else if (a[i] == "--code" && i + 1 < a.Length) Unlock.Code = a[++i];
+                else if (a[i] == "--code-file" && i + 1 < a.Length) Unlock.Code = File.ReadAllText(a[++i]).Trim();
+#endif
                 else return Fail("Unknown option " + a[i] + ".", Usage);
             }
 #if UCU_LINUX
@@ -177,9 +181,15 @@ namespace ReleaseGate
                     if (Installer.HasRecord(dest) && !Installer.Unfinished(dest)) return Fail(dest + " already holds an install: run update, or repair.", (int)InstallResult.Failed);
                     break;
             }
+#if UCU_MAC && UCU_UNITY7
+            if (Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
+#endif
             int r = Install(dest, retail, remote, dryRun, acceptModifiedRetail);
             if (r == 0 && !dryRun)
             {
+#if UCU_MAC && UCU_UNITY7
+                if (Unlock.LastRoute == "code" && !string.IsNullOrEmpty(Unlock.Code)) Unlock.Save(Unlock.Code);
+#endif
                 string m = MacMods.Apply(dest, mods ?? Installer.ModsWanted(dest));
                 if (m != null) Console.Out.WriteLine(m);
 #if !UCU_LINUX

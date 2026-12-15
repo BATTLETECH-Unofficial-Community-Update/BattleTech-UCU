@@ -6,6 +6,10 @@
 // on or off: only the launcher inserts Doorstop. None of these files are in the install record, so verify ignores them and an
 // update never removes them. Off removes only files identical to ModSupport's and only our link, and remembers the choice in
 // the same .ucu-mods-off marker the Windows installer writes.
+// That is a 2.x (Unity 6, Mono) install's ModSupport. A 3.x (Unity 7, CoreCLR, arm64) install's ModSupport carries BattleHinge
+// instead (libbattlehinge.dylib and battlehinge_config.ini, from the ModTek release it bundles), UCU's ModTek and the 3.x launcher:
+// ApplyCoreClr installs that ModTek as Resources/Mods/ModTek, as Installer.ApplyMods does on Windows, and the config in Resources,
+// where BattleHinge reads it; the rest is the same. The dylib's name tells the two apart.
 using System;
 using System.IO;
 using System.Linq;
@@ -15,6 +19,7 @@ namespace ReleaseGate
     static class MacMods
     {
         public const string Boot = "BattleTechPortBootstrap.dll", Dylib = "libdoorstop.dylib", Launcher = "BattleTech with mods.command";
+        public const string BattleHinge = "libbattlehinge.dylib", BattleHingeConfig = "battlehinge_config.ini";
         const string Resources = "BattleTech.app/Contents/Resources", DataLink = "BattleTech_Data";
 
         /// <summary>Turns mod support on or off. Null when the install's ModSupport folder lacks the Mac loader.</summary>
@@ -24,6 +29,7 @@ namespace ReleaseGate
             return null;   // no mod loader for Linux until the Unity 7 release; install, update and repair call this and print nothing
 #endif
             string src = Path.Combine(dest, "ModSupport"), res = Path.Combine(dest, Resources);
+            if (File.Exists(Path.Combine(src, BattleHinge))) return ApplyCoreClr(dest, on, src, res);
             if (!new[] { Boot, Dylib, Launcher }.All(f => File.Exists(Path.Combine(src, f))) || !Directory.Exists(res)) return null;
             string off = Path.Combine(dest, Installer.ModsOffName), link = Path.Combine(res, DataLink);
             string boot = Path.Combine(res, Boot), launcher = Path.Combine(dest, Launcher);
@@ -58,6 +64,68 @@ namespace ReleaseGate
             {
                 return "Mod support couldn't be changed: " + e.Message;
             }
+        }
+
+        // 3.x: on installs ModSupport/ModTek as Resources/Mods/ModTek and the launcher beside the app; off removes the launcher, the config and
+        // our link and keeps Mods (UCU's ModTek in it stays, as on Windows, where off leaves Mods\ModTek).
+        static string ApplyCoreClr(string dest, bool on, string src, string res)
+        {
+            string modTek = Path.Combine(src, "ModTek");
+            string config = Path.Combine(res, BattleHingeConfig), ourConfig = Path.Combine(src, BattleHingeConfig);
+            if (!File.Exists(Path.Combine(src, Launcher)) || !File.Exists(ourConfig) || !File.Exists(Path.Combine(modTek, "lib", "ModTek.Preloader.dll")) || !Directory.Exists(res)) return null;
+            string off = Path.Combine(dest, Installer.ModsOffName), link = Path.Combine(res, DataLink), launcher = Path.Combine(dest, Launcher);
+            try
+            {
+                if (on)
+                {
+                    InstallModTek(modTek, Path.Combine(res, "Mods", "ModTek"));
+                    File.Copy(ourConfig, config, true);
+                    File.Copy(Path.Combine(src, Launcher), launcher, true);
+                    MacPlatform.SetMode(launcher, true);
+                    string note = "";
+                    string target = new FileInfo(link).LinkTarget;
+                    if (target == null && !File.Exists(link) && !Directory.Exists(link)) File.CreateSymbolicLink(link, "Data");
+                    else if (target != "Data") note = " " + Resources + "/" + DataLink + " already exists and isn't UCU's link to Data; it was kept.";
+                    string prep = Path.Combine(src, "MechPainterPrep");
+                    string prepSh = Path.Combine(prep, "mech-painter-prep.sh");
+                    if (File.Exists(prepSh)) MacPlatform.SetMode(prepSh, true);
+                    InstallBundledPaintReader(res, prep);
+                    InstallBundledPaintPacks(res, prep);
+                    PreparePaintTargets(dest, res, prep);
+                    if (File.Exists(off)) File.Delete(off);
+                    return "Mod support is on: UCU's ModTek is installed in " + Resources + "/Mods/ModTek; put your mods in that Mods folder and start the game with \""
+                         + Launcher + "\" beside BattleTech.app (BattleTech.app on its own starts without mods)." + note;
+                }
+                foreach (var p in new[] { Tuple.Create(launcher, Path.Combine(src, Launcher)), Tuple.Create(config, ourConfig) })
+                    if (File.Exists(p.Item1) && File.ReadAllBytes(p.Item1).SequenceEqual(File.ReadAllBytes(p.Item2))) File.Delete(p.Item1);
+                if (new FileInfo(link).LinkTarget == "Data") File.Delete(link);
+                File.WriteAllText(off, "Mod support was turned off with ucu mods off. Run ucu mods on to turn it on.\n");
+                return "Mod support is off. The Mods folder in " + Resources + " was kept.";
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return "Mod support couldn't be changed: " + e.Message;
+            }
+        }
+
+        // Installer.InstallBundledModTekFiles on macOS paths: a player's own config.json is kept, and lib/ holds only this
+        // release's files (a stock 4.x ModTek's libraries beside the fork's stop HarmonyX). A linked ModTek (a pack's) is
+        // replaced by the link's removal, never through it.
+        // shortcut: a linked pack ModTek's Injectors are not carried over as on Windows; carry them if a Mac pack needs it.
+        static void InstallModTek(string srcDir, string dstDir)
+        {
+            if (Directory.Exists(dstDir) && new DirectoryInfo(dstDir).LinkTarget != null) Directory.Delete(dstDir);
+            foreach (string file in Directory.EnumerateFiles(srcDir, "*", SearchOption.AllDirectories))
+            {
+                string rel = Path.GetRelativePath(srcDir, file), dst = Path.Combine(dstDir, rel);
+                if (rel == "config.json" && File.Exists(dst)) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                File.Copy(file, dst, true);
+            }
+            string lib = Path.Combine(dstDir, "lib");
+            if (Directory.Exists(lib))
+                foreach (string f in Directory.EnumerateFiles(lib, "*", SearchOption.AllDirectories).ToList())
+                    if (!File.Exists(Path.Combine(srcDir, "lib", Path.GetRelativePath(lib, f)))) File.Delete(f);
         }
 
         const string BundledMarker = ".ucu-bundled";

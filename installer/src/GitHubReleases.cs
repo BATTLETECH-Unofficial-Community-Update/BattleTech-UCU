@@ -303,7 +303,9 @@ namespace ReleaseGate
         {
             return GitHub.Assets(r).Any(a =>
                 string.Equals(a["name"] as string, Gate.U7VaultName, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(a["name"] as string, Remote.InstallerNameFor(true), StringComparison.OrdinalIgnoreCase));
+                string.Equals(a["name"] as string, Gate.U7MacVaultName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(a["name"] as string, Remote.InstallerNameFor(true), StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(a["name"] as string, "ucu-macos-arm64-u7", StringComparison.OrdinalIgnoreCase));
         }
 
         static DateTimeOffset PublishedAt(Dictionary<string, object> r)
@@ -400,11 +402,12 @@ namespace ReleaseGate
                     "both releases and the tag (as drafts while Draft is ticked), then Publish makes them public. Nothing was published.");
 #if PUBLISH_CLI
             bool hasVault = mac
-                ? GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, "package-mac.vault", StringComparison.OrdinalIgnoreCase))
+                ? GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, Gate.MacVaultName, StringComparison.OrdinalIgnoreCase)
+                    || (IsPrerelease(d) && string.Equals(a["name"] as string, Gate.U7MacVaultName, StringComparison.OrdinalIgnoreCase)))
                 : GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, Gate.VaultName, StringComparison.OrdinalIgnoreCase)
                     || (IsPrerelease(d) && string.Equals(a["name"] as string, Gate.U7VaultName, StringComparison.OrdinalIgnoreCase)));
             if (!hasVault)
-                throw new IOException("The data release has no " + (mac ? "package-mac.vault" : (IsPrerelease(d) ? Gate.U7VaultName + " or " + Gate.VaultName : Gate.VaultName)) + " yet: its upload didn't finish. Upload again; nothing was published.");
+                throw new IOException("The data release has no " + (mac ? (IsPrerelease(d) ? Gate.U7MacVaultName + " or " + Gate.MacVaultName : Gate.MacVaultName) : (IsPrerelease(d) ? Gate.U7VaultName + " or " + Gate.VaultName : Gate.VaultName)) + " yet: its upload didn't finish. Upload again; nothing was published.");
 #else
             bool hasVault = GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, Gate.VaultName, StringComparison.OrdinalIgnoreCase)
                 || (IsPrerelease(d) && string.Equals(a["name"] as string, Gate.U7VaultName, StringComparison.OrdinalIgnoreCase)));

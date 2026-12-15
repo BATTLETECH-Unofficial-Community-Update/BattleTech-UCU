@@ -5,7 +5,7 @@
 param([Parameter(Mandatory)][string]$Out)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$sdkVersion = '10.0.404'   # keep equal to build.ps1
+$sdkVersion = '10.0.405'   # keep equal to build.ps1
 $sdk = (& dotnet --list-sdks | Where-Object { $_ -like "$sdkVersion *" } | Select-Object -First 1) -replace '^(\S+) \[(.*)\]$', '$2\$1'
 if (-not $sdk) { throw ".NET SDK $sdkVersion is needed (dotnet --list-sdks): install that exact version." }
 $csc = Join-Path $sdk 'Roslyn\bincore\csc.dll'

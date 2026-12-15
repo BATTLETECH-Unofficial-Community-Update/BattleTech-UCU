@@ -33,9 +33,15 @@ namespace ReleaseGate
     {
         const string DataRepoWindows = "BATTLETECH-Unofficial-Community-Update/BattleTech-UCU-data";
         const string DataRepoMac = "BATTLETECH-Unofficial-Community-Update/BattleTech-UCU-mac-data";
-        const string MacVaultName = "package-mac.vault";
+        const string MacVaultName = Gate.MacVaultName;
+        const string MacU7VaultName = Gate.U7MacVaultName;
         const string MacManifestName = "ucu-manifest-mac.tsv";
         const string MacGogManifestName = "ucu-manifest-mac-gog.tsv";   // PublicManifest.GogFileName under Gate.Use(Mac); only when packed with --gog
+        const string MacU7ManifestName = PublicManifest.U7MacFileName;
+        const string MacU7GogManifestName = PublicManifest.U7MacGogFileName;
+        const string MacToolArm64 = "ucu-macos-arm64";
+        const string MacToolX64 = "ucu-macos-intel";
+        const string MacU7ToolArm64 = "ucu-macos-arm64-u7";
 
         static int Main(string[] a)
         {
@@ -68,13 +74,15 @@ namespace ReleaseGate
                 switch (a[0])
                 {
                     case "prepare": Console.WriteLine(platform == "mac"
-                        ? PrepareMac(need("--package"), need("--assets"), need("--label"), need("--ucu-arm64"), need("--ucu-x64"), opt("--part-gib", "1.95"), log)
+                        ? PrepareMac(need("--package"), need("--assets"), need("--label"), need("--ucu-arm64"), opt("--ucu-x64", null), opt("--part-gib", "1.95"), log)
                         : Prepare(need("--package"), need("--assets"), need("--label"), need("--setup"), need("--verify"), opt("--part-gib", "1.95"), log)); break;
                     case "check": Console.WriteLine(Check(new GitHub(need("--repo"), need("--token")), new GitHub(opt("--data-repo", dataDefault), need("--token")), need("--tag"), log)); break;
                     case "upload":
-                        Console.WriteLine(Upload(need("--assets"), need("--repo"), opt("--data-repo", dataDefault), need("--token"), need("--master-secret"), need("--tag"),
+                        string ua = need("--assets"), ul = need("--label"), uc = opt("--changelog", null);
+                        bool u7Notes = platform == "mac" ? Gate.IsU7MacPackage(ua) : Gate.IsU7Package(ua);
+                        Console.WriteLine(Upload(ua, need("--repo"), opt("--data-repo", dataDefault), need("--token"), need("--master-secret"), need("--tag"),
                             need("--name"), o.ContainsKey("--notes") ? File.ReadAllText(need("--notes")) : platform == "mac"
-                                ? MacDefaultNotes(need("--label"), opt("--changelog", null)) : ManagerForm.DefaultNotes(need("--label"), opt("--changelog", null), Gate.IsU7Package(need("--assets"))), !flags.Contains("--no-draft"),
+                                ? MacDefaultNotes(ul, uc, u7Notes) : ManagerForm.DefaultNotes(ul, uc, u7Notes), !flags.Contains("--no-draft"),
                             platform == "mac", flags.Contains("--prerelease"), log));
                         break;
                     case "verify":
@@ -126,18 +134,23 @@ namespace ReleaseGate
         {
             package = Path.GetFullPath(package); outDir = Path.GetFullPath(outDir); label = Checks.SafeLabel(label);
             long partBytes = PartBytes(partGib);
-            ValidateMacPackage(package, false);
+            bool u7 = Gate.IsU7MacPackage(package);
+            ValidateMacPackage(package, false, u7);
             if (Directory.Exists(outDir) && Directory.EnumerateFileSystemEntries(outDir).Any()) throw new IOException("The assets folder is not empty: " + outDir);
             if (!File.Exists(arm64)) throw new IOException("No arm64 ucu binary at " + arm64);
-            if (!File.Exists(x64)) throw new IOException("No x64 ucu binary at " + x64);
-            List<string> apps = SetupApps(arm64, x64, log);   // before anything is written
+            if (!u7 && string.IsNullOrEmpty(x64)) throw new ArgumentException("Need --ucu-x64");
+            if (!u7 && !File.Exists(x64)) throw new IOException("No x64 ucu binary at " + x64);
+            List<string> apps = SetupApps(arm64, x64, u7, log);   // before anything is written
             Directory.CreateDirectory(outDir);
             foreach (string app in apps) File.Copy(app, Path.Combine(outDir, Path.GetFileName(app)));
-            File.Copy(Path.Combine(package, MacVaultName), Path.Combine(outDir, MacVaultName));
-            File.Copy(Path.Combine(package, MacManifestName), Path.Combine(outDir, MacManifestName));
-            if (File.Exists(Path.Combine(package, MacGogManifestName))) File.Copy(Path.Combine(package, MacGogManifestName), Path.Combine(outDir, MacGogManifestName));
-            File.Copy(arm64, Path.Combine(outDir, "ucu-macos-arm64"));
-            File.Copy(x64, Path.Combine(outDir, "ucu-macos-intel"));
+            string vaultName = u7 ? MacU7VaultName : MacVaultName;
+            string manifestName = u7 ? MacU7ManifestName : MacManifestName;
+            string gogManifestName = u7 ? MacU7GogManifestName : MacGogManifestName;
+            File.Copy(Path.Combine(package, vaultName), Path.Combine(outDir, vaultName));
+            File.Copy(Path.Combine(package, manifestName), Path.Combine(outDir, manifestName));
+            if (File.Exists(Path.Combine(package, gogManifestName))) File.Copy(Path.Combine(package, gogManifestName), Path.Combine(outDir, gogManifestName));
+            File.Copy(arm64, Path.Combine(outDir, u7 ? MacU7ToolArm64 : MacToolArm64));
+            if (!u7) File.Copy(x64, Path.Combine(outDir, MacToolX64));
             List<string> parts = Volumes.WriteParts(package, outDir, label, partBytes, written ?? (n => { }), token);
             var index = Volumes.Index(outDir);
             foreach (string blob in Directory.EnumerateFiles(Path.Combine(package, "data"), "*.pak"))
@@ -156,26 +169,29 @@ namespace ReleaseGate
         }
 
         internal const string SetupAppArm64 = "ucu-setup-macos-arm64.zip", SetupAppX64 = "ucu-setup-macos-intel.zip";   // not "BattleTechUCU*.zip": that is a data part
+        internal const string SetupAppU7Arm64 = "ucu-setup-macos-arm64-u7.zip";
         const string SetupAppRoot = "BattleTech UCU Setup.app/Contents/";
 
         /// <summary>
-        /// The setup apps beside the ucu tools (mac/app.sh writes each next to its tool): both, or none, and then the release
-        /// has the command-line tools only. Each must be notarized, with its ticket stapled, and hold byte for byte the tool
-        /// released with it: the launcher it installs tells an update from itself by that tool's digest.
+        /// The setup apps beside the ucu tools (mac/app.sh writes each next to its tool): both (or arm64 alone for Unity 7),
+        /// or none, and then the release has the command-line tools only. Each must be notarized, with its ticket stapled,
+        /// and hold byte for byte the tool released with it: the launcher it installs tells an update from itself by that tool's digest.
         /// </summary>
-        static List<string> SetupApps(string arm64, string x64, Action<string> log)
+        static List<string> SetupApps(string arm64, string x64, bool u7, Action<string> log)
         {
-            var pairs = new[] { Tuple.Create(arm64, SetupAppArm64), Tuple.Create(x64, SetupAppX64) }
-                .Select(t => Tuple.Create(t.Item1, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(t.Item1)), t.Item2))).ToList();
-            var found = pairs.Where(p => File.Exists(p.Item2)).ToList();
+            var pairs = u7
+                ? new[] { Tuple.Create(arm64, SetupAppU7Arm64) }
+                : new[] { Tuple.Create(arm64, SetupAppArm64), Tuple.Create(x64, SetupAppX64) };
+            var resolved = pairs.Select(t => Tuple.Create(t.Item1, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(t.Item1)), t.Item2))).ToList();
+            var found = resolved.Where(p => File.Exists(p.Item2)).ToList();
             if (found.Count == 0)
             {
                 log("No setup app beside the ucu tools: Mac players get the command-line tools only.");
                 return new List<string>();
             }
-            if (found.Count != pairs.Count) throw new IOException("Only one CPU has its setup app beside its ucu tool: " + found[0].Item2 + ". Take both from one run of the Mac setup app workflow.");
-            foreach (var p in pairs) CheckSetupApp(p.Item2, p.Item1);
-            return pairs.Select(p => p.Item2).ToList();
+            if (found.Count != resolved.Count) throw new IOException("Only one CPU has its setup app beside its ucu tool: " + found[0].Item2 + ". Take both from one run of the Mac setup app workflow.");
+            foreach (var p in resolved) CheckSetupApp(p.Item2, p.Item1);
+            return resolved.Select(p => p.Item2).ToList();
         }
 
         static void CheckSetupApp(string zip, string tool)
@@ -249,15 +265,15 @@ namespace ReleaseGate
         {
             assets = Path.GetFullPath(assets);
             CheckDataRepo(dataName, mac);
+            bool u7 = mac ? Gate.IsU7MacPackage(assets) : Gate.IsU7Package(assets);
             if (mac)
             {
-                ValidateMacPackage(assets, true);
+                ValidateMacPackage(assets, true, u7);
             }
-            bool u7 = !mac && Gate.IsU7Package(assets);
             List<string> files = mac ? MacAssetFiles(assets) : ManagerForm.AssetFiles(assets);
             var exeOnly = MainAssets(files, mac, u7);
             var dataFiles = DataAssets(files, mac);
-            if (mac) RequireMacAssets(files);
+            if (mac) RequireMacAssets(files, u7);
             int bad = 0, ok = 0;
             foreach (var pair in new[] { Tuple.Create(data, dataName, dataFiles), Tuple.Create(main, mainName, exeOnly) })
             {
@@ -320,21 +336,27 @@ namespace ReleaseGate
         // ManagerForm.GitHubUpload without its dialogs: a package that isn't a locked v4 one, or has no public manifest, is refused.
         static List<string> MainAssets(List<string> files, bool mac, bool u7 = false)
         {
+            string[] macNames = u7
+                ? new[] { MacU7ToolArm64, SetupAppU7Arm64, MacU7ManifestName, MacU7GogManifestName }
+                : new[] { MacToolArm64, MacToolX64, SetupAppArm64, SetupAppX64, MacManifestName, MacGogManifestName };
             return files.Where(f => (mac
-                ? MacMainNames
+                ? macNames
                 : new[] { Remote.InstallerNameFor(u7), PublicManifest.FileNameForUnity7(u7), PublicManifest.GogFileNameForUnity7(u7), ManagerForm.VerifyScript })
                 .Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)).ToList();
         }
 
         static List<string> DataAssets(List<string> files, bool mac)
         {
-            return mac ? files.Where(f => !new[] { "ucu-macos-arm64", "ucu-macos-intel", SetupAppArm64, SetupAppX64 }
+            return mac ? files.Where(f => !new[] { MacToolArm64, MacToolX64, MacU7ToolArm64, SetupAppArm64, SetupAppX64, SetupAppU7Arm64 }
                 .Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)).ToList() : files;
         }
 
-        static void RequireMacAssets(List<string> files)
+        static void RequireMacAssets(List<string> files, bool u7)
         {
-            foreach (string required in new[] { "ucu-macos-arm64", "ucu-macos-intel", MacManifestName, MacVaultName })
+            string[] req = u7
+                ? new[] { MacU7ToolArm64, MacU7ManifestName, MacU7VaultName }
+                : new[] { MacToolArm64, MacToolX64, MacManifestName, MacVaultName };
+            foreach (string required in req)
                 if (!files.Any(f => string.Equals(Path.GetFileName(f), required, StringComparison.OrdinalIgnoreCase)))
                     throw new IOException("Mac assets are missing " + required + ". Prepare them again.");
         }
@@ -346,9 +368,11 @@ namespace ReleaseGate
                 .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        static void ValidateMacPackage(string dir, bool preparedAssets)
+        static void ValidateMacPackage(string dir, bool preparedAssets, bool u7)
         {
-            string vault = Path.Combine(dir, MacVaultName);
+            string vaultName = u7 ? MacU7VaultName : MacVaultName;
+            string manifestName = u7 ? MacU7ManifestName : MacManifestName;
+            string vault = Path.Combine(dir, vaultName);
             try
             {
                 using (var f = File.OpenRead(vault))
@@ -363,9 +387,9 @@ namespace ReleaseGate
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is FormatException)
             {
-                throw new IOException("The package's " + MacVaultName + " is not a readable locked macOS v4 vault: " + e.Message, e);
+                throw new IOException("The package's " + vaultName + " is not a readable locked macOS v4 vault: " + e.Message, e);
             }
-            if (!File.Exists(Path.Combine(dir, MacManifestName))) throw new IOException("The package has no " + MacManifestName + ". Pack it again.");
+            if (!File.Exists(Path.Combine(dir, manifestName))) throw new IOException("The package has no " + manifestName + ". Pack it again.");
             if (preparedAssets)
             {
                 if (!Volumes.Index(dir).Keys.Any(k => k.StartsWith("data/", StringComparison.OrdinalIgnoreCase)))
@@ -375,18 +399,23 @@ namespace ReleaseGate
                 throw new IOException("The macOS package has no data/*.pak files.");
         }
 
-        internal static string MacDefaultNotes(string label, string changelog)
+        internal static string MacDefaultNotes(string label, string changelog, bool u7 = false)
         {
-            return "## macOS\r\n\r\nDownload ucu-macos-arm64 for Apple silicon or ucu-macos-intel for Intel, then run `ucu install --remote`.";
+            return u7
+                ? "## macOS (Apple Silicon)\r\n\r\nDownload " + MacU7ToolArm64 + ", then run `ucu install --remote --code <developer code>`."
+                : "## macOS\r\n\r\nDownload ucu-macos-arm64 for Apple silicon or ucu-macos-intel for Intel, then run `ucu install --remote`.";
         }
 
         // One release page per version (Sam, 2026-11-29: "combine the releases"): the Mac data release keeps its tag
         // (v<version>-mac, which ucu reads in BattleTech-UCU-mac-data), and the Mac tools and notes go onto the Windows
         // release v<version> in the visible repository, as one marked section.
         internal const string MacSectionStart = "<!-- macos -->", MacSectionEnd = "<!-- /macos -->";
-        static readonly string[] MacMainNames = { "ucu-macos-arm64", "ucu-macos-intel", SetupAppArm64, SetupAppX64, MacManifestName, MacGogManifestName };
+        static readonly string[] MacMainNames = { MacToolArm64, MacToolX64, SetupAppArm64, SetupAppX64, MacManifestName, MacGogManifestName,
+            MacU7ToolArm64, SetupAppU7Arm64, MacU7ManifestName, MacU7GogManifestName };
         internal const string MacSetupLine = "**Install without Terminal:** download " + SetupAppArm64 + " (Apple silicon) or " + SetupAppX64 +
             " (Intel), open it, and double-click BattleTech UCU Setup.";
+        internal const string MacU7SetupLine = "**Install without Terminal:** download " + SetupAppU7Arm64 +
+            " (Apple silicon), open it, and double-click BattleTech UCU Setup.";
 
         internal static string MainTag(string tag, bool mac)
         {
@@ -434,32 +463,38 @@ namespace ReleaseGate
             assets = Path.GetFullPath(assets);
             CheckDataRepo(dataName, mac);
             GitHub main = new GitHub(mainName, tokenFile), data = new GitHub(dataName, tokenFile);
-            if (mac) ValidateMacPackage(assets, true);
+            bool u7 = mac ? Gate.IsU7MacPackage(assets) : Gate.IsU7Package(assets);
+            if (mac) ValidateMacPackage(assets, true, u7);
             else
             {
                 string problem = ManagerForm.PublishProblem(assets);
                 if (problem != null) throw new IOException(problem + " Nothing was uploaded.");
             }
-            bool u7 = !mac && Gate.IsU7Package(assets);
             if (u7 && !prerelease)
-                throw new IOException("Unity 7 packages (" + Gate.U7VaultName + ") must be uploaded with --prerelease so regular launchers never see them. Nothing was uploaded.");
+                throw new IOException("Unity 7 packages (" + (mac ? MacU7VaultName : Gate.U7VaultName) + ") must be uploaded with --prerelease so regular launchers never see them. Nothing was uploaded.");
             List<string> files = mac ? MacAssetFiles(assets) : ManagerForm.AssetFiles(assets);
             var exeOnly = MainAssets(files, mac, u7);
             var dataFiles = DataAssets(files, mac);
-            if (mac) RequireMacAssets(files);
+            if (mac) RequireMacAssets(files, u7);
             string setupName = Remote.InstallerNameFor(u7);
-            string manifestName = mac ? MacManifestName : PublicManifest.FileNameForUnity7(u7);
+            string manifestName = mac ? (u7 ? MacU7ManifestName : MacManifestName) : PublicManifest.FileNameForUnity7(u7);
+            string gogManifestName = mac ? (u7 ? MacU7GogManifestName : MacGogManifestName) : PublicManifest.GogFileNameForUnity7(u7);
             string manifestFile = Path.Combine(assets, manifestName);
             if (!File.Exists(manifestFile)) throw new IOException("This package has no public manifest (" + manifestName + "). Pack it again.");
+            string macGogLine = mac && File.Exists(Path.Combine(assets, gogManifestName))
+                ? " GOG installs: " + gogManifestName + ", SHA-256 " + PublicManifest.Sha256Of(File.ReadAllBytes(Path.Combine(assets, gogManifestName))) + "."
+                : "";
             string manifestLine = "Public manifest: " + manifestName + ", SHA-256 " + PublicManifest.Sha256Of(File.ReadAllBytes(manifestFile)) +
                 (mac ? ". It lists every file the Mac tool installs, with SHA-512 and origin; check an install with ucu verify."
                     : ". It lists every file this release installs, with SHA-512 and origin; check an install with " + ManagerForm.VerifyScript + " or the installer's Verify install.")
-                + (mac ? "" : ManagerForm.GogManifestLine(assets));
-            if (mac && files.Any(f => Path.GetFileName(f) == SetupAppArm64) && !(body.Contains(SetupAppArm64) && body.Contains(SetupAppX64)))   // notes naming both zips give the instruction themselves
-                body = (body.TrimEnd() + "\n\n" + MacSetupLine).TrimStart();
+                + (mac ? macGogLine : ManagerForm.GogManifestLine(assets));
+            string setupZip = u7 ? SetupAppU7Arm64 : SetupAppArm64;
+            bool hasSetupZipNotes = u7 ? body.Contains(SetupAppU7Arm64) : (body.Contains(SetupAppArm64) && body.Contains(SetupAppX64));
+            if (mac && files.Any(f => Path.GetFileName(f) == setupZip) && !hasSetupZipNotes)   // notes naming the zip(s) give the instruction themselves
+                body = (body.TrimEnd() + "\n\n" + (u7 ? MacU7SetupLine : MacSetupLine)).TrimStart();
             if (!body.Contains(manifestLine)) body = (body.TrimEnd() + "\n\n" + manifestLine).TrimStart();
             string dataBody = mac
-                ? "Encrypted macOS package data for " + name + ". Download the ucu-macos-arm64 or ucu-macos-intel tool from https://github.com/" + mainName + "/releases."
+                ? "Encrypted macOS package data for " + name + ". Download " + (u7 ? MacU7ToolArm64 : "the ucu-macos-arm64 or ucu-macos-intel tool") + " from https://github.com/" + mainName + "/releases."
                 : "Package data for " + name + ". Players: download " + setupName + " from https://github.com/" + mainName + "/releases instead; it downloads these files itself.";
             string mainTag = MainTag(tag, mac);
             Dictionary<string, object> windows = null;

@@ -607,14 +607,22 @@ namespace ReleaseGate
         /// <summary>Where the macOS tools are published: the main repository's release pages (PublishCli), not the Mac data repository.</summary>
         public const string ToolRepo = "BATTLETECH-Unofficial-Community-Update/BattleTech-UCU";
 
+#if UCU_UNITY7
+        /// <summary>The release asset of the Unity 7 macOS tool (Apple Silicon only).</summary>
+        public static string ToolName { get { return "ucu-macos-arm64-u7"; } }
+
+        /// <summary>The notarized setup app's zip for the Unity 7 macOS tool, and the app inside it.</summary>
+        public static string AppZipName { get { return "ucu-setup-macos-arm64-u7.zip"; } }
+#else
         /// <summary>The release asset of the ucu tool for this tool's own CPU.</summary>
         public static string ToolName { get { return System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "ucu-macos-arm64" : "ucu-macos-intel"; } }
 
-        /// <summary>The release list the tool's own app and update come from; --tool-feed replaces it in tests.</summary>
-        public static string ToolFeed = "https://api.github.com/repos/" + ToolRepo + "/releases?per_page=30";
-
         /// <summary>The notarized setup app's zip for this tool's own CPU, and the app inside it.</summary>
         public static string AppZipName { get { return System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "ucu-setup-macos-arm64.zip" : "ucu-setup-macos-intel.zip"; } }
+#endif
+
+        /// <summary>The release list the tool's own app and update come from; --tool-feed replaces it in tests.</summary>
+        public static string ToolFeed = "https://api.github.com/repos/" + ToolRepo + "/releases?per_page=30";
         const string AppInZip = "BattleTech UCU Setup.app";
 
         /// <summary>The published releases that carry this CPU's tool with a digest, newest first.</summary>

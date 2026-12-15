@@ -19,7 +19,8 @@ namespace ReleaseGate
     {
         internal const string MacPackerName = "ReleasePackMac.exe";
         const string DefaultMacDataRepo = "BATTLETECH-Unofficial-Community-Update/BattleTech-UCU-mac-data";
-        const string MacVault = "package-mac.vault", MacManifest = "ucu-manifest-mac.tsv";
+        const string MacVault = Gate.MacVaultName, MacU7Vault = Gate.U7MacVaultName,
+            MacManifest = "ucu-manifest-mac.tsv", MacU7Manifest = PublicManifest.U7MacFileName;
 
         // Package
         readonly TextBox _mPlayer = Box("MacPlayerPath"), _mVersion = Box("MacVersion"), _mRetail = Box("MacRetailPath"), _mGog = Box("MacGogPath"),
@@ -258,8 +259,10 @@ namespace ReleaseGate
         {
             try
             {
-                return dir.Length > 0 && File.Exists(Path.Combine(dir, MacVault)) && File.Exists(Path.Combine(dir, MacManifest)) &&
-                    Directory.Exists(Path.Combine(dir, "data")) && Directory.EnumerateFiles(Path.Combine(dir, "data"), "*.pak").Any();
+                if (dir.Length == 0 || !Directory.Exists(Path.Combine(dir, "data")) || !Directory.EnumerateFiles(Path.Combine(dir, "data"), "*.pak").Any())
+                    return false;
+                bool u7 = Gate.IsU7MacPackage(dir);
+                return File.Exists(Path.Combine(dir, u7 ? MacU7Vault : MacVault)) && File.Exists(Path.Combine(dir, u7 ? MacU7Manifest : MacManifest));
             }
             catch (ArgumentException) { return false; }
         }
@@ -314,7 +317,7 @@ namespace ReleaseGate
             if (!masterOk) Show(_mUnlockNote, "A macOS package is always locked: choose the unlock server's master secret file.", Bad);
             else if (!urlOk) Show(_mUnlockNote, "Enter the unlock server's https address.", Bad);
             else Show(_mUnlockNote, "Packs a package that needs an access code or an owner's proof from " + _mUnlock.Text.Trim() + ". Back up the master secret with the content key.", Good);
-            bool hasPackage = MacPackageOk(package), newPackage = IsNewFolder(package);
+            bool hasPackage = MacPackageOk(package), isU7Mac = hasPackage && Gate.IsU7MacPackage(package), newPackage = IsNewFolder(package);
             if (hasPackage) Show(_mPackageNote, "Existing macOS package. Release it on the Mac release tab, or choose a new folder to pack again.", Good);
             else if (newPackage) Show(_mPackageNote, "A new package will be written here.", Good);
             else if (package.Length == 0) Show(_mPackageNote, "Choose a new folder for the package.", Bad);
@@ -330,10 +333,10 @@ namespace ReleaseGate
             // Release
             string ucuOut = _mUcuOut.Text.Trim(), assets = _mAssets.Text.Trim(), tag = _mTag.Text.Trim();
             bool buildScript = RepoOk && File.Exists(Path.Combine(RepoPath, "tools", "release-gate", "mac", "build.ps1"));
-            bool ucuOk = IsFile(_mArm.Text.Trim()) && IsFile(_mX64.Text.Trim());
-            if (ucuOk && HasBeside(_mArm.Text.Trim(), PublishCli.SetupAppArm64) && HasBeside(_mX64.Text.Trim(), PublishCli.SetupAppX64))
-                Show(_mUcuNote, "Both ucu tools found, with their setup apps: Prepare checks that each is notarized and holds its tool.", Good);
-            else if (ucuOk) Show(_mUcuNote, "Both ucu tools found, without setup apps: Mac players would need Terminal. For a release, take the notarized artifact of the Mac setup app workflow.", Warn);
+            bool ucuOk = IsFile(_mArm.Text.Trim()) && (isU7Mac || IsFile(_mX64.Text.Trim()));
+            if (ucuOk && HasBeside(_mArm.Text.Trim(), isU7Mac ? PublishCli.SetupAppU7Arm64 : PublishCli.SetupAppArm64) && (isU7Mac || HasBeside(_mX64.Text.Trim(), PublishCli.SetupAppX64)))
+                Show(_mUcuNote, (isU7Mac ? "arm64 ucu tool found" : "Both ucu tools found") + ", with setup app(s): Prepare checks notarization and tool match.", Good);
+            else if (ucuOk) Show(_mUcuNote, (isU7Mac ? "arm64 ucu tool found" : "Both ucu tools found") + ", without setup apps: Mac players would need Terminal. For a release, take the notarized artifact of the Mac setup app workflow.", Warn);
             else if (!buildScript) Show(_mUcuNote, "Choose the ucu tools, or set the repository on the Build tab so they can be built.", Bad);
             else Show(_mUcuNote, "Build ucu tools publishes both CPUs into the output folder (it needs the .NET runtime packs: README, macOS).", SystemColors.ControlText);
             _mBuildUcu.Enabled = !_busy && buildScript && ucuOut.Length > 0 && Path.IsPathRooted(ucuOut);
@@ -380,13 +383,16 @@ namespace ReleaseGate
         {
             var files = MacAssetFiles(dir);
             Func<string, bool> has = n => files.Any(f => string.Equals(Path.GetFileName(f), n, StringComparison.OrdinalIgnoreCase));
-            return has(MacVault) && has(MacManifest) && has("ucu-macos-arm64") && has("ucu-macos-intel") && files.Any(IsMacPart);
+            bool u7 = has(MacU7Vault) && has(MacU7Manifest) && has("ucu-macos-arm64-u7");
+            bool u6 = has(MacVault) && has(MacManifest) && has("ucu-macos-arm64") && has("ucu-macos-intel");
+            return (u7 || u6) && files.Any(IsMacPart);
         }
 
         static bool IsMacAssetName(string f)
         {
             string n = Path.GetFileName(f);
-            return IsMacPart(f) || new[] { MacVault, MacManifest, "ucu-manifest-mac-gog.tsv", "ucu-macos-arm64", "ucu-macos-intel", PublishCli.SetupAppArm64, PublishCli.SetupAppX64 }
+            return IsMacPart(f) || new[] { MacVault, MacManifest, "ucu-manifest-mac-gog.tsv", "ucu-macos-arm64", "ucu-macos-intel", PublishCli.SetupAppArm64, PublishCli.SetupAppX64,
+                MacU7Vault, MacU7Manifest, PublicManifest.U7MacGogFileName, "ucu-macos-arm64-u7", PublishCli.SetupAppU7Arm64 }
                 .Contains(n, StringComparer.OrdinalIgnoreCase);
         }
 
@@ -401,7 +407,7 @@ namespace ReleaseGate
                 MessageBox.Show(this, "The GOG Mac folder has no BattleTech.app. Choose GOG's wrapper folder, or clear the field.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            if (previous.Length > 0 && !File.Exists(Path.Combine(previous, MacVault)))
+            if (previous.Length > 0 && !File.Exists(Path.Combine(previous, MacVault)) && !File.Exists(Path.Combine(previous, MacU7Vault)))
             {
                 Log("Previous package not found at " + previous + ": packing everything.");
                 previous = "";
@@ -456,7 +462,7 @@ namespace ReleaseGate
         void MacPrepare()
         {
             string package = Path.GetFullPath(_mPackage.Text.Trim()), outDir = Path.GetFullPath(_mAssets.Text.Trim()), label = Checks.SafeLabel(_mVersion.Text.Trim());
-            string arm = Path.GetFullPath(_mArm.Text.Trim()), x64 = Path.GetFullPath(_mX64.Text.Trim()), gib = _mPartGib.Text.Trim();
+            string arm = Path.GetFullPath(_mArm.Text.Trim()), x64Raw = _mX64.Text.Trim(), x64 = x64Raw.Length > 0 ? Path.GetFullPath(x64Raw) : null, gib = _mPartGib.Text.Trim();
             if (Directory.Exists(outDir) && Directory.EnumerateFileSystemEntries(outDir).Any())
             {
                 var all = Directory.GetFileSystemEntries(outDir);
@@ -513,6 +519,7 @@ namespace ReleaseGate
         void MacPublish()
         {
             string mainName = _mRepo.Text.Trim(), dataName = _mDataRepo.Text.Trim(), tag = _mTag.Text.Trim();
+            string assets = _mAssets.Text.Trim(), masterFile = _mMaster.Text.Trim();
             GitHub main = MacClient(mainName), data = MacClient(dataName);
             if (MessageBox.Show(this, string.Format("Publish the Mac data release {0} in {1}?\n\nMac installs start installing it. The Mac tools are on the Windows release {3} in {2}, which must be published first.",
                     tag, dataName, mainName, PublishCli.MainTag(tag, true)),
@@ -521,6 +528,9 @@ namespace ReleaseGate
             RunJob("Publishing " + tag, token =>
             {
                 PublishCli.CheckDataRepo(dataName, true);
+                string problem = U7PublishProblem(data, tag, assets, masterFile, Log);
+                if (problem != null)
+                    throw new IOException(problem + " Run keyserver\\admin.ps1 dev-only <release id> first (after Upload). Nothing was published.");
                 return GitHubReleases.PublishBoth(main, data, mainName, dataName, tag, Log, true, true);
             }, null, null, null);
         }

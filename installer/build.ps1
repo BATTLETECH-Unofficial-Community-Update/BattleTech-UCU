@@ -6,7 +6,7 @@
 param([string]$Deploy)
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
-$sdkVersion = '10.0.404'   # keep equal to dotnet-version in ci/installer.yml
+$sdkVersion = '10.0.405'   # keep equal to dotnet-version in ci/installer.yml
 $sdk = (& dotnet --list-sdks | Where-Object { $_ -like "$sdkVersion *" } | Select-Object -First 1) -replace '^(\S+) \[(.*)\]$', '$2\$1'
 if (-not $sdk) { throw ".NET SDK $sdkVersion is needed (dotnet --list-sdks): install that exact version." }
 $csc = Join-Path $sdk 'Roslyn\bincore\csc.dll'

@@ -273,11 +273,11 @@ $btaRoot = if ($btaMods -ieq $Bta) { $null } else { $Bta }
 # --- checks before anything is written ---
 # The loader files come from the install's own ModSupport folder when its release carries one (they match that release's
 # game), else from the payload folder beside this script (Beta 1 and earlier).
-# Unity 7 (CoreCLR): the release's ModSupport bundles UCU's universal ModTek and UCU's own CoreCLR loader (no Doorstop, no
-# BattleTechPortBootstrap). The pack's Mono ModTek can't run there, so UCU's ModTek stays in Mods\ModTek and the pack's
+# Unity 7 (CoreCLR): the release's ModSupport bundles UCU's universal ModTek and its loader, BattleHinge (no Doorstop, no
+# BattleTechPortBootstrap; 3.0.0-16A and older carry a loader that reads doorstop_config.ini). The pack's Mono ModTek can't run there, so UCU's ModTek stays in Mods\ModTek and the pack's
 # own injectors are carried into it (below); the pack's ModTek folder is neither linked nor copied.
 if ($CoreClr) {
-    $LoaderFiles = 'winhttp.dll', 'doorstop_config.ini'
+    $LoaderFiles = 'winhttp.dll', $(if (Test-Path -LiteralPath (Join-Path $Payload 'battlehinge_config.ini')) { 'battlehinge_config.ini' } else { 'doorstop_config.ini' })
     foreach ($f in $LoaderFiles) { if (-not (Test-Path (Join-Path $Payload $f))) { Fail "$Payload has no $f. Run the UCU installer with mod support ticked." } }
 } else {
     if (-not (@($LoaderFiles | Where-Object { -not (Test-Path (Join-Path $Payload $_)) }).Count -eq 0)) { $Payload = Join-Path $PSScriptRoot 'payload' }
@@ -376,8 +376,9 @@ if ($Junction) {
     # own. Junctions left by a junction run are removed first: /MIR would otherwise replace their contents, which are the
     # BTA install's.
     # /XD also keeps robocopy's /MIR from purging UCU's own folders (official mods, Mech Painter) on the UCU side.
-    $skipDirs = $CacheDirs + $ucuOwn + ($Skip | ForEach-Object { Join-Path $btaMods $_ })
-    # Unity 7: UCU's ModTek is kept on both sides of the mirror (it is reinstalled below if it went missing).
+    $copyOwned = if ($CoreClr) { $ucuOwn -ne 'ModTek' } else { $ucuOwn }
+    $skipDirs = $CacheDirs + @($copyOwned) + @($Skip | ForEach-Object { Join-Path $btaMods $_ })
+    # Keep the top-level ModTek on both sides without excluding nested mod payloads of the same name.
     if ($CoreClr) { $skipDirs += (Join-Path $btaMods 'ModTek'), (Join-Path $ucuMods 'ModTek') }
     if (Test-Path $btaMods) {
         $n = Clear-Links $ucuMods

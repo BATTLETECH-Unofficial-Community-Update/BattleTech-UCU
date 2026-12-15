@@ -37,7 +37,7 @@ and makes desktop or Start menu shortcuts, or a bug report zip on your Desktop, 
   ```
   gh attestation verify BattleTechUCUSetup.exe -R BATTLETECH-Unofficial-Community-Update/BattleTech-UCU
   ```
-  The build is reproducible: with .NET SDK 10.0.404, `build.ps1` gives the same bytes as the workflow for the same commit.
+  The build is reproducible: with .NET SDK 10.0.405, `build.ps1` gives the same bytes as the workflow for the same commit.
 - **What a release installs.** Each release publishes `ucu-manifest.tsv`, and its SHA-256 is in the release notes. It
   lists every file the release installs, with its size, SHA-512 and origin:
   - `retail`: identical to a file in your own BATTLETECH install, and taken from it: a hard link when UCU is on the
@@ -57,7 +57,7 @@ and makes desktop or Start menu shortcuts, or a bug report zip on your Desktop, 
 
 ## Building
 
-You need Windows and the .NET SDK 10.0.404. The exes target the .NET Framework that ships with Windows, so players need no
+You need Windows and the .NET SDK 10.0.405. The exes target the .NET Framework that ships with Windows, so players need no
 runtime.
 
 ```

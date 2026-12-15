@@ -1089,8 +1089,18 @@ namespace ReleaseGate
         }
 
         // Mod support (tools/mod-bootstrap/README.md): a release ships ModSupport\ inert, because Doorstop only reads files beside
-        // the exe. Copying these three there turns it on. They aren't in the install record, so an update never reverts them.
-        static readonly string[] ModLoaderFiles = { "winhttp.dll", "BattleTechPortBootstrap.dll", "doorstop_config.ini" };
+        // the exe. Copying these there turns it on. They aren't in the install record, so an update never reverts them.
+        static readonly string[] DoorstopFiles = { "winhttp.dll", "BattleTechPortBootstrap.dll", "doorstop_config.ini" };
+        // Unity 7: BattleHinge, from the ModTek release the ModSupport folder bundles.
+        static readonly string[] BattleHingeFiles = { "winhttp.dll", "battlehinge_config.ini" };
+        // UCU's loader before BattleHinge (3.0.0-16A and older) left these beside the exe; BattleHinge doesn't read them.
+        static readonly string[] RetiredLoaderFiles = { "doorstop_config.ini", "ucu-coreclr-loader.log" };
+
+        /// <summary>The loader files a release's ModSupport folder places beside the exe: BattleHinge's (Unity 7) or Doorstop's (Unity 6).</summary>
+        public static string[] LoaderFiles(string support)
+        {
+            return File.Exists(Path.Combine(support, BattleHingeFiles[1])) ? BattleHingeFiles : DoorstopFiles;
+        }
         public const string ModsOffName = ".ucu-mods-off";
 
         /// <summary>The install's last choice: on unless the player turned it off. A new install starts on.</summary>
@@ -1109,7 +1119,8 @@ namespace ReleaseGate
         public static string ApplyMods(string dest, bool on)
         {
             string src = Path.Combine(dest, "ModSupport");
-            bool hasLoader = ModLoaderFiles.All(f => File.Exists(Path.Combine(src, f)));
+            string[] loader = LoaderFiles(src);
+            bool hasLoader = loader.All(f => File.Exists(Path.Combine(src, f)));
             string bundledModTek = Path.Combine(src, "ModTek");
             bool hasBundledModTek = File.Exists(Path.Combine(bundledModTek, "lib", "ModTek.Preloader.dll"));
             if (!hasLoader && !hasBundledModTek) return null;
@@ -1118,11 +1129,13 @@ namespace ReleaseGate
             {
                 if (on)
                 {
-                    foreach (string f in ModLoaderFiles)
+                    foreach (string f in loader)
                     {
                         string from = Path.Combine(src, f);
                         if (File.Exists(from)) File.Copy(from, Path.Combine(dest, f), true);
                     }
+                    if (loader == BattleHingeFiles)
+                        foreach (string f in RetiredLoaderFiles) File.Delete(Path.Combine(dest, f));
                     if (hasBundledModTek) InstallBundledModTek(bundledModTek, Path.Combine(dest, "Mods", "ModTek"));
                     // Mech Painter: the paint reader and packs go into Mods\ whichever ModTek the install uses (bundled or a pack's).
                     InstallBundledPaintReader(dest, src);
@@ -1134,7 +1147,7 @@ namespace ReleaseGate
                         ? "Mod support is on: universal ModTek (CoreCLR) is installed in Mods\\ModTek."
                         : "Mod support is on: ModTek mods in the Mods folder load when the game starts.";
                 }
-                foreach (string f in ModLoaderFiles)
+                foreach (string f in loader)
                 {
                     string from = Path.Combine(src, f), target = Path.Combine(dest, f);
                     if (File.Exists(from) && File.Exists(target) && File.ReadAllBytes(target).SequenceEqual(File.ReadAllBytes(from))) File.Delete(target);
@@ -1171,15 +1184,19 @@ namespace ReleaseGate
         // like) are the pack's, and ModTek runs only what is in its own Injectors folder.
         static readonly string[] OwnInjectorFiles = { "ModTekInjector.dll", "ModTekSimpleInjector.dll", "ModTekSimpleInjector.Example.xml" };
 
+        static bool CanReplaceBundledDir(string dir, string marker, out bool exists)
+        {
+            exists = Directory.Exists(dir);
+            return !exists || ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) == 0 && File.Exists(Path.Combine(dir, marker)));
+        }
+
         static void InstallBundledPaintReader(string dest, string support)
         {
             string source = Path.Combine(support, "MechPainterPrep", "MechPaintProof");
             if (!File.Exists(Path.Combine(source, "MechPaintProof.dll"))) return;
             string target = Path.Combine(dest, "Mods", "MechPaintProof");
             const string marker = ".ucu-bundled";
-            if (Directory.Exists(target) &&
-                (((File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0) ||
-                 !File.Exists(Path.Combine(target, marker)))) return;
+            if (!CanReplaceBundledDir(target, marker, out _)) return;
             Directory.CreateDirectory(target);
             foreach (string name in new[] { "MechPaintProof.dll", "mod.json", marker })
                 File.Copy(Path.Combine(source, name), Path.Combine(target, name), true);
@@ -1195,11 +1212,8 @@ namespace ReleaseGate
             foreach (string pack in Directory.GetDirectories(packs))
             {
                 string target = Path.Combine(dest, "Mods", Path.GetFileName(pack));
-                if (Directory.Exists(target))
-                {
-                    if ((File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0 || !File.Exists(Path.Combine(target, marker))) continue;
-                    Directory.Delete(target, true);
-                }
+                if (!CanReplaceBundledDir(target, marker, out bool exists)) continue;
+                if (exists) Directory.Delete(target, true);
                 foreach (string file in Directory.GetFiles(pack, "*", SearchOption.AllDirectories))
                 {
                     string to = Path.Combine(target, file.Substring(pack.Length).TrimStart(Path.DirectorySeparatorChar));
@@ -1279,7 +1293,7 @@ namespace ReleaseGate
                 File.Copy(file, dst, true);
             }
             // lib\ is ModTek's own code: a stock 4.x ModTek's Mono.Cecil, MonoMod and 0Harmony left beside the fork's coreclr10
-            // ones stop HarmonyX at start, so only this release's files stay there.
+            // ones stop HarmonyX at start (leg C-mixed, u7-modtek-package-20261209), so only this release's files stay there.
             string lib = Path.Combine(dstDir, "lib");
             if (Directory.Exists(lib))
                 foreach (string f in Directory.EnumerateFiles(lib, "*", SearchOption.AllDirectories).ToList())
@@ -1297,7 +1311,7 @@ namespace ReleaseGate
         public static string CheckD3D12Loader(string dest)
         {
             string src = Path.Combine(dest, "ModSupport");
-            if (!ModsWanted(dest) || !ModLoaderFiles.All(f => File.Exists(Path.Combine(src, f)))) return null;
+            if (!ModsWanted(dest) || !DoorstopFiles.All(f => File.Exists(Path.Combine(src, f)))) return null;
             string have = Path.Combine(dest, "winhttp.dll"), ours = Path.Combine(src, "winhttp.dll");
             string line;
             try
@@ -1306,7 +1320,7 @@ namespace ReleaseGate
                 Version v = DoorstopVersion(have), u = DoorstopVersion(ours);
                 if (v != null && u != null && v < u)
                 {
-                    foreach (string f in ModLoaderFiles) File.Copy(Path.Combine(src, f), Path.Combine(dest, f), true);
+                    foreach (string f in DoorstopFiles) File.Copy(Path.Combine(src, f), Path.Combine(dest, f), true);
                     line = "DirectX 12: replaced the mod loader beside the game (Doorstop v" + v + ", which crashes on DirectX 12) with UCU's v" + u + ".";
                 }
                 else

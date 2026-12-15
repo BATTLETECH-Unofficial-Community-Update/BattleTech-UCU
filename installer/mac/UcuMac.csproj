@@ -13,6 +13,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>   <!-- the version below is what the tool sends the server (Unlock.Version) -->
     <DefineConstants>$(DefineConstants);UCU_MAC;SETUP</DefineConstants>
+    <DefineConstants Condition="'$(UcuUnity7)' == 'true'">$(DefineConstants);UCU_UNITY7</DefineConstants>
     <InvariantGlobalization>true</InvariantGlobalization>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>

@@ -66,7 +66,12 @@ namespace ReleaseGate
         public static PreviousPack Load(string dir, byte[] key, bool newKey, byte[] steamFingerprint, byte[] gogFingerprint, byte[] master)
         {
             dir = Path.GetFullPath(dir);
-            string vaultName = Gate.IsU7Package(dir) ? Gate.U7VaultName : Gate.VaultName;
+#if UCU_MAC
+            bool prevU7 = Gate.Platform != null ? Gate.IsU7MacPackage(dir) : Gate.IsU7Package(dir);
+#else
+            bool prevU7 = Gate.IsU7Package(dir);
+#endif
+            string vaultName = Gate.VaultNameFor(prevU7);
             string vault = Path.Combine(dir, vaultName);
             if (!File.Exists(vault)) throw new FileNotFoundException("The previous package has no " + vaultName + ": " + dir, vault);
             var head = new byte[8];
@@ -176,7 +181,7 @@ namespace ReleaseGate
         static readonly string[] SkipDirs = { "Mods", "ModSaves", "BTASaves", "DumpBox", "Mods_sfx", "Music", "BattleTech_Data/StreamingAssets/aa" };
         static readonly string[] SkipFiles = { "MapProbe.dll", "DlcProbe.dll", "doorstop_config.probe.ini", "doorstop_config.modded.ini", "HarmonyFileLog.log", "BattleTechPortBootstrap.log",
             // The mod bootstrap needs Mods/, which a vanilla release leaves out.
-            "winhttp.dll", "doorstop_config.ini", "BattleTechPortBootstrap.dll", "doorstop_config.off.ini", ".doorstop_version",
+            "winhttp.dll", "doorstop_config.ini", "BattleTechPortBootstrap.dll", "doorstop_config.off.ini", ".doorstop_version", "battlehinge_config.ini", "battlehinge.log", "UcuCoreClrBootstrap.log",
             // Probe left in full-6 by the visual track's build checks.
             "VisualBuildProbe.dll" };
         // Unity's own "<name>_BackUpThisFolder_ButDontShipItWithYourGame" folder at the player root (a Unity 7 build writes
@@ -338,6 +343,17 @@ namespace ReleaseGate
         {
             return path.Substring(root.TrimEnd('\\', '/').Length + 1).Replace('\\', '/');
         }
+
+#if UCU_MAC
+        static bool IsCoreClrMacApp(string app)
+        {
+            return Directory.Exists(Path.Combine(app, "Contents", "Frameworks", "CoreCLR"))
+                || Directory.Exists(Path.Combine(app, "Contents", "Resources", "Data", "CoreCLR"))
+                || Directory.Exists(Path.Combine(app, "Contents", "CoreCLR"))
+                || File.Exists(Path.Combine(app, "Contents", "Managed", "System.Private.CoreLib.dll"))
+                || File.Exists(Path.Combine(app, "Contents", "Resources", "Data", "Managed", "System.Private.CoreLib.dll"));
+        }
+#endif
 
         /// <summary>True when a file at this player-relative path goes into a release.</summary>
         public static bool Ships(string rel)
@@ -582,7 +598,7 @@ namespace ReleaseGate
                 stores = new Dictionary<string, List<Entry>> { { Gate.Gog, section } };
             }
 #if UCU_MAC
-            bool u7 = false;
+            bool u7 = lay.Platform == null ? Directory.Exists(Path.Combine(player, "CoreCLR")) : IsCoreClrMacApp(Path.Combine(player, "BattleTech.app"));
 #else
             bool u7 = Directory.Exists(Path.Combine(player, "CoreCLR"));
 #endif

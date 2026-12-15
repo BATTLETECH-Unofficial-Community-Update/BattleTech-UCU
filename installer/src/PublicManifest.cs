@@ -64,8 +64,22 @@ namespace ReleaseGate
 #endif
         public const string U7FileName = "ucu-manifest-u7.tsv";
         public const string U7GogFileName = "ucu-manifest-u7-gog.tsv";
-        public static string FileNameForUnity7(bool unity7) { return unity7 ? U7FileName : FileName; }
-        public static string GogFileNameForUnity7(bool unity7) { return unity7 ? U7GogFileName : GogFileName; }
+        public const string U7MacFileName = "ucu-manifest-mac-u7.tsv";
+        public const string U7MacGogFileName = "ucu-manifest-mac-u7-gog.tsv";
+        public static string FileNameForUnity7(bool unity7)
+        {
+#if UCU_MAC
+            if (Gate.Platform != null) return unity7 ? U7MacFileName : "ucu-manifest-mac.tsv";
+#endif
+            return unity7 ? U7FileName : FileName;
+        }
+        public static string GogFileNameForUnity7(bool unity7)
+        {
+#if UCU_MAC
+            if (Gate.Platform != null) return unity7 ? U7MacGogFileName : "ucu-manifest-mac-gog.tsv";
+#endif
+            return unity7 ? U7GogFileName : GogFileName;
+        }
 
         /// <summary>The package's manifest for an install from this store; an install keeps it as FileName.</summary>
         public static string FileNameFor(string store) { return store == Gate.Gog ? GogFileName : FileName; }
@@ -219,6 +233,9 @@ namespace ReleaseGate
             // The macOS module's player; Unity signs its files again when it builds, so a stock file may still read as built.
             @"Editor\Data\PlaybackEngines\MacStandaloneSupport\Variations\macos_x64arm64_player_nondevelopment_mono\UnityPlayer.app\Contents",
             @"Editor\Data\PlaybackEngines\MacStandaloneSupport\Variations\mono",   // the stock managed assemblies a Mac player copies
+            @"Editor\Data\PlaybackEngines\MacStandaloneSupport\Variations\macos_arm64_player_nondevelopment_coreclr\UnityPlayer.app\Contents",
+            @"Editor\Data\PlaybackEngines\MacStandaloneSupport\Variations\coreclr",
+            @"Editor\Data\PlaybackEngines\MacStandaloneSupport\Variations\CoreCLRShared",
 #endif
         };
 

@@ -76,6 +76,10 @@ namespace ReleaseGate
     public static class Gate
     {
         public const uint AppId = 637090;
+        public const string MacVaultName = "package-mac.vault";
+        public const string U7MacVaultName = "package-mac-u7.vault";
+        /// <summary>Unity 7 CoreCLR Windows preview packages keep their own vault name so already-shipped Unity 6 launchers never see them.</summary>
+        public const string U7VaultName = "package-u7.vault";
 #if UCU_MAC
         public static string VaultName = "package.vault";
         /// <summary>The platform string of a macOS Steam package (vault BTU6GAM4). A Windows package has none.</summary>
@@ -94,8 +98,12 @@ namespace ReleaseGate
             VaultName = platform == null ? "package.vault" : "package-linux.vault";
             PublicManifest.FileName = platform == null ? "ucu-manifest.tsv" : "ucu-manifest-linux.tsv";
             PublicManifest.GogFileName = platform == null ? "ucu-manifest-gog.tsv" : "ucu-manifest-linux-gog.tsv";
+#elif UCU_UNITY7
+            VaultName = platform == null ? U7VaultName : U7MacVaultName;
+            PublicManifest.FileName = platform == null ? PublicManifest.U7FileName : PublicManifest.U7MacFileName;
+            PublicManifest.GogFileName = platform == null ? PublicManifest.U7GogFileName : PublicManifest.U7MacGogFileName;
 #else
-            VaultName = platform == null ? "package.vault" : "package-mac.vault";
+            VaultName = platform == null ? "package.vault" : MacVaultName;
             PublicManifest.FileName = platform == null ? "ucu-manifest.tsv" : "ucu-manifest-mac.tsv";
             PublicManifest.GogFileName = platform == null ? "ucu-manifest-gog.tsv" : "ucu-manifest-mac-gog.tsv";
 #endif
@@ -117,12 +125,21 @@ namespace ReleaseGate
 #else
         public const string VaultName = "package.vault";
 #endif
-        /// <summary>Unity 7 CoreCLR Windows preview packages keep their own vault name so already-shipped Unity 6 launchers never see them.</summary>
-        public const string U7VaultName = "package-u7.vault";
-        public static string VaultNameFor(bool unity7) { return unity7 ? U7VaultName : VaultName; }
+        public static string VaultNameFor(bool unity7)
+        {
+#if UCU_MAC
+            if (Platform != null) return unity7 ? U7MacVaultName : MacVaultName;
+#endif
+            return unity7 ? U7VaultName : VaultName;
+        }
         public static bool IsU7Package(string dir)
         {
             try { return !string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, U7VaultName)); }
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException) { return false; }
+        }
+        public static bool IsU7MacPackage(string dir)
+        {
+            try { return !string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, U7MacVaultName)); }
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException) { return false; }
         }
 
@@ -156,7 +173,11 @@ namespace ReleaseGate
         public static bool SetsAppIdInCode(string player)
         {
 #if UCU_MAC
-            string dll = Path.Combine(player, Layout.Of(player).Data + "Managed/Assembly-CSharp.dll");
+            Layout lay = Layout.Of(player);
+            string dll = lay.Platform == MacPlatform
+                ? Path.Combine(player, "BattleTech.app", "Contents", "Managed", "Assembly-CSharp.dll")
+                : Path.Combine(player, "Managed", "Assembly-CSharp.dll");
+            if (!File.Exists(dll)) dll = Path.Combine(player, lay.Data + "Managed/Assembly-CSharp.dll");
 #else
             // Unity 7 CoreCLR places Managed/ beside BattleTech.exe; Unity 6 Mono places it under BattleTech_Data/Managed/.
             string dll = Path.Combine(player, "Managed", "Assembly-CSharp.dll");

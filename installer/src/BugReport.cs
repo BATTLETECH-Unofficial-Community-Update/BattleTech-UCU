@@ -102,12 +102,14 @@ namespace ReleaseGate
             if (Launcher.IsInstall(install))
             {
                 if (Installer.Unfinished(install)) notes.Add("The last install or update of this folder didn't finish (" + Installer.PendingName + " is there).");
-                foreach (string f in new[] { "BattleTechPortBootstrap.log", "doorstop_config.ini", Installer.LauncherLogName, Launcher.LinkMarker, Launcher.LegacyLinkMarker, "build-label.txt" })
+                foreach (string f in new[] { "BattleTechPortBootstrap.log", "doorstop_config.ini", "battlehinge_config.ini", "battlehinge.log", "UcuCoreClrBootstrap.log", Installer.LauncherLogName, Launcher.LinkMarker, Launcher.LegacyLinkMarker, "build-label.txt" })
                     list.Add(new Source { Path = Path.Combine(install, f), Entry = "install/" + f });
 #if UCU_MAC
                 // ModTek's Mac layout keeps Mods inside the app (MacMods.cs); the launcher with mods is beside the app.
                 string mods = Path.Combine(install, "BattleTech.app", "Contents", "Resources", "Mods");
                 list.Add(new Source { Path = Path.Combine(install, "BattleTech.app", "Contents", "Resources", "BattleTechPortBootstrap.log"), Entry = "install/app-BattleTechPortBootstrap.log" });
+                foreach (string f in new[] { "battlehinge_config.ini", "battlehinge.log", "UcuCoreClrBootstrap.log" })
+                    list.Add(new Source { Path = Path.Combine(install, "BattleTech.app", "Contents", "Resources", f), Entry = "install/app-" + f });
 #else
                 string mods = Path.Combine(install, "Mods");
 #endif
@@ -153,7 +155,7 @@ namespace ReleaseGate
             sys.AppendLine("macOS: " + Environment.OSVersion.VersionString + "; " + System.Runtime.InteropServices.RuntimeInformation.OSArchitecture
                 + " (this tool " + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture + ")");
 #elif UCU_UNITY7
-            sys.AppendLine("Unity 7 Preview (D3D12 split jobs); AI thinking: " + settings.AiThinking + " ms; weighted hit numbers: " + (settings.WeightedHitNumbers ? "true" : "false") + "; extra arguments: " + (settings.ExtraArgs ?? ""));
+            sys.AppendLine("Unity 7 Preview; Graphics API setting: " + settings.GraphicsApi + "; AI thinking: " + settings.AiThinking + " ms; weighted hit numbers: " + (settings.WeightedHitNumbers ? "true" : "false") + "; extra arguments: " + (settings.ExtraArgs ?? ""));
             sys.AppendLine("Windows: " + Environment.OSVersion.VersionString + (Environment.Is64BitOperatingSystem ? " (64-bit)" : " (32-bit)"));
 #else
             sys.AppendLine("Graphics API setting: " + settings.GraphicsApi + "; AI thinking: " + settings.AiThinking + " ms; weighted hit numbers: " + (settings.WeightedHitNumbers ? "true" : "false") + "; extra arguments: " + (settings.ExtraArgs ?? ""));

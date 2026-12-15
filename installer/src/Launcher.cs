@@ -115,9 +115,7 @@ namespace ReleaseGate
             }
             b.Append("CheckOnStart=").Append(CheckOnStart ? "1" : "0").Append("\r\n");
             b.Append("CloseOnPlay=").Append(CloseOnPlay ? "1" : "0").Append("\r\n");
-#if !UCU_UNITY7
             b.Append("GraphicsApi=").Append(GraphicsApi).Append("\r\n");
-#endif
             b.Append("AiThinking=").Append(AiThinking).Append("\r\n");
             b.Append("WeightedHitNumbers=").Append(WeightedHitNumbers ? "true" : "false").Append("\r\n");
 #if !UCU_UNITY7
@@ -257,10 +255,10 @@ namespace ReleaseGate
         {
             var l = new List<string>();
 #if UCU_UNITY7
-            // Unity 7 URP targets DirectX 12 with split graphics jobs; leave -force-d3d11 usable via Extra launch options if needed.
+            // The Windows player ships DirectX 11 and 12 shaders. A -force-d3d11 kept in Extra launch options from before the setting still wins.
             string extra = (s.ExtraArgs ?? "").Trim();
             if (extra.IndexOf("-force-d3d11", StringComparison.OrdinalIgnoreCase) < 0)
-                l.Add("-force-d3d12 -force-gfx-jobs split");
+                l.Add(s.GraphicsApi == LauncherSettings.D3D11 ? "-force-d3d11" : "-force-d3d12 -force-gfx-jobs split");
             // The game reads ai-thinking=20 or 30 (patch 226); anything else is 20 there.
             l.Add("-ai-thinking=" + (s.AiThinking == 20 ? 20 : 30));
             // The game reads use-weighted-hit-numbers=true or false (patch 255); anything else is true there.
@@ -393,9 +391,14 @@ namespace ReleaseGate
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is InvalidOperationException) { return new PackLink(); }
         }
 
-        /// <summary>True when the install's ModSupport folder holds what link-mods.ps1 places: Doorstop and its config, which
-        /// every release with mod support carries (Unity 6 adds BattleTechPortBootstrap.dll, Unity 7 its own ModTek).</summary>
-        public static bool CanLink(string dest) { return new[] { "winhttp.dll", "doorstop_config.ini" }.All(f => File.Exists(Path.Combine(dest, "ModSupport", f))); }
+        /// <summary>True when the install's ModSupport folder holds what link-mods.ps1 places: the loader (winhttp.dll) and its
+        /// config, Doorstop's (Unity 6, and Unity 7 up to 3.0.0-16A) or BattleHinge's (Unity 7).</summary>
+        public static bool CanLink(string dest)
+        {
+            string support = Path.Combine(dest, "ModSupport");
+            return File.Exists(Path.Combine(support, "winhttp.dll"))
+                && new[] { "battlehinge_config.ini", "doorstop_config.ini" }.Any(f => File.Exists(Path.Combine(support, f)));
+        }
 
         /// <summary>Writes this exe's own link-mods.ps1 (an embedded resource) to a temp folder and returns its path.</summary>
         static string WriteLinkScript()
@@ -409,8 +412,6 @@ namespace ReleaseGate
             return path;
         }
 
-        /// <summary>The loader files link-mods.ps1 places in the install's root, from the release's ModSupport folder.</summary>
-        static readonly string[] LoaderFiles = { "winhttp.dll", "BattleTechPortBootstrap.dll", "doorstop_config.ini" };
         static readonly string[] CacheDirs = { ".modtek", ".port" };
 
         static string ModTekVersion(string mods)
@@ -449,7 +450,7 @@ namespace ReleaseGate
                 else if (bundledModTek && (File.GetAttributes(ucuModTek) & FileAttributes.ReparsePoint) != 0)
                     bad.Add("Mods\\ModTek is linked to the pack's ModTek instead of UCU's ModTek (CoreCLR)");
                 // The release's own loader files: the installer updates ModSupport but leaves the root's copies alone.
-                foreach (string f in LoaderFiles)
+                foreach (string f in Installer.LoaderFiles(support))
                 {
                     string mine = Path.Combine(dest, f), want = Path.Combine(support, f);
                     if (!File.Exists(want)) continue;   // a release with no ModSupport folder: the script used its own payload

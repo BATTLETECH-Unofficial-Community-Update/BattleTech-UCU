@@ -143,40 +143,25 @@ jobs:
     env:
       TAG: ${{ inputs.tag }}
       GH_TOKEN: ${{ github.token }}
-      NAME: BattleTechUCUSetup-u7 (3.x beta)
     steps:
       - name: Download, check and zip the launcher
         run: |
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern BattleTechUCUSetup-u7.exe
           gh attestation verify BattleTechUCUSetup-u7.exe --repo "$GITHUB_REPOSITORY"
           sha256sum BattleTechUCUSetup-u7.exe
           zip BattleTechUCUSetup-u7.zip BattleTechUCUSetup-u7.exe
 
-      # First upload: creates the file. It refuses when the page already has one of this name.
-      - name: Create the 3.x file on Nexus
-        env:
-          NEXUS_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
-          DRY_RUN: ${{ inputs.dry_run }}
-        run: |
-          set -euo pipefail
-          api=https://api.nexusmods.com/v3 zip=BattleTechUCUSetup-u7.zip
-          nexus() { curl -sS --fail-with-body -H "apikey: $NEXUS_KEY" -H 'Content-Type: application/json' "$@"; }
-          files=$(nexus "$api/mods/10256381903642/files")
-          if jq -e --arg n "$NAME" '[.. | .name? | select(. == $n)] | length > 0' <<< "$files" > /dev/null; then
-            echo "::error::Nexus already has a file named $NAME: add a version to it instead"; exit 1
-          fi
-          if [ "$DRY_RUN" = true ]; then echo "Dry run: nothing sent to Nexus"; exit 0; fi
-          upload=$(jq -n --arg f "$zip" --argjson s "$(stat -c %s "$zip")" --arg m "$(md5sum "$zip" | cut -d' ' -f1)" \
-            '{filename: $f, size_bytes: $s, md5: $m}' | nexus -d @- "$api/uploads")
-          id=$(jq -er .data.id <<< "$upload")
-          curl -sS --fail -T "$zip" -H 'Content-Type: application/octet-stream' -H "Content-Disposition: attachment; filename=\"$zip\"" \
-            -H "Content-MD5: $(openssl dgst -md5 -binary "$zip" | base64)" "$(jq -er .data.presigned_url <<< "$upload")"
-          nexus -X POST "$api/uploads/$id/finalise" > /dev/null
-          for i in $(seq 60); do
-            state=$(nexus "$api/uploads/$id" | jq -r .data.state); [ "$state" = available ] && break; sleep 5
-          done
-          [ "$state" = available ] || { echo "::error::the upload is still $state"; exit 1; }
-          jq -n --arg u "$id" --arg n "$NAME" --arg v "${TAG#v}" '{upload_id: $u, mod_id: "10256381903642", name: $n, version: $v,
-            file_category: "optional", allow_mod_manager_download: false, update_mod_version: false,
-            description: "Windows launcher for the UCU 3.x public beta (Unity 7). The stable release is still 2.4.10-5B."}' |
-            nexus -d @- "$api/mod-files"
+      - name: Upload the 3.x launcher
+        if: ${{ inputs.dry_run != true }}
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: "10256381908942"   # "BattleTechUCUSetup-u7 (3.x beta)", created 2026-12-15
+          filename: BattleTechUCUSetup-u7.zip
+          version: ${{ env.VERSION }}
+          display_name: BattleTechUCUSetup-u7 (3.x beta)
+          description: Windows launcher for the UCU 3.x public beta (Unity 7). The main file is the stable 2.x release.
+          category: optional
+          archive_existing_version: true
+          allow_mod_manager_download: false

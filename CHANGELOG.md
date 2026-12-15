@@ -1,6 +1,6 @@
 # Changelog
 
-The most recent public release is [2.4.10-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.10-5B).
+The most recent public release is [2.4.10-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.10-5B). (3.x is building and this line will be replaced shortly)
 
 ## 3.0.0-1B (BTUCU 3.0 Beta 1)
 

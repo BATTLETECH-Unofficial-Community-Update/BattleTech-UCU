@@ -6,6 +6,7 @@
 # API key of an account on the mod page's team. Run it by hand (Actions > Run workflow) with dry_run on to see the zips
 # it would upload; the Nexus steps are skipped then. Mac assets uploaded after the release was published are not seen by
 # the automatic run: run it by hand with mac_only on, which leaves the Windows file alone.
+# A 3.x tag uploads only the 3.x Windows launcher, as its own optional file beside 2.x's, and only when run by hand.
 name: Upload to Nexus Mods
 
 on:
@@ -34,7 +35,7 @@ permissions:
 
 jobs:
   nexus:
-    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    if: (github.event_name == 'workflow_dispatch' || !github.event.release.prerelease) && !startsWith(github.event.release.tag_name || inputs.tag, 'v3.')
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
@@ -135,3 +136,47 @@ jobs:
           jq -n --arg v "$VERSION" --rawfile c changelog.txt '{version: $v, changelog: $c}' |
             curl -sS --fail-with-body -X POST https://api.nexusmods.com/v3/mods/10256381903642/changelogs \
               -H "apikey: $NEXUS_KEY" -H 'Content-Type: application/json' -d @-
+
+  windows-3x:
+    if: github.event_name == 'workflow_dispatch' && startsWith(inputs.tag, 'v3.')
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      NAME: BattleTechUCUSetup-u7 (3.x beta)
+    steps:
+      - name: Download, check and zip the launcher
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern BattleTechUCUSetup-u7.exe
+          gh attestation verify BattleTechUCUSetup-u7.exe --repo "$GITHUB_REPOSITORY"
+          sha256sum BattleTechUCUSetup-u7.exe
+          zip BattleTechUCUSetup-u7.zip BattleTechUCUSetup-u7.exe
+
+      # First upload: creates the file. It refuses when the page already has one of this name.
+      - name: Create the 3.x file on Nexus
+        env:
+          NEXUS_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          api=https://api.nexusmods.com/v3 zip=BattleTechUCUSetup-u7.zip
+          nexus() { curl -sS --fail-with-body -H "apikey: $NEXUS_KEY" -H 'Content-Type: application/json' "$@"; }
+          files=$(nexus "$api/mods/10256381903642/files")
+          if jq -e --arg n "$NAME" '[.. | .name? | select(. == $n)] | length > 0' <<< "$files" > /dev/null; then
+            echo "::error::Nexus already has a file named $NAME: add a version to it instead"; exit 1
+          fi
+          if [ "$DRY_RUN" = true ]; then echo "Dry run: nothing sent to Nexus"; exit 0; fi
+          upload=$(jq -n --arg f "$zip" --argjson s "$(stat -c %s "$zip")" --arg m "$(md5sum "$zip" | cut -d' ' -f1)" \
+            '{filename: $f, size_bytes: $s, md5: $m}' | nexus -d @- "$api/uploads")
+          id=$(jq -er .data.id <<< "$upload")
+          curl -sS --fail-with-body -T "$zip" -H "Content-Disposition: attachment; filename=\"$zip\"" \
+            -H "Content-MD5: $(openssl dgst -md5 -binary "$zip" | base64)" "$(jq -er .data.presigned_url <<< "$upload")"
+          nexus -X POST "$api/uploads/$id/finalise" > /dev/null
+          for i in $(seq 60); do
+            state=$(nexus "$api/uploads/$id" | jq -r .data.state); [ "$state" = available ] && break; sleep 5
+          done
+          [ "$state" = available ] || { echo "::error::the upload is still $state"; exit 1; }
+          jq -n --arg u "$id" --arg n "$NAME" --arg v "${TAG#v}" '{upload_id: $u, mod_id: "10256381903642", name: $n, version: $v,
+            file_category: "optional", allow_mod_manager_download: false, update_mod_version: false,
+            description: "Windows launcher for the UCU 3.x public beta (Unity 7). The stable release is still 2.4.10-5B."}' |
+            nexus -d @- "$api/mod-files"

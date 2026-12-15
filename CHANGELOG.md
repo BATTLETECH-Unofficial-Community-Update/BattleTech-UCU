@@ -2,143 +2,74 @@
 
 The most recent public release is [2.4.10-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.10-5B).
 
-## (Unreleased) 3.0.0 (BT-UCU Beta 6 / Unity 7)
+## 3.0.0-1B (BTUCU 3.0 Beta 1)
 
-Work in progress on the Unity 7 build of BT-UCU. Unity 7 builds are not yet released to players. A developer preview, [3.0.0-17A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-17A) (built on Unity `7000.0.0b1`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
+This version is in progress and has not been released to players yet. A developer preview, [3.0.0-17A](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-17A) (built on Unity `7000.0.0b1`), is available to UCU developers only; it installs beside UCU 2.x with its own folder and settings.
 
-The move to Unity 7 has two main pieces:
+UCU 3.0 moves the game to Unity 7. The move has two main pieces:
 
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
 
-New in 3.0.0-17A (since 3.0.0-15A):
+This list covers what 3.0 adds compared with the 2.x line (Unity 6).
 
-- **Depth of field on the Argo.** Character close-ups blur the background again (like retail). A new **Depth of Field** option on the Advanced video settings tab turns it off (on by default).
-- **Faster travel options.** A new **Skip Travel Animations** Game setting (off by default) skips the undock, jump and arrival animations. A new **Travel Speed** difficulty setting (1x to 5x, per career, no effect on difficulty score) shortens the travel days of each jump and in-system transit.
-- **Mods in co-op and combat saves on Unity 7.** UCU's compatibility fixes for mods in co-op, combat saves with MissionControl, and several other mods (including CustomUnits, Abilifier and CustomUnitsEngineAudio) now load on Unity 7, as they already did on UCU 2.x.
-- **Mod loader:** mod support now starts through [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) `0.4.0` and bundles ModTek `5.0.7-UCU`. 
-- **Diagnostic Logging.** A new **Diagnostic Logging** Game setting turns on detailed game logs for the current session and the next launch, for bug reports.
-- **Linux and Mac:** fixed the Vulkan shader compile failures that broke Linux player builds, and the Mac audio and Metal bundles now build for Unity 7.
-- **(Mod Support) Quirks.** 1st-class support for UCU-style quirks from mods, which are now shown in the Mech Bay, MechLab, tooltips and Combat HUD; weapon quirks bind to their mount, with new head-damage and range-band to-hit stats. Adds a `UCU` block on defs, `PropulsionDef` and `BodyPlanDef`, and a capability registry. UCU ships no quirks of its own; this code is inactive unless used by mods.
-- **(Mod Support) Hooks for pilot, AI and ship mods.** Pilot hooks (per-unit sortie log, pilot trait tags, roster highlights), AI hooks (path cost, target choice, position scoring, weapon facts, cell overlays), and a `MechBayRoom` field that gives a mod ship its own Mech bay room. All are inactive unless a mod uses them.
+**Runtime and performance**
 
-New in 3.0.0-15A:
+- **CoreCLR (.NET 10) replaces Mono.** UCU also retired `BinaryFormatter` and `Ionic.Zip` in the game code for this move, and the old JIT warm-up is gone.
+- **Faster combat and loading.** Faster combat encounter-object lookups, single-batch store population, capped salvage priority sorting, less per-frame rendering setup and per-camera scene searching, a smaller shader bundle (about 19 MB, down from about 36 MB) and no Surface Cache GI scene-load hitch. Post-mission memory use is lower: a fog cache no longer keeps finished battles in memory.
+- **Automatic save repair** for contracts and flashpoints whose mod defs were removed, and no more external IP lookups. Each of the performance changes can be turned off with `-ucu-perf-<name>=off` or `Mods/.port/ucu-perf-<name>.off`, and they switch themselves off when another mod patches the same method (for example BattletechPerfFixes), so they don't compete with modpacks.
 
-- **Performance improvements** Faster combat encounter-object lookups, single-batch `AddRange` store population, capped salvage priority sorting, automatic save repair for contracts/flashpoints whose mod defs were removed, and removal of external IP lookups (each individually toggleable via `-ucu-perf-<name>=off` or `Mods/.port/ucu-perf-<name>.off`). Automatically disabled if another mod patches the target method (e.g. BattletechPerfFixes) so as not to compete with modpacks.
-- **ModTek `v5.0.5-UCU` and `link-mods` fixes.** Bundled ModTek `5.0.5-UCU`; `link-mods` and the launcher check now preserve UCU's universal ModTek across link/unlink on Unity 7 while excluding only the root `ModTek` path during copy mirrors.
-- **Installer `1.0.22.0` (`BattleTechUCUSetup-u7.exe`).** Prompts per conflict when modified whole retail files are present.
-- **Co-op alternate dropship validation.** Added host/guest validation for custom dropship definitions in co-op, for mods that supply custom dropships.
-- **(Mod Support) Hooks for Mech Bay Expansion.** Expanded Mech Bay capacity, scrolling, bay-type tabs, battle armor slots, and company vehicles. Added `UcuMechBay` bay capacity/slot APIs (`GetBayCapacity`, `GetBaySlots`, hull-swap stat resets), scrollable Mech Bay rows past 3 bays, bay-type tabs (Mechs, Vehicles, Battle Armor, Infantry — hidden unless non-'Mech bays or infantry exist), battle armor slots starting at slot `1000`, company vehicle roster/storage/repair/readying orders (`WorkOrderType` `106`/`107`) with `VehicleCostPerQuarter` and `BattleArmorCostPerQuarter` upkeep, vehicle silhouettes/info panels, and co-op vehicle order sync. UCU does not enable or ship expanded mech bays on its own; this code is inactive unless used by mods.
-- **(Mod Support) Stat registry** Added `StatDeclarationDef` and `QuirkDef` resource types, default stat application on spawn and `Hydrate`, load-time `QuirkDef` validation against declared stats, fresh-spawn-only quirk passive effects, `Quirks[]` on chassis/unit defs, and co-op stat-registry compatibility hashing. UCU does not ship mech quirks or expanded mech definitions; this code is inactive unless used by mods.
+**Graphics**
 
-New in 3.0.0-14A (since 3.0.0-13A):
+- **Unity's Universal Render Pipeline (URP) with Deferred+ and Render Graph** replaces BiRP. The Argo, character portraits, 'Mechs, effects, terrain, fog and lighting are rebuilt on it to match retail and UCU 2.x.
+- **New Advanced video settings.** Antialiasing (Off / FXAA / SMAA / TAA), Ambient Occlusion (Off / Low / High), Global Illumination (Off / Low / High) and STP Upscaling (Off / Quality / Balanced / Performance). New installs start with TAA; players coming from UCU 2.x keep their previous antialiasing choice (off unless it was enabled). UI, portrait and loading cameras stay at native resolution, so text stays sharp under STP.
+- **NVIDIA DLAA** is a choice under Upscaling (NVIDIA RTX graphics cards; off by default), using Unity 7's own DLSS support. It replaces the launcher's DLSS setting from 2.x, which does nothing on Unity 7.
+- **Optional DirectX Raytracing (Windows, DirectX 12, DXR-capable GPUs; off by default).** **RT Sun Shadows**, **RT Reflections** and **Combat RT Global Illumination**.
+- **Reflections** now drive screen-space reflections in combat (off by default). Motion blur is new under URP: light in combat, strong in the space view, off in Argo rooms and portraits.
+- **Depth of Field** on character close-ups, with a **Depth of Field** option on the Advanced video tab to turn it off (on by default).
+- Advanced video settings now apply from the first frame of each scene.
 
-- **BTA: burning forests no longer draw magenta.** Mod effects that bring their own copies of Unity's old built-in shaders (such as CustomAmmoCategories' forest fires) now draw with UCU's replacement shaders.
-- **BTA: CustomAmmoCategories, CustomActivatableEquipment and AIM show their text** instead of raw `__/CAC...__` and `__/AIM...__` keys.
-- **NVIDIA DLAA in the game's Video settings.** DLAA is now a choice under Upscaling (NVIDIA RTX graphics cards; off by default), using Unity 7's own NVIDIA DLSS support. It replaces the launcher's DLSS setting, which did nothing on Unity 7.
+**Gameplay options**
 
-New in 3.0.0-13A (since 3.0.0-12A):
+- **Combat Speed.** Gameplay settings offer 1x, 2x, 3x or 5x combat speed. Co-op games use the host's setting.
+- **Skip Travel Animations.** A Game setting (off by default) that skips the undock, jump and arrival animations.
+- **Travel Speed.** A difficulty setting (1x to 5x, per career, no effect on difficulty score) that shortens the travel days of each jump and in-system transit.
+- **Diagnostic Logging.** A Game setting that turns on detailed game logs for the current session and the next launch, for bug reports.
 
-- **Mods on the first launch after an install or update:** mods no longer fail that one session with input errors, missing textures and missing portraits.
-- **BEX:T:** its ship-change events now work with UCU's alternate base ship support.
+**Fixes**
 
-New in 3.0.0-12A (since 3.0.0-11A):
+- **Mech Painter: the crest picker no longer draws over the decal preview.** ([issue #77](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/77))
+- **Magistracy of Canopus heraldry error.** Loading a save whose contract employer is the Magistracy of Canopus no longer logs a heraldry interpolation error and an "Invalid custom heraldry id" the first time it loads.
+- **MissionControl skirmishes** no longer stall before the briefing with a null-reference error on some maps when run with BTA Light (UCU 2.x has the same error; UCU's compatibility fix now covers it).
 
-- **For mod authors:** Established a standard mechanism through which mods can keep their own data in the career save.
-- **Combat Speed setting.** Gameplay settings now offer 1×, 2×, 3× or 5× combat speed. Co-op games use the host's setting.
-- **No more yellow flash at the start of a mission.**
-- **Mech Painter:** the crest picker no longer draws over the decal preview. ([issue #77](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/77))
-- **Mech Bay:** fixed the alignment of the Refit and Repair panel.
-- **Fixed a heraldry error** when first loading a save with a contract from the Magistracy of Canopus.
-- **BTA sounds:** weapon, engine and jump jet sound banks that failed to load now load.
-- **BTA Light:** fixed a crash when a reward popup showed a 'Mech.
-- **MissionControl:** fixed skirmishes that could hang on the loading screen.
-- **ModTek:** UCU now ships the newest release of its ModTek fork and prefers it to a modpack's version (required for CoreCLR)
-- **Support for alternate base ships.** UCU now has hooks to support ships besides the Argo and the Leopard (but it does not supply them).
+**Mods**
 
-New in 3.0.0-11A (since 3.0.0-10A):
+- **New mod loader.** Mod support starts through [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) `0.4.0` and bundles ModTek `5.0.7-UCU`, a universal ModTek build for CoreCLR. UCU's builds prefer it to a modpack's own ModTek. `link-mods` and the launcher check keep UCU's ModTek when you link or unlink a pack.
+- **Compatibility with Mono-era mods.** Adapters let mods built for Unity 6 and Mono load on CoreCLR, including BTA Light, and mods that bring their own copies of Unity's old built-in shaders (such as CustomAmmoCategories' forest fires) draw with UCU's replacement shaders. Mods also find the Unity 7 shader bundle.
+- **UCU's compatibility fixes for mods carry over,** for mods in co-op, combat saves with MissionControl, and several other mods (including CustomUnits, Abilifier and CustomUnitsEngineAudio).
+- **Text of BTA mods:** CustomAmmoCategories, CustomActivatableEquipment and AIM show their text instead of raw `__/CAC...__` and `__/AIM...__` keys.
 
-- **ModTek `v5.0.0-UCU`.** Bundled the tagged `v5.0.0-UCU` universal ModTek build (`AssemblyVersion 5.0.0.0`, including `Newtonsoft.Json` 13.0.2 / `AdvJsonMerge` support).
-- **Code quality and housekeeping review inspired by @CptMoore.** Branch-wide code quality, simplification, and housekeeping pass across rendering, mod support, build tooling, and Mech Painter — fixing URP render-pass edge cases and texture/memory leaks, hardening the CoreCLR mod loader, and fixing Mech Painter weapon-housing persistence and Save and Apply to All Mechs slot handling.
+**For mod authors**
 
-New in 3.0.0-10A (since 3.0.0-9A):
+None of the following ships content of its own; it is inactive unless a mod uses it.
 
-- **CoreCLR ModTek targeted-noinline fix for skipped Harmony callee patches.** Updated bundled CoreCLR ModTek so patched callees (such as `IRTweaks` StreamlinedMainMenu's `SGNavigationWidgetLeft.Init` when `CustomUnits` patches `SGLeftNavDrawer.Init` first) are no longer inlined away before their Harmony patches run, fixing the Argo left navigation menu overflowing off-screen in BTA Light.
+- **Mod save data.** Each mod can keep its own data in the career save, carried to co-op guests and kept in combat saves. See [Mod save data: notes for mod authors](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/blob/main/docs/mod-authors-save-data.md).
+- **Quirks.** First-class support for UCU-style quirks: shown in the Mech Bay, MechLab, tooltips and Combat HUD; weapon quirks bind to their mount, with new head-damage and range-band to-hit stats. Adds a `UCU` block on defs, `PropulsionDef` and `BodyPlanDef`, and a capability registry.
+- **Stat registry.** `StatDeclarationDef` and `QuirkDef` resource types, default stat application on spawn, load-time validation of quirks against declared stats, `Quirks[]` on chassis and unit defs, and co-op stat-registry compatibility hashing.
+- **Hooks for pilot, AI and ship mods.** Pilot hooks (per-unit sortie log, pilot trait tags, roster highlights), AI hooks (path cost, target choice, position scoring, weapon facts, cell overlays), and a `MechBayRoom` field that gives a mod ship its own Mech bay room.
+- **Alternate base ships.** Hooks for ships besides the Argo and the Leopard (UCU does not supply them), with host/guest validation of custom dropship definitions in co-op.
+- **Mech Bay expansion.** `UcuMechBay` bay capacity and slot APIs, scrollable Mech Bay rows past three bays, bay-type tabs (Mechs, Vehicles, Battle Armor, Infantry; hidden unless a non-'Mech bay or infantry exists), battle armor slots starting at `1000`, company vehicle roster, storage, repair and readying orders (`WorkOrderType` `106`/`107`) with `VehicleCostPerQuarter` and `BattleArmorCostPerQuarter` upkeep, and co-op sync of vehicle orders. UCU does not enable expanded Mech bays on its own.
 
-New in 3.0.0-9A (since 3.0.0-8A):
+**Platforms and installer**
 
-- **Heraldry colour tiles render properly on Unity 7.** Fixed `UI/BT-ColorSwatch` so colour picker swatches no longer draw empty or black under URP.
-
-New in 3.0.0-8A (since 3.0.0-7A):
-
-- **Quitting the game with mods no longer triggers the crash handler.** Ships the missing `.NET 10` forwarding assemblies so Mono-era mod libraries no longer load stale system assemblies from mod folders and crash on exit.
-- **Damage reduction combat floaties format cleanly as in retail.** Fixed floating-point formatting noise in damage-reduction popups during combat.
-
-New in 3.0.0-7A (since 3.0.0-6A):
-
-- **Fixed mod UI crashes on Unity 7.** Several mods compiled for Unity 6 failed to load or broke the Star Map screen because a deprecated text-wrapping setting was removed in Unity 7; it has been restored for compatibility.
-- **Reduced rendering overhead and post-mission memory use.** Stopped unnecessary per-frame rendering setup and fixed a fog cache that kept finished battles in memory after returning to the Argo.
-
-New in 3.0.0-6A (since 3.0.0-5A):
-
-- **Sharp UI text under STP upscaling.** UI, portrait, and loading cameras now render at native 1:1 resolution with upscaling disabled so the HUD and modal popups such as Save & Quit stay crisp when STP upscaling is active.
-
-New in 3.0.0-5A (since 3.0.0-4A):
-
-- **CoreCLR mod compatibility in universal ModTek.** Updated bundled ModTek (`feat/universal-net10-coreclr`) with PR #2 (built against Newtonsoft.Json 13 so advanced JSON merges succeed), CoreCLR shim rewrites (`CoreClrCompatRewriter`: clears `32BITREQUIRED` on pure-IL mod DLLs such as `PilotHealthPopup` and promotes `<Module>`-nested obfuscator helper types to top-level types so ConfuserEx assemblies like `BTSCore.dll` load), and PR #3 (`ModTekSimpleInjector` resolves facade-forwarded core types such as `System.Object` on `.NET 10`).
-- **Unity 7 CoreCLR bootstrap adapters (`UcuCoreClrBootstrap`).** Ported `CoreModuleCompat` (`UnityEngine.Input` type forwarder and non-multiple-of-4 `Texture2D` block-format fallback for `IRBTModUtils` portrait loading), `UnityInOverloadLookupCompat` (disambiguating Unity `in` overloads plus `.NET 10` `SafeFileHandle` and `Span`/`ReadOnlySpan` BCL twins), `CustomPrewarmCompat` (with a null-safe `LoadingCurtain.activeInstance` guard for `PrewarmEndMessager.Update`), and an empty-by-default configurable mod policy (`Mods\ModTek\ucu-mod-policy.json`).
-- **`Link BTA` and installer Unity 7 pack support.** Updated `Link-BTA.ps1` and the installer to preserve UCU's CoreCLR loader and universal ModTek on Unity 7.
-- **Deferred footstep decal pass (`BTDecalFeature`).** Waits for an existing `FootstepManager._instance` and active terrain before calling `ProcessFootsteps`, avoiding early `_BT_FootstepAlpha` global shader array size locking at 125 when mods such as CustomAmmoCategories raise `maxDecals` to 1023.
-
-New in 3.0.0-4A (since 3.0.0-3A):
-
-- **DirectX Raytracing options (opt-in, Advanced Video settings).** Added optional DirectX 12 DXR settings with tooltips (hardware-gated to DXR-capable GPUs, off by default): **RT Sun Shadows** (crisp ray-traced sun shadows), **RT Reflections** (ray-traced water and metallic reflections), and **Combat RT Global Illumination** (terrain surface-cache indirect lighting).
-- **Retail combat light-probe lighting.** Carried over retail's live irradiance probe sets across 568 map and mood combinations so combat walls, building undersides, and `'Mech` paint brightness match retail.
-- **Argo orbit sun flare and planet occlusion.** The Argo exterior sun flare now draws cleanly around and behind planets with planet-disc depth occlusion.
-- **Combat, briefing, and Arctic parity fixes.** Restored lens/engine flares, retail terrain-detail rock shading, Arctic snow/rain environment overlays, ambient-only SSAO pass ordering, `'Mech` decal-bake normals and paint variants, and retail gamma-linear lighting for pre-mission Leopard briefing and SimGame authored lights.
-- **Faster loading and a 45% smaller shader bundle.** Removed the 1.5 s Surface Cache GI scene-load sweep hitch and empty-scene warnings, trimmed `Urban Cloth` shader variants (shrinking the Unity 7 shader bundle from 36.16 MB to 18.95 MB), and cached camera sky lookups.
-- **Updated universal ModTek (`coreclr10`).** Bundled universal ModTek PR #1 (`IgnoresAccessChecksTo` and read-only field compatibility fixes on CoreCLR / `.NET 10`) alongside updated CoreCLR loader and bootstrap resolution (`lib\coreclr10`).
-
-New in 3.0.0-3A (since 3.0.0-2A):
-
-- **Correct Unity 7 Shader Bundle.** 3A now has the complete Unity 7 shader bundle, correcting numerous visual issues.
-- **Lasers draw.** Laser beams render again under URP.
-- **Less main-thread work in combat.** Per-camera scene searches are gone, and light ranking and static decal data are reused each frame.
-- **The Argo looks like retail.** SimGame cameras take retail's sun, and retail's deferred reflections and ambient occlusion run on the SimGame and space cameras. Authored spot lights use retail's spot falloff and albedo; the retail SimGame, space and soft-particle keywords are set per camera, so the Engineering engine plume draws. The SHIP view keeps retail's vignette.
-- **Character creation portraits.** Portrait lights use retail's SimGame portrait light model, with retail's per-light shadow maps: alpha-cut hair now casts properly, with no dark band. The portrait rig's reflection now draws from the first frame, so faces are as bright as in Unity 6. Hair keeps retail's hair, portrait and skin variants. Face tattoos and scars draw again (for example presets 317, 235 and 279).
-- **'Mechs wear their paint.** Lance paint schemes and emblems draw again, with retail's paint formula (see the known issue on combat lighting).
-- **City traffic is coloured again.** Cars, buses and container stacks take their colour tints, as in Unity 6.
-- **Ice9 and ice.** The Ice9 fog-of-war grid takes retail's exposure, and ice planes draw again.
-- **URP post-processing is on.** Motion blur draws for the first time under URP, with retail's per-camera settings: light in combat, strong in the space view, off in the Argo rooms and portraits. The Antialiasing setting now takes effect: FXAA and TAA smooth edges. New installs start with TAA; players upgrading from UCU 2.x keep their previous choice (off unless it was enabled).
-- **Fog of war dims unexplored ground as in UCU 2.x, in the right place.** Distant unrevealed areas used to show almost no fog, and the fog was placed mirrored on screen.
-- **Retail reflections in combat.** Retail's deferred reflections now run on the combat camera, so metal and wet surfaces reflect their surroundings as in retail, and the 'Mech heat glow takes retail's heat mask.
-- **The Reflections option works in combat.** It now drives retail's screen-space reflections, so water reflects trees and banks. As in retail, they run in combat only, and they're off by default.
-- **Sensor blips and the firing arc respect 'Mechs.** Blip lines and rings no longer draw through a 'Mech standing in front of them, and the firing arc fades up a 'Mech's body as in retail. Damaged and destroyed 'Mechs take retail's damage look.
-- **Video settings apply from the first frame.** Your Advanced Video settings now take effect as each scene starts, not only after you open Options and apply: Reflections stays off when it's off, and terrain, mesh, effects and vsync settings apply at once. The main menu applies its own settings too.
-- **City buildings and props use retail's metalness**, so their surfaces reflect as in retail.
-- **Surface Cache GI stays on after a terrain combat.** Its change tracking is rebuilt after every scene load, and decals stay out of it, so returning to the Argo or a skirmish no longer floods the log with errors.
-- **Mods load the Unity 7 shaders.** The CoreCLR bootstrap redirects mods to the Unity 7 shader bundle before ModTek starts.
-- **Faster boot.** The JIT warm-up is removed: it reduced compile counts but not hitches.
-
-Earlier changes in the Unity 7 build:
-
-- **Unity URP Deferred+ / Render Graph migration.** Upgraded to Unity `7000.0.0a23`, replaced the retired Built-in Render Pipeline with URP Deferred+ and Render Graph, converted Tier 0-2 HBS shaders, added Render Graph features for deferred lights, 3D volumetric fog, decals, bloom, vignette, and final UI compositing, and enabled Surface Cache GI on indoor scenes.
-- **Unity 7 shader bundle & full transparents parity.** Ships the Unity 7 shader bundle so 'Mechs, decals, and movement/sprint markers draw properly. Ported retail's forward transparents (Standard & Character Standard), retail water with same-frame pre-water blur, screen blur and clustered lights, starmap atmosphere/planet clouds/SimLogo, planet ground/rings/space backdrop, and retail G-buffer views for Blip, Ice9, decals, footsteps, and firing arcs.
-- **Retail volumetric fog, transparent fogging, and sun shadows on VFX and fog.** Volumetric fog runs the original game's recovered shaders driven by each mood's settings, fogs transparent VFX through the `_BT_FORWARD_FOG` window, and reads live sun shadows. Lit VFX receive retail ESM sun shadows with URP cascade spheres matched to Unity 2018 BiRP (`conservativeEnclosingSphere = false`).
-- **Chargen portraits on Unity 7.** Character creation portraits run on Deferred+ with retail `BTLight` culling-mask filtering, depth-reconstructed cutout alpha, `bt-portrait` G-buffer support, and retail hair-dye blending, fixing dark/white-eye portraits on a23.
-- **In-game Advanced Video settings updated for URP.** Rewired existing video controls to URP, expanded Antialiasing (`OFF / FXAA / SMAA / TAA`) and Ambient Occlusion (`OFF / LOW / HIGH`), and added Global Illumination (`OFF / LOW / HIGH`) and STP Upscaling (`OFF / STP QUALITY / STP BALANCED / STP PERFORMANCE`) while keeping backwards-compatible defaults for existing settings files.
-- **CoreCLR / .NET 10 runtime preparation.** Retired `BinaryFormatter` and `Ionic.Zip` in shared game code and verified `MetadataDatabase.db` compatibility on .NET 10.
-- **Combat screens draw correctly under URP.** The in-world combat layer (health bars, movement markers, walk/sprint circles, movement dots, sprint path lines, 'Mech selection outlines, Fog of War, and targeting) and the HUD now render into the final image, with no leftover ghost copies of the YOUR TURN banner, shield or unit plates. The pre-mission Briefing / combat loading screen stays steadily lit across map load with no bright-white flash, and the Argo exterior hull and Leopard dropship render with full PBR shaders instead of the magenta error shader.
-- **Terrain lighting uses retail's own baked ambient light.** The original game's baked terrain radiance is carried over for 533 maps, so ambient light on the ground follows retail instead of being estimated. The 7 urban high-tech maps have no baked terrain and are unchanged.
-- **Unity 7 developer preview installer.** `BattleTechUCUSetup-u7.exe` keeps Unity 7 builds apart from UCU 2.x, always starts the game on DirectX 12, and hides the Graphics API and NVIDIA DLSS options, which do not apply as Unity 7 handles upscaling natively and this functionality is now in the in-game graphics settings.
-- **ModTek runs on CoreCLR.** A UCU-written loader starts ModTek inside the Unity 7 CoreCLR player, using a universal ModTek build. A fresh install and a warm start both reach the main menu with two Harmony 1.2 mods loaded, and turning mods off starts normally.
-- **macOS: Apple Silicon only.** Unity 7 builds target Apple Silicon (`arm64`) only; Unity 6 keeps Universal 2 (`x86_64` + `arm64`) and is retired for 3.0.
+- **Windows:** the Unity 7 installer (`BattleTechUCUSetup-u7.exe`) keeps Unity 7 builds apart from UCU 2.x, always starts the game on DirectX 12, and hides the launcher's Graphics API and NVIDIA DLSS options, which don't apply on Unity 7. It asks per conflict when modified whole retail files are present.
+- **macOS:** Apple silicon (`arm64`) only. UCU 2.x keeps its Universal 2 build; Rosetta ends with 2.x.
+- **Linux:** no native Linux build is published yet (see the known issues below).
 
 Known issues in the Unity 7 preview:
 
-- Mods: universal ModTek (CoreCLR) and compatibility adapters for Mono-era mod packs (including BTA Light injectors and shims) are bundled; full modpack gameplay verification on Unity 7 is in progress.
-- Faint short white dashes can appear inside the combat map border.
-- Minor lighting and rendering parity polish is still in progress.
+- Mods: universal ModTek (CoreCLR) and compatibility adapters for Mono-era mod packs (including BTA Light injectors and shims) are bundled. Full modpack gameplay has not been verified on Unity 7 yet.
+- Linux: not ready. In a developer test of 3.0.0-17A, the unmodded game reached the main menu and played a skirmish round on an Intel GPU under Vulkan, but with mods the game stops at a black screen (the game loads its original assembly instead of the one ModTek patches; the fault appears to be in BattleHinge's file redirection on Linux). Sound starts silent unless a `ucu-wwise-audio.json` config file points at the retail Linux sound library. Saves, career screens, firing weapons, performance and audible sound were not tested.
 
 ## 2.4.10-5B (BT-UCU Beta 5.0.10)
 

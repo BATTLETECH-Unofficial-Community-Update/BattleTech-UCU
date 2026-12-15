@@ -4,6 +4,7 @@
 #   bash app.sh <folder build.ps1 wrote> <out folder, new>
 # Out: osx-arm64/ and osx-x64/, each with the signed ucu and ucu-setup-macos-<arm64|intel>.zip, where the Release Manager's
 # Mac release tab looks for both (PublishCli.PrepareMac).
+# UCU_UNITY7=true: the Unity 7 tool only (Apple silicon), as ucu-setup-macos-arm64-u7.zip.
 # Notarized when MAC_SIGN_IDENTITY ("Developer ID Application: ..." in the keychain), NOTARY_KEY (a .p8 file) and
 # NOTARY_KEY_ID are set, with NOTARY_ISSUER for a team key (an individual key has none). Without an identity everything
 # is signed ad-hoc: that checks the build, and PrepareMac refuses such a zip (it has no stapled ticket).
@@ -33,7 +34,9 @@ usage() {
     else echo "FAIL exit $code from $*"; printf '%s\n' "$text"; exit 1; fi
 }
 
-for row in "osx-arm64 arm64 arm64" "osx-x64 x86_64 intel"; do
+ROWS=("osx-arm64 arm64 arm64" "osx-x64 x86_64 intel")
+[ "${UCU_UNITY7:-}" != true ] || ROWS=("osx-arm64 arm64 arm64-u7")
+for row in "${ROWS[@]}"; do
     read -r rid arch label <<< "$row"
     echo "== $label"
     dir="$OUT/$rid"; app="$dir/app/$NAME"; zip="$dir/ucu-setup-macos-$label.zip"

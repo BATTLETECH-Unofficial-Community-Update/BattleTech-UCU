@@ -1,10 +1,10 @@
 # Starts the "Mac setup app" workflow with as little Actions time as it can (Actions minutes are limited and a Mac's cost
 # the most: Sam, 2026-12-03). The ucu tools are compiled here, from a clean export of a commit that is on origin's main;
 # GitHub only signs, notarizes and staples them (.github/workflows/mac-app.yml).
-#   ci.ps1 -Out <new folder outside the repository> [-Commit <rev>] [-TokenFile <org token>] [-NoDispatch]
-# The two unsigned tools go to a pre-release mac-input-<commit> of the private repository; earlier ones are deleted first.
+#   ci.ps1 -Out <new folder outside the repository> [-Commit <rev>] [-TokenFile <org token>] [-Unity7] [-NoDispatch]
+# -Unity7 builds and signs the Unity 7 tool only (Apple silicon). The two unsigned tools go to a pre-release mac-input-<commit> of the private repository; earlier ones are deleted first.
 # -NoDispatch stops after the upload. Needs build.ps1's SDK, and gh.
-param([Parameter(Mandatory)][string]$Out, [string]$Commit = 'HEAD', [string]$TokenFile, [switch]$NoDispatch)
+param([Parameter(Mandatory)][string]$Out, [string]$Commit = 'HEAD', [string]$TokenFile, [switch]$Unity7, [switch]$NoDispatch)
 $ErrorActionPreference = 'Stop'
 $repo = (& git -C $PSScriptRoot rev-parse --show-toplevel).Trim()
 $private = 'BATTLETECH-Unofficial-Community-Update/BTUCU-Internal'
@@ -21,8 +21,8 @@ New-Item -ItemType Directory "$Out\src", "$Out\assets" | Out-Null
 & git -C $repo archive --format=zip -o "$Out\src.zip" $sha tools/release-gate
 if ($LASTEXITCODE -ne 0) { throw 'git archive failed.' }
 Expand-Archive "$Out\src.zip" "$Out\src"
-& "$Out\src\tools\release-gate\mac\build.ps1" -Out "$Out\build"
-$assets = foreach ($rid in 'osx-arm64', 'osx-x64') { Copy-Item "$Out\build\$rid\ucu" "$Out\assets\ucu-$rid"; "$Out\assets\ucu-$rid" }
+& "$Out\src\tools\release-gate\mac\build.ps1" -Out "$Out\build" -Unity7:$Unity7
+$assets = @(foreach ($rid in $(if ($Unity7) { 'osx-arm64' } else { 'osx-arm64', 'osx-x64' })) { Copy-Item "$Out\build\$rid\ucu" "$Out\assets\ucu-$rid"; "$Out\assets\ucu-$rid" })
 $assets | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $(Split-Path -Leaf $_)" }
 
 $env:GH_TOKEN = (Get-Content -Raw $TokenFile).Trim()
@@ -34,7 +34,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'gh release create failed.' }
     if ($NoDispatch) { "Uploaded $tag; not dispatched." }
     else {
-        & gh workflow run mac-app.yml --repo $private --ref main -f "commit=$sha" -f "tools_release=$tag"
+        & gh workflow run mac-app.yml --repo $private --ref main -f "commit=$sha" -f "tools_release=$tag" -f "unity7=$("$Unity7".ToLower())"
         if ($LASTEXITCODE -ne 0) { throw 'gh workflow run failed.' }
         "Dispatched Mac setup app for $sha."
     }

@@ -1195,7 +1195,14 @@ namespace ReleaseGate
             if (v == null) return null;
             try
             {
-                using (var f = new FileStream(v, FileMode.Open, FileAccess.Read, FileShare.Read)) return Gate.PeekLock(f);
+                using (var f = new FileStream(v, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    // This tool is built without UCU_MAC, so Gate.PeekLock refuses a Mac vault (BTU6GAM4). Its header starts as a v4 one does: locked flag, release id, address.
+                    using (var r = new BinaryReader(f, Encoding.UTF8, true))
+                        if (Encoding.ASCII.GetString(r.ReadBytes(8)) == "BTU6GAM4" && r.ReadBoolean()) return new VaultLock { ReleaseId = r.ReadBytes(16), Url = r.ReadString() };
+                    f.Position = 0;
+                    return Gate.PeekLock(f);
+                }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { return null; }
         }

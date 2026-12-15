@@ -1,6 +1,6 @@
 # Changelog
 
-The most recent public release is [2.4.10-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.10-5B). (3.x is building and this line will be replaced shortly)
+The most recent public release is [3.0.0-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-1B), a public beta. The latest stable release is [2.4.10-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.10-5B).
 
 ## 3.0.0-1B (BTUCU 3.0 Beta 1)
 
@@ -9,7 +9,7 @@ The BTUCU team is pleased to announce the first beta release of Harebrained Stud
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make.
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals.
 
-3.0.0-1B is a public beta (a GitHub pre-release) for anyone who owns the game, through Steam, GOG or an access code. [2.4.10-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.10-5B) remains the latest stable release.
+[3.0.0-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-1B) is a public beta (a GitHub pre-release) for anyone who owns the game, through Steam, GOG or an access code. [2.4.10-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.10-5B) remains the latest stable release.
 
 ### Saves
 
@@ -97,9 +97,9 @@ BTUCU 2.4.10 Beta 5 makes the Mech Painter's camera buttons appear.
 - [UCU Bugfix] **XO room holotable with Direct3D 12.** The holotable map and Leopard in the XO's room now draw when the game runs on Direct3D 12. ([issue #68](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/68))
 - [New Feature] **Mech Painter: company logo and camera views.** A "Show company logo" checkbox turns a 'Mech's company emblem on or off, and the painter has the Mech Lab's four camera buttons for viewing the 'Mech from each side.
 - [UCU Bugfix] **Mech Painter: emblems on modded 'Mechs.** Emblems now land in the right place on 'Mechs from Community Asset Bundle mods.
-- [Enhancement] **Co-op: the host loading a save keeps the party.** Loading a save from the host's options menu no longer asks to end the session and drops every guest; only Quit and Main Menu end a session.
-- [Enhancement] **Co-op: guests come back to the ship.** When the host loads a ship save during a battle, guests return to the ship with the host instead of being dropped to the main menu.
-- [Enhancement] **Co-op: guests follow the host into another campaign.** When the host loads a different campaign, guests load that campaign fresh instead of getting nothing or mixing it with their own.
+- [Multiplayer] **Co-op: the host loading a save keeps the party.** Loading a save from the host's options menu no longer asks to end the session and drops every guest; only Quit and Main Menu end a session.
+- [Multiplayer] **Co-op: guests come back to the ship.** When the host loads a ship save during a battle, guests return to the ship with the host instead of being dropped to the main menu.
+- [Multiplayer] **Co-op: guests follow the host into another campaign.** When the host loads a different campaign, guests load that campaign fresh instead of getting nothing or mixing it with their own.
 - [UCU Bugfix] **Co-op: loading a co-op battle save no longer hangs.** Loading the host's own co-op battle save now resumes the battle instead of stopping on the load.
 
 ## 2.4.8-5B (BTUCU 2.4.8 Beta 5)
@@ -136,7 +136,7 @@ BTUCU 2.4.5 Beta 5 brings a new step-by-step installer and launcher, and hardens
 BTUCU 2.4.4 Beta 5 adds a Mod Options tab to the launcher, lets co-op players move together before contact, and fixes mod pack linking.
 
 - [Launcher] **Mod Options tab.** Change your mods' settings from the launcher, outside the game, on Windows, macOS and Linux. (UCU version of the publicly available mod options mod at modoptions.btucu.org)
-- [Enhancement] **Co-op: move several 'Mechs at once before contact.** Players no longer wait for each other's moves until combat begins -- movement is only locked once engaged.
+- [Multiplayer] **Co-op: move several 'Mechs at once before contact.** Players no longer wait for each other's moves until combat begins -- movement is only locked once engaged.
 - [UI] **Blocked Players has its own window.** The Multiplayer settings tab was removed for spacing; open **Blocked Players** from the game browser or the campaign multiplayer panel.
 - [Launcher] **Mod linking works on a fresh install.** Linking a mod pack no longer refuses because of the Mods folders UCU's own installer created. Link BTA is now **Link mods**, and names the pack you're linking. ([issue #76](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/76))
 - [Mod Adapter] **No more error spam from PPC fire with CustomAmmoCategories.** ([issue #69](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/69))
@@ -282,8 +282,8 @@ BTUCU 2.3.9 Beta 4 launches our first proper MacOS release and launcher, fixes a
 
 Almost entirely co-op updates, including one that blocks other players from starting a turn while another player is mid-turn (e.g. if you move a unit but have not fired yet, no other player can move until you have ended that unit's turn).
 
-- [Enhancement] **In co-op, only one unit at a time is in the middle of its turn.** One player's unit could move and fire while a teammate's unit had moved but not yet fired, which the single-player game never allows. While any unit on the shared team is mid-activation, the other players now wait and see "<player> is acting with <unit>".
-- [Enhancement] **In co-op, the guest's Argo follows the host more closely.** Guests return to the Argo with the host for story scenes after a mission, see the host's course right away, and their Timeline, finance and ship panels and time widget follow the host's clock.
+- [Multiplayer] **In co-op, only one unit at a time is in the middle of its turn.** One player's unit could move and fire while a teammate's unit had moved but not yet fired, which the single-player game never allows. While any unit on the shared team is mid-activation, the other players now wait and see "<player> is acting with <unit>".
+- [Multiplayer] **In co-op, the guest's Argo follows the host more closely.** Guests return to the Argo with the host for story scenes after a mission, see the host's course right away, and their Timeline, finance and ship panels and time widget follow the host's clock.
 - [UI] **The Join Campaign screen tells a Steam or GOG player how friends join.** Friends join through the store's own invite or Join, which this list never shows; the screen now says so, and the Direct Address box says a SteamID works there.
 - [Retail Bugfix] **Every unit's turn-order icon shows in a modded encounter with more teams than the combat HUD has columns.** Empty placeholder teams no longer take columns, so every unit's turn-order icon shows. It is a fix to the original game, mostly reached with mods.
 
@@ -370,7 +370,7 @@ The headline updates for Beta 4 are DirectX 12 with multi-core rendering (opt-in
 - [Mod Adapter] **Co-op with mods (BTA, MissionControl, CustomUnits, IRTweaks, CustomAmmoCategories, StrategicOperations, PanicSystem and others): many fixes for desynchronizations, repeated resyncs, rejoin failures, different enemy units and mismatched dice rolls. A resync also freezes the game for less time.** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24))
 - [New Feature] **Co-op over Steam: invite friends from the game.** The host's Multiplayer panel shows **INVITE FRIENDS**; friends join without an address or port forwarding. Direct and LAN connections still work. ([issue #29](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/29))
 - [New Feature] **Co-op on GOG: invite friends from GOG Galaxy.** A GOG host gets a friends-only Galaxy lobby with **INVITE FRIENDS**, and friends join with **JOIN** from their Galaxy friends list. This is untested between two GOG accounts, so please report issues.
-- [Enhancement] **Co-op: *Speed up combat* and the fast-forward key now work.** The host's setting applies to everyone in the contract. ([issue #30](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/30))
+- [Multiplayer] **Co-op: *Speed up combat* and the fast-forward key now work.** The host's setting applies to everyone in the contract. ([issue #30](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/30))
 - [Performance] **Co-op with large modpacks: shorter stalls when the campaign is sent.** UCU now builds and unpacks the campaign snapshot off the main thread, cutting the host's freeze on a room change from about 6 seconds to about 2 in one BTA session.
 - [UCU Bugfix] **Co-op: the other player's jump jets, melee and death-from-above work again,** including orders mods add. ([issue #33](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/33))
 - [Enhancement] **The melee camera shows the hit.** Courtesy of @wyaeld, the melee close-up camera now starts where it was meant to and rises above terrain that would hide the 'Mechs.
@@ -471,7 +471,7 @@ Changes in version **2.1.0-2B** of the BattleTech: Unofficial Community Update (
 - [New Feature] **Save backup.** BATTLETECH and UCU share one Steam cloud folder for saves and settings. After it installs or
   updates, the installer copies that folder once for each Steam account to `Documents\BattleTech UCU save backup`, with
   a README on putting it back. Steam's folder is only read.
-- [Enhancement] **Co-op join refused over a version difference** now names both releases, and two builds of the same version no longer join each other.
+- [Multiplayer] **Co-op join refused over a version difference** now names both releases, and two builds of the same version no longer join each other.
 - [UCU Bugfix] **Crew in co-op story scenes.** When a guest replays one of the host's crew conversations, the Argo's rooms show
   the crew the host had at that moment, not crew from a later point in the story.
 - [UCU Bugfix] **Direct Address takes IP addresses.** In Join Career, the Direct Address box dropped "." and ":", so a typed IP
@@ -479,7 +479,7 @@ Changes in version **2.1.0-2B** of the BattleTech: Unofficial Community Update (
   (Also in 2.0.0-1B.)
 - [UCU Bugfix] **Leaving an Ironman host.** A guest in an Ironman host's career can leave or quit from Game Options; before, both
   buttons stayed greyed outside combat.
-- [Enhancement] **Co-op desyncs are logged.** When the players' battles drift apart, the host's `Player.log` names the first unit
+- [Multiplayer] **Co-op desyncs are logged.** When the players' battles drift apart, the host's `Player.log` names the first unit
   whose state differs and the round it happened in. Include it when you report a co-op battle going wrong. The check
   never changes play.
 
@@ -487,7 +487,7 @@ Changes in version **2.1.0-2B** of the BattleTech: Unofficial Community Update (
 
 Changes in version **2.0.0-1B** of the BattleTech: Unofficial Community Update (UCU), its first Beta build, from the final Alpha, 2.0.0-10A (see below for the complete list of changes between retail and the Alpha line).
 
-- [Enhancement] **Multiplayer text.** goes through the game's localization, so it can be translated. English reads the same as before.
+- [Multiplayer] **Multiplayer text.** goes through the game's localization, so it can be translated. English reads the same as before.
 - [New Feature] **Fallback shaders are logged.** A short while after each scene loads, `Player.log` names any object drawing with a missing
   or unsupported shader. Include it when you report something drawn wrong.
 - [UI] **Chat and Settings.** The co-op chat sits below an open Settings menu or the host's Multiplayer panel, so its title no

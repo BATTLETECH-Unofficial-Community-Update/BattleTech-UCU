@@ -68,7 +68,7 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 ## Current Release
 
 <!-- release-version -->
-**Version 3.0.0-1B** (UCU 3.0.0 Beta 1), a public beta for anyone who owns the game, through Steam, GOG or an access code. 2.4.10-5B remains the latest stable release. ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
+**Version [3.0.0-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-1B)** (UCU 3.0.0 Beta 1), a public beta for anyone who owns the game, through Steam, GOG or an access code. 2.4.10-5B remains the latest stable release. ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
 
 - **2**: Major release: 2.0 was our first release with Unity 6 feature parity with retail and its DLC along with bugfixes, optimizations, and the multiplayer changes below. 3.0 is our currently supported, Unity7/CoreCLR release.
 - **4**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.

@@ -169,7 +169,7 @@ jobs:
           upload=$(jq -n --arg f "$zip" --argjson s "$(stat -c %s "$zip")" --arg m "$(md5sum "$zip" | cut -d' ' -f1)" \
             '{filename: $f, size_bytes: $s, md5: $m}' | nexus -d @- "$api/uploads")
           id=$(jq -er .data.id <<< "$upload")
-          curl -sS --fail-with-body -T "$zip" -H "Content-Disposition: attachment; filename=\"$zip\"" \
+          curl -sS --fail -T "$zip" -H 'Content-Type: application/octet-stream' -H "Content-Disposition: attachment; filename=\"$zip\"" \
             -H "Content-MD5: $(openssl dgst -md5 -binary "$zip" | base64)" "$(jq -er .data.presigned_url <<< "$upload")"
           nexus -X POST "$api/uploads/$id/finalise" > /dev/null
           for i in $(seq 60); do

@@ -54,7 +54,7 @@ Performance testing (vanilla) with a prerelease build showed:
 - **Combat Speed.** Gameplay settings offer 1x, 2x, 3x or 5x combat speed. Co-op games use the host's setting.
 - **Skip Travel Animations.** A Game setting (off by default) that skips the undock, jump and arrival animations.
 - **Travel Speed.** A difficulty setting (1x to 5x, per career, no effect on difficulty score) that shortens the travel days of each jump and in-system transit.
-- **Diagnostic Logging.** A Game setting that turns on detailed game logs for the current session and the next launch, for bug reports.
+- **Diagnostic Logging.** A Game setting that turns on detailed game logs for the current session and the next launch for even fatter bug reports.
 
 ### Fixes
 
@@ -63,7 +63,7 @@ Performance testing (vanilla) with a prerelease build showed:
 
 ### Mods
 
-Mod testing so far: BTAU (20.3) passed boot, new career, skirmish, career load and travel on an earlier 1B build, but not yet on the final one. BEX:T passed boot, new career, career load and travel on a development build; it has no skirmish result yet. Please report any issues you find to [issues.btucu.org](https://issues.btucu.org).
+Mod tested so far: BTAU (20.3) passed boot, new career, skirmish, career load and travel on an earlier 1B build, but not yet on the final one. BEX:T passed boot, new career, career load and travel on a development build; it has no skirmish result yet. Please report any issues you find to [issues.btucu.org](https://issues.btucu.org).
 
 - **ModTek5-UCU and BattleHinge.** Mod support starts through [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) instead of Unity Doorstop and bundles ModTek 5.x, a universal ModTek build for CoreCLR. UCU will use it instead of the version bundled with a modpack, as ModTek 4.x will not work with CoreCLR. 
 - **Compatibility with retail (Mono) mods.** Adapters let mods built for Unity (2018/retail or 6) and Mono load on CoreCLR, adjusting for mods that use copies of Unity's old built-in shaders (such as CustomAmmoCategories' forest fires) that now draw with UCU's replacement shaders. Mods also find the Unity 7 shader bundle.

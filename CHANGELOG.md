@@ -11,18 +11,18 @@ The BTUCU team is pleased to announce the first beta release of Harebrained Stud
 
 3.0.0-1B is a public beta (a GitHub pre-release) for anyone who owns the game, through Steam, GOG or an access code. [2.4.10-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.10-5B) remains the latest stable release.
 
-**Saves** 
+### Saves
 
 Saves should not be affected and are backwards-compatible with UCU 2.x and retail.
 
-**Platforms and installer**
+### Platforms and installer
 
 - **Windows:** The 3.x launcher will manage both a 2.x install and a 3.x install and adds a GUI for mod linking along with our new mascot in the mech painter setup.
 - **macOS:** Apple silicon (`arm64`) only. UCU 2.x keeps its Universal 2 build; Rosetta ends with 2.x.
 - **Linux:** BTUCU now supports a native Linux install with Vulkan shaders.
 - **Mech Painter Recycles**: When re-linking a mod pack after an update (or for any reason), Mech Painter will re-use geometery that hasn't changed since the previous run.
 
-**Runtime and performance**
+### Runtime and performance
 
 Performance testing (vanilla) with a prerelease build showed:
 
@@ -36,7 +36,7 @@ Performance testing (vanilla) with a prerelease build showed:
 - **Smoother combat camera.** The combination of much faster rendering and the legacy combat camera made for a jumpy experience. Camera motion and mouse wheel zoom in/out have been smoothed.
 - **Automatic save repair** for contracts and flashpoints whose mod defs were removed. Each of the performance changes can be turned off with `-ucu-perf-<name>=off` or `Mods/.port/ucu-perf-<name>.off`, and they switch themselves off when another mod patches the same method (for example BattletechPerfFixes), so they don't compete with modpacks.
 
-**Graphics**
+### Graphics
 
 - **Unity's Universal Render Pipeline (URP) with Deferred+ and Render Graph** replaces BiRP. The Argo, character portraits, 'Mechs, effects, terrain, fog and lighting are rebuilt on it to match retail and UCU 2.x.
 - **New Advanced video settings.** Antialiasing (Off / FXAA / SMAA / TAA), Ambient Occlusion (Off / Low / High), Global Illumination (Off / Low / High) and STP Upscaling (Off / Quality / Balanced / Performance). New installs start with TAA; players coming from UCU 2.x keep their previous antialiasing choice (off unless it was enabled). UI, portrait and loading cameras stay at native resolution, so text stays sharp under STP.
@@ -47,19 +47,19 @@ Performance testing (vanilla) with a prerelease build showed:
 - Advanced video settings now apply from the first frame of each scene, without a restart.
 - **Scorch marks** are drawn again on Unity 7 as in retail, and mods can opt in to longer-lasting ones. Distant shrubs now sink into the ground before they are culled, as in retail. Neither change has been run in a finished player yet, so neither is confirmed.
 
-**Gameplay options**
+### Gameplay options
 
 - **Combat Speed.** Gameplay settings offer 1x, 2x, 3x or 5x combat speed. Co-op games use the host's setting.
 - **Skip Travel Animations.** A Game setting (off by default) that skips the undock, jump and arrival animations.
 - **Travel Speed.** A difficulty setting (1x to 5x, per career, no effect on difficulty score) that shortens the travel days of each jump and in-system transit.
 - **Diagnostic Logging.** A Game setting that turns on detailed game logs for the current session and the next launch, for bug reports.
 
-**Fixes**
+### Fixes
 
 - **Magistracy of Canopus heraldry error.** Loading a save whose contract employer is the Magistracy of Canopus no longer logs a heraldry interpolation error and an "Invalid custom heraldry id" the first time it loads.
 - **MissionControl skirmishes** no longer stall before the briefing with a null-reference error on some maps when run with BTA Light (UCU 2.x has the same error; UCU's compatibility fix now covers it).
 
-**Mods**
+### Mods
 
 Mod testing so far: BTAU (20.3) passed boot, new career, skirmish, career load and travel on an earlier 1B build, but not yet on the final one. BEX:T passed boot, new career, career load and travel on a development build; it has no skirmish result yet. Please report any issues you find to [issues.btucu.org](https://issues.btucu.org).
 
@@ -68,7 +68,7 @@ Mod testing so far: BTAU (20.3) passed boot, new career, skirmish, career load a
 - **UCU's compatibility fixes for mods carry over,** for mods in co-op, combat saves with MissionControl, and several other mods (including CustomUnits, Abilifier and CustomUnitsEngineAudio).
 - **Text of BTA mods:** CustomAmmoCategories, CustomActivatableEquipment and AIM show their text instead of raw `__/CAC...__` and `__/AIM...__` keys.
 
-**For mod authors**
+### For Mod Authors
 
 None of the following ships content of its own and the code is dormant unless used by a mod designed for it. Stop by our [Discord](https://discord.gg/EwjeK3WWdG) for more information about building mods for UCU.
 

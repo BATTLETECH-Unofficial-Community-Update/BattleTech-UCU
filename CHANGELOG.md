@@ -9,6 +9,8 @@ The BTUCU team is pleased to announce the first beta release of Harebrained Stud
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make.
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals.
 
+3.0.0-1B is a public beta (a GitHub pre-release) for anyone who owns the game, through Steam, GOG or an access code. [2.4.10-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.10-5B) remains the latest stable release.
+
 **Saves** 
 
 Saves should not be affected and are backwards-compatible with UCU 2.x and retail.
@@ -30,6 +32,7 @@ Performance testing (vanilla) with a prerelease build showed:
 
 - **CoreCLR (.NET 10) replaces Mono.** UCU also retired the old JIT warm-up, `BinaryFormatter` and `Ionic.Zip` in the game code.
 - **Faster combat and loading.** Faster combat encounter-object lookups, single-batch store population, capped salvage priority sorting, less per-frame rendering setup and per-camera scene searching, a smaller shader bundle (about 19 MB, down from about 36 MB) and no Surface Cache GI scene-load hitch. Post-mission memory use is lower: a fog cache no longer keeps finished battles in memory.
+- **GOG installs count the DLC you own on Steam.**
 - **Smoother combat camera.** The combination of much faster rendering and the legacy combat camera made for a jumpy experience. Camera motion and mouse wheel zoom in/out have been smoothed.
 - **Automatic save repair** for contracts and flashpoints whose mod defs were removed. Each of the performance changes can be turned off with `-ucu-perf-<name>=off` or `Mods/.port/ucu-perf-<name>.off`, and they switch themselves off when another mod patches the same method (for example BattletechPerfFixes), so they don't compete with modpacks.
 
@@ -42,6 +45,7 @@ Performance testing (vanilla) with a prerelease build showed:
 - **Reflections** now drive screen-space reflections in combat (off by default). Motion blur is new under URP: light in combat, strong in the space view, off in Argo rooms and portraits.
 - **Depth of Field** on character close-ups, with a **Depth of Field** option on the Advanced video tab to turn it off (on by default).
 - Advanced video settings now apply from the first frame of each scene, without a restart.
+- **Scorch marks** are drawn again on Unity 7 as in retail, and mods can opt in to longer-lasting ones. Distant shrubs now sink into the ground before they are culled, as in retail. Neither change has been run in a finished player yet, so neither is confirmed.
 
 **Gameplay options**
 
@@ -57,7 +61,7 @@ Performance testing (vanilla) with a prerelease build showed:
 
 **Mods**
 
-BTAU (20.3) and BEX:T have had career start, skirmish, and save loads tested with 3.0.0-1B. Please report any issues you find to [issues.btucu.org](https://issues.btucu.org).
+Mod testing so far: BTAU (20.3) passed boot, new career, skirmish, career load and travel on an earlier 1B build, but not yet on the final one. BEX:T passed boot, new career, career load and travel on a development build; it has no skirmish result yet. Please report any issues you find to [issues.btucu.org](https://issues.btucu.org).
 
 - **ModTek5-UCU and BattleHinge.** Mod support starts through [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) instead of Unity Doorstop and bundles ModTek 5.x, a universal ModTek build for CoreCLR. UCU will use it instead of the version bundled with a modpack, as ModTek 4.x will not work with CoreCLR. 
 - **Compatibility with retail (Mono) mods.** Adapters let mods built for Unity (2018/retail or 6) and Mono load on CoreCLR, adjusting for mods that use copies of Unity's old built-in shaders (such as CustomAmmoCategories' forest fires) that now draw with UCU's replacement shaders. Mods also find the Unity 7 shader bundle.

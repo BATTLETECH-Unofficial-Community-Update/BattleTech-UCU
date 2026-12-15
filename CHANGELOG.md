@@ -221,10 +221,7 @@ BTUCU 2.3.14 Beta 4 adds support for the UCU Official Mods repository, a launche
 - **Store: one 'Mech's equipment no longer shows up on the other complete 'Mechs.** After a visit to a store with no complete 'Mech for sale, a later store that listed one first could leave its equipment rows (for example an Archer's Missilery Suite) on every 'Mech you looked at after it. The Store now keeps each 'Mech's rows on that 'Mech. This was a bug in the base game. ([issue #60](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/60))
 - **Backer 'Mech skins now draw in combat (e.g. the Umbra Shadow Hawk).** In combat they could show as solid pink while looking right in the 'Mech Bay. ([issue #61](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/61))
 - **Saves edited outside Steam load again.** A save rewritten by an editor such as the BattleTech Save Editor is smaller than the size Steam recorded, and the game refused to load it from Steam Cloud. UCU now loads what the file holds and still rejects a truncated one.
-- **Co-op with mods: rolls a mod makes when a unit finishes moving or a melee (for example a MASC failure check) are no longer the same every round for that unit.**
-- **BTA co-op: ECM fields (interference and C3 jamming) now affect the same units for every player, so they no longer cause resyncs.**
-- **BTA co-op: area-damage weapons (for example mortars) and stray shots now hit the same spots and units for every player, so armor and structure no longer drift apart and cause resyncs.**
-- **BTA co-op: after a resync, critical hits on turrets no longer destroy a turret's weapons for only one player, which had caused further resyncs.**
+- **Co-op with mods, mostly BTA: fixed several desynchronizations and repeated resyncs.**
 - **Launcher: linking a pack as *Another ModTek v4 pack* no longer adds a note that the folder looks like a different pack.**
 - **macOS: mods run natively on Apple silicon.** They used to start under Rosetta. This needs ModTek 4.5.2 or newer: BTA 20.3 comes with an older one, and the modded game won't start until you update it. Already on 2.3.14-4B? Let the launcher update itself, then press **Update / repair** on the **Install / Update** tab. ([issue #62](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/62))
 - **macOS: the launcher is no longer refused as "damaged".** macOS could say that the *BattleTech UCU Launcher* in your install was damaged and offer to move it to the Trash. The launcher is now the same Apple-notarized app as the setup download. Already on 2.3.14-4B? Let the launcher update itself (it asks twice). If macOS already calls yours damaged, don't move it to the Trash: download the setup app again, open it, and press **Update / repair** on the **Install / Update** tab.
@@ -235,14 +232,7 @@ BTUCU 2.3.13 Beta 4 fixes a co-op desynchronizations and crashes with BEX:T and 
 
 - **macOS (Apple silicon): native audio output is on by default.** Sound is rendered and resampled on a dedicated native worker instead of the game's own thread, to avoid playback underruns during stalls. No launcher setting or opt-in is needed; Intel Macs keep the existing output. Contributed by @gkirkpatrick.
 - **macOS: ambient sounds keep their volume and distance when their sound bank loads later.** A muted or far-away ambient sound set before its bank loaded was forgotten and played at full volume. Contributed by @gkirkpatrick.
-- **Co-op with mods: a unit destroyed before a resync no longer gains its mod effects again on the guest (Extended_CE roles, MechAffinity quirks), which had forced another resync.**
-- **BEX:T co-op: a 'Mech whose parts BEX:T swapped keeps the same part order on every player after a reload, so critical hits land on the same part.**
-- **BEX:T co-op: objective buildings are no longer made sturdier again each time the guest reloads after a resynchronization, which had led to repeated resyncs and the battle ending.**
-- **BEX:T co-op: an enemy unit's move no longer ends its activation twice on the guest.** The second end made the players' records of the move differ (a walk on one player, a run on the other) and spent the resynchronizations a session is allowed.
-- **BEX:T co-op: a guest no longer fails to apply the host's campaign when BEX:T gives Achernar's or Ashkum's faction shops an item collection it doesn't ship.** The apply used to stop at that shop and leave star systems unloaded, so launching a contract failed on the guest. The guest now skips that one shop, as single player does.
-- **Co-op: turrets and vehicles keep their tags through a save or resync reload, so BTA no longer treats a guest's light turret as heavy and resyncs over and over (a bug in the base game's save).** The players' list of 'Mechs is also compared in the same order after a reload.
-- **BTA co-op: MissionControl places extra units (APCs) at the same spots on every player.**
-- **Co-op with three or more players: a weapon-mode click made while another player's game is loading is no longer dropped, so it no longer causes a resync.**
+- **Co-op with mods (BEX:T and BTA): fixed several desynchronizations and repeated resyncs, and a guest that failed to apply the host's campaign.**
 
 
 ## 2.3.12-4B (BTUCU 2.3.12 Beta 4)
@@ -252,9 +242,7 @@ BTUCU 2.3.12 Beta 4 makes DirectX 12 with multi-core rendering and 30ms AI think
 - **The launcher starts the game on DirectX 12 with multi-core rendering, and the AI gets 30ms per frame to think, unless you pick otherwise.** Both used to need a choice on the launcher's Settings tab, with DirectX 11 and 20ms as the defaults. Choose *DirectX 11* or *20ms* there to go back; a setting you saved earlier as the game's default now reads as DirectX 12. The macOS launcher uses the same 30ms default.
 - **macOS (Apple silicon): Mod loading is fixed.** The mod loader was missing the Apple silicon fixes it needs, so a modded start stopped inside ModTek before the game loaded. They are now in the mod loader UCU installs. ([issue #57](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/57))
 - **macOS: sound is now produced ahead of time on its own thread.** Before, the game's sound was produced inside Unity's audio callback, so a stall in the game could starve it and make sounds tick or repeat. The callback now only copies audio that is already finished, and a failure of the producing thread is logged. Contributed by @gkirkpatrick.
-- **BEX:T co-op: the host's AUTO/MANUAL deploy choice reaches the guest, and a MANUAL deploy places the lance for every player.** Before, the guest was given an extra deploy director the host didn't have, so AUTO desynchronized in the first round and MANUAL never got past it.
-- **BEX:T co-op: the guest no longer crashes when it reloads the battle after a resynchronization.** A BEX:T patch that rewrites a mod's code left a jump pointing at the wrong place, so a mech the game had already loaded once made the guest's game crash on the reload. The loader now puts the jump back, and the reload completes and the session carries on in step.
-- **BEX:T co-op: enemy AI units that use Careful Maneuvers or Motive Repair, and AI walk and run moves, no longer desynchronize the guest.** The abilities were applied only on the host and the move was recorded as a walk on one player and a run on the other, so the session resynchronized from the first round.
+- **BEX:T co-op: the host's AUTO/MANUAL deploy choice now reaches the guest, and several desynchronizations and a guest crash after a resync are fixed.**
 - **The privacy notice's bullet points line up.** Each bullet's first line began far into the panel instead of at the margin, because a tab in the text was drawn ten times too wide. It is now as wide as in the original game.
 
 ## 2.3.11-4B (BTUCU 2.3.11 Beta 4)
@@ -295,9 +283,7 @@ BTUCU 2.3.9 Beta 4 launches our first proper MacOS release and launcher, fixes a
 Almost entirely co-op updates, including one that blocks other players from starting a turn while another player is mid-turn (e.g. if you move a unit but have not fired yet, no other player can move until you have ended that unit's turn).
 
 - **In co-op, only one unit at a time is in the middle of its turn.** One player's unit could move and fire while a teammate's unit had moved but not yet fired, which the single-player game never allows. While any unit on the shared team is mid-activation, the other players now wait and see "<player> is acting with <unit>".
-- **In co-op, guests return to the Argo with the host for a story scene that starts after a mission.** When the mission's own story milestone starts a conversation or cinematic on the Argo, as Story 2's RENT-TO-OWN does, the guests used to wait on the after-action screen while the host watched it; they now return to the Argo with the host and watch the scene with him.
-- **In co-op, a guest sees the course the host sets right away.** The guest used to get the new course, its Timeline entry and route, only when the Argo reached its first stop; now it shows as soon as the host sets it.
-- **In co-op, a guest's Timeline, finance panel, ship panel and time widget follow the host's clock.** While the host's clock ran, the guest kept the values from the last stop (the Financial Report and travel days, "In orbit" during a course, "Timeline PAUSED") until the host reached the next one; they now count down and change with the host.
+- **In co-op, the guest's Argo follows the host more closely.** Guests return to the Argo with the host for story scenes after a mission, see the host's course right away, and their Timeline, finance and ship panels and time widget follow the host's clock.
 - **The Join Campaign screen tells a Steam or GOG player how friends join.** Friends join through the store's own invite or Join, which this list never shows; the screen now says so, and the Direct Address box says a SteamID works there.
 - **Every unit's turn-order icon shows in a modded encounter with more teams than the combat HUD has columns.** Empty placeholder teams no longer take columns, so every unit's turn-order icon shows. It is a fix to the original game, mostly reached with mods.
 
@@ -327,10 +313,7 @@ Some retail bugfixes and an improvement to save write performance.
 
 ## 2.3.3-4B (BTUCU 2.3.3 Beta 4)
 
-- **In co-op, the movement reticle goes away when your 'Mech finishes moving.** The HUD stayed in move mode, so hovering an enemy showed the wrong chance to hit and a second click on the ground moved the 'Mech again.
-- **In co-op, the guest sees every pilot's portrait.** Some arrived without their colours and showed as a flat box.
-- **In co-op, the guest sees enemy initiative icons and enemy turn banners as the host does.** The guest's game did not register some enemies when the host detected them.
-- **In co-op, the guest's Destroy Base objective to destroy the ambushers switches on when they are detected.** Only the host's game switched it on.
+- **Co-op: fixed several differences between host and guest** (movement reticle, pilot portraits, enemy initiative icons and turn banners, and an ambush objective).
 - **The installer no longer writes over another copy of BATTLETECH.** A folder holding the original game, or a copy of it from another store or library, is now refused before anything is written.
 
 ## 2.3.2-4B (BTUCU 2.3.2 Beta 4)
@@ -354,15 +337,7 @@ This is a bugfix release that fixes a long-standing retail bug in which a mech c
 - **The launcher offers a newer launcher and restarts into it.** An installed launcher updated the game but not itself; it now checks the release, asks, and restarts into the new one.
 - **The launcher recognizes BattleTech Extended: Tactics (BEX:T)** ([issue #39](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/39)). The *Mods* tab has a *BEX:T* choice; before, a BEX:T install was mistaken for BattleTech Advanced.
 - **With BEX:T, the launcher's in-mission saves box now enables the save button in a mission.** BEX:T has its own block on mid-mission saving, which the box did not lift; a BEX:T save now also keeps its tabletop damage and no longer doubles the parts BEX:T adds.
-- **In BEX:T co-op, host and guest fight the same enemies.** Each player's game picked the enemy units separately, so the guest often faced different enemies and was reloaded at the first round; both now draw the same lances and roll the same combat dice.
-- **In BEX:T co-op, a resync now reloads the other player into the host's state.** After a resync or rejoin the reloaded game differed from the host's, with doubled parts and effects, missing definitions and different random numbers and run heat; UCU now corrects each, including enemy loadouts BEX:T changes for the era and an AI 'Mech's melee heat.
-- **In co-op, a unit lying tilted keeps its tilt after a reload.** A unit the host held tilted, such as a battle-armour squad just landed from its pod, came back level on the other player's game; the saved rotation is now kept.
-- **Co-op with StrategicOperations: an AI's battle-armour or vehicle drop now spawns the same units for both players.** The AI's ability ran only on the host's game, so the other player lacked the units and was forced to resync; it now runs there too and takes the host's landing.
-- **Co-op with CustomUnits: a vehicle's firing arc now matches for both players.** It depended on load order and could differ between the two games; it is now set from the vehicle's own file. The distance a unit last moved, which CustomUnits tracks, now also matches on both players.
-- **In co-op with CustomActivatableEquipment (BTA), selecting a 'Mech with a Coolant Pod no longer forces a resync.** The mod stored the pod's charge count only in the game of the player who selected the 'Mech, so the two games no longer matched; looking at the charges now stores nothing, and the count is stored on both when a charge is spent.
-- **With mods that give turrets pilot traits (BTA), a turret no longer gains those traits again when a fight is reloaded.** Each co-op resync added one more set of the traits on top of those the save had already restored, so the turret's hit chances drifted and host and guest disagreed; a reload now leaves them as saved.
-- **With IRTweaks (BTA), a mission's objective buildings no longer gain structure again after a co-op resync.** Each resync scaled the guest's buildings a second time (800 became 4,050), so host and guest disagreed; a reload now leaves them as saved.
-- **A co-op guest no longer stays on the mission load screen.** A bug in the 2018 game's loading code made a second request for the same item wait forever, most often against heavier enemy lances; each request now loads its own parts. Found with BEX:T.
+- **Co-op with mods (BEX:T, BTA, StrategicOperations, CustomUnits): fixed many desynchronizations and repeated resyncs, and a guest stuck on the mission load screen.**
 - **Hyades Rim is a supported mod pack, and the launcher knows it.** The *Mods* tab has a *Hyades Rim* choice.
 - **With XAI or BTA Light, Barracks skill upgrades work again** ([issue #36](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/36)). Clicking a skill pip spent no experience and Confirm stayed grey, because the Abilifier mod found a hidden copy of the panel; UCU now hands it the panel you clicked.
 
@@ -391,32 +366,8 @@ The headline updates for Beta 4 are DirectX 12 with multi-core rendering (opt-in
 - **Mod map loading failures throw correctly.** A mod map in an asset bundle that was missing or failed to open used to count as loaded and never started; it now stops with an error, and mod maps in asset bundles now load.
 - **With mods, a mod's hover text no longer stays on the cursor** ([issue #31](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/31), [issue #21](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/21)). A mod's tooltip, such as the Combat Log mod's, stayed on the cursor after the pointer left; UCU now clears it as the original game did.
 - **With mods, a mod's coloured text now draws in its intended colour** ([issue #21](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/21)). Text a mod drew in a colour, such as the Combat Log mod's resize grip, came out too dark; it now draws as in the original game.
-- **Saves made inside a MissionControl custom contract now load** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). With in-mission saves ticked, loading such a save stopped with an error, and a co-op rejoin to such a mission failed. Saves you already have load.
-- **With in-mission saves on and MissionControl loaded, enemy lances spawn again** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). A lance's orders loaded empty, so a lance could fail to start and co-op players saw different numbers of enemies.
-- **With in-mission saves on, MissionControl's extra enemy lance is no longer built twice after a load** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). The second build logged duplicate errors after every such load.
-- **Co-op with CustomUnits: both players now get the same enemy units** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). The guest's game never knew which contract was running, so the players spawned different units and were disconnected.
-- **Co-op: orders given while a player's game reloads after a resync are no longer lost to that player** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). The orders are now held until the reloading player has loaded, then played in order.
-- **Co-op with IRTweaks: both players now roll the same combat dice** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). Each player's game rolled them separately, so the games differed and the guest was resynced.
-- **Co-op: a resync requested just after the host announces the next unit's turn is no longer left waiting** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). It could stall the round; the host now takes it.
-- **Co-op: both players now decide what follows a unit's turn at the same moment** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). A slower animation on one PC could make the two games choose differently, failing the check between them; this also covers BattleTech Advanced.
-- **Co-op with CustomAmmoCategories: the host's AI no longer leaves weapon modes changed after a brace check** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). Only the host's game had the changed mode, so the games differed and the guest was resynced.
-- **Co-op with StrategicOperations and FieldRepairs: both players now roll the same dice** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). Both mods rolled separately on each PC.
-- **Co-op with mods: a resync or rejoin now carries the mods' state with in-mission saves off** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). The host's save left the mods' state out; UCU now includes it for the length of a co-op combat.
-- **With in-mission saves on, saves made in a MissionControl contract keep the contract's extra encounter objects** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). A loaded mission used to find none.
-- **With BTA and in-mission saves on, a loaded battle no longer loses or doubles effects** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). After a load a unit could show 1 of its 71 effects, and a terrain effect applied twice; UCU now rebuilds the effect lists.
-- **With CustomAmmoCategories and in-mission saves on, weapons keep their firing modes through a load** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). A loaded weapon came back in its base mode, such as an Artemis IV losing its Artemis mode; in co-op every resync did this.
-- **Co-op with PracticeMakesPerfect: the other player no longer gets a StratCom the host doesn't have** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). It made the first unit check disagree on every 'Mech.
-- **With CustomActivatableEquipment and in-mission saves on, a loaded battle no longer applies an aura twice** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). A Guardian ECM's effect was on its carrier twice after a load.
-- **Co-op: a mismatch between the two players' units now resyncs the other player instead of disconnecting both** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). When the host picked the other player's copy as right, it refused to repair itself and both players disconnected; the host's game is now the reference.
-- **Co-op with CustomActivatableEquipment: a C3 slave's aura is no longer doubled after a resync** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). The effect on a slave doubled for the reloading player after every resync.
-- **Co-op with PanicSystem: both players now roll the same panic saving throws** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). One player's pilot could be Unsettled and the other's not.
-- **Co-op with CustomAmmoCategories: a weapon's firing mode and ammo choice now reach the other player** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). A choice made from the HUD was never sent and was lost at a resync; a reloading player now gets the host's full state.
-- **Co-op with CustomAmmoCategories: a weapon-mode click now lands at the same point for both players** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). A click that arrived a moment late could be compared in two states, costing a resync.
-- **Co-op with TisButAScratch: both players now roll the same pilot injuries** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). The same hit could injure different places on each PC.
-- **Co-op with CustomAmmoCategories: both players now place a missile volley with the same random draws** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). A volley could land differently on each screen.
-- **Co-op launch no longer hangs on a missing pilot portrait** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). The mission now starts without the icon and logs a warning.
-- **Co-op with CustomUnits: one player seeing an enemy first no longer starts a resync** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). The note of which enemies each player had seen made the check call the games different, using up one of the contract's three resyncs.
-- **With CustomUnits and in-mission saves on, loading a save no longer throws an error** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). The adapter meant to prevent it never installed; it now does.
+- **In-mission saves with mods (MissionControl, BTA, CustomUnits, CustomAmmoCategories, CustomActivatableEquipment): saves made in custom contracts now load, and a loaded battle keeps its lances, effects, weapon modes and auras.** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24))
+- **Co-op with mods (BTA, MissionControl, CustomUnits, IRTweaks, CustomAmmoCategories, StrategicOperations, PanicSystem and others): many fixes for desynchronizations, repeated resyncs, rejoin failures, different enemy units and mismatched dice rolls. A resync also freezes the game for less time.** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24))
 - **Co-op over Steam: invite friends from the game** ([issue #29](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/29)). On Steam, co-op now uses Steam's connection by default: the host's Multiplayer panel shows **INVITE FRIENDS**, and a friend who accepts or uses *Join Game* joins without an address or port forwarding. Direct and LAN connections still work.
 - **Co-op on GOG: invite friends from GOG Galaxy.** A GOG host gets a friends-only Galaxy lobby with **INVITE FRIENDS**, and friends join with **JOIN** from their Galaxy friends list. This is untested between two GOG accounts, so please report issues.
 - **Co-op: *Speed up combat* and the fast-forward key now work** ([issue #30](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/30)). The original game ignored both in network games. The host's setting now applies to everyone in the contract, and fast-forward speeds up moves and attacks for all players.
@@ -427,17 +378,6 @@ The headline updates for Beta 4 are DirectX 12 with multi-core rendering (opt-in
 - **Urban Warfare's building list is cleared when a battle ends.** (@gkirkpatrick's BTATuneUp project) It kept the first city map's buildings until you quit, so later maps' *urban cars* option changed the wrong ones. The original game has this bug too.
 - **The loader's cap on light loads in flight is 512 instead of 10.** (@gkirkpatrick's BTATuneUp project) The old cap left most of each frame's requests for the next frame during loads.
 - **The first-launch welcome popup no longer appears.** It named online services UCU does not offer. The privacy notice still shows.
-- **Co-op: after a resync, a critical hit lands on the same component for both players** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). A reloaded battle listed a 'Mech's components in a different order, so one roll hit different parts; they are now put back in loadout order.
-- **Co-op with BTA: a resync no longer adds a second terrain effect to the other player's units** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). Each reload gave that player one more copy than the host.
-- **Co-op with CBTBehaviorsEnhanced: falls and melee hits now land their extra damage on the same locations for both players** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). The mod rolled the locations separately on each PC.
-- **Co-op with AttackImprovementMod: a called shot on a CustomUnits unit now uses the same hit table for both players** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)).
-- **Co-op: a resync now waits for a fall or knockdown to finish** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). The other player then reloads the unit already down, with its fall damage applied.
-- **Co-op with PanicSystem: a resync no longer makes the other player miss a panic check the host makes** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). The host now sends PanicSystem's pending state to the reloading player.
-- **Co-op: a pilot bonus that ends after a resync now wears off** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). After a load a pilot's effect could not take its change back, so in BTA a Life Support gear bonus stayed when it should have ended; the host now sends each pilot's stat history.
-- **Co-op: the other player's game now runs the orders the host relays in the host's order** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). Orders given during a resync reach the other player once it has reloaded, and none runs twice.
-- **Co-op: both players now spawn the same enemy units in lances whose difficulty is set dynamically** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). Before, the host and a guest could see different mechs in the same lance, with or without mods.
-- **Co-op with BTA mods: more of the mods' state is now kept in step between the two players** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). This covers anti-missile, heat, knockdown and death state, artillery, mines, fires, jamming and other mod rolls, equipment toggles, and StrategicOperations abilities and dismounts.
-- **Co-op: a resync freezes the game for less time, and a resync where only the battle disagrees reloads only the battle** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)).
 - **Leaving a battle no longer logs an error or leaves pilot voice-line objects behind.** After a battle ended, the original game kept its pilot voice-line queues running, which logged an error and kept them in memory.
 
 ## 2.2.3-3B (BTUCU 2.2.3 Beta 3)
@@ -447,8 +387,7 @@ The headline updates for Beta 4 are DirectX 12 with multi-core rendering (opt-in
 ## 2.2.2-3B (BTUCU 2.2.2 Beta 3)
 
 - **Co-op with mods: both players' games now agree on the battle** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). With BattleTech Advanced several mods (MissionControl, StrategicOperations, FieldRepairs, SoldiersPiratesAssassinsMercs, CustomAmmoCategories, CustomComponents) rolled their own random numbers and IDs on each PC, so a joining player was dropped with "REJOIN FAILED"; UCU's mod loader now makes those values the same on both PCs.
-- **Co-op with mods: a stat that exists on one player's game only no longer breaks the check.** CustomUnits' record of how far a unit moved now reaches the other player, and MechEngineer's unused stats created while the host's AI thinks are removed.
-- **Co-op with CustomComponents: a 'Mech's components keep their order.** CustomComponents' second pass reordered them on one PC; UCU now skips a definition it has already processed.
+- **Co-op with mods: stat and component-order differences between the two games no longer break the check.**
 - **Objects and rocks no longer vanish for a frame as they change detail level** ([issue #18](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/18)). Unity 6 passes the fade for the incoming model as a negative number the original dither code didn't expect; the vegetation, standard and urban shaders now handle it. Thanks to wyaeld, who found the cause and wrote the fix.
 - **Less memory kept between contracts** ([issue #22](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/22)). UCU kept each played map's terrain textures and material copies until you quit; both are now released when the map unloads, as in the original game.
 
@@ -781,31 +720,3 @@ Elsewhere:
 - **Services.** Sift, AWS and ServiceStack callers are off, and so were analytics until 2.0.0-1B turned them back on. Paradox account sign-in is retail's. `S3Manager` is an offline shim with the same
   API, and the four AWSSDK DLLs are gone. Changing the callsign saves it locally instead of waiting on ComStar.
 - **Saves and multiplayer.** Retail 1.9.1 saves load and are read as older, so an Ironman save is backed up on load. Multiplayer no longer matches retail clients.
-
-## Required technical changes
-
-These keep retail's behaviour where retail's code or data doesn't work as shipped on Unity 6.
-
-### Textures and data
-
-- **Textures.** Textures use retail's flags and formats again: window colour no longer paints over the facade strips of urban office blocks, texture data is no longer more than twice retail's size, and six textures (the Leopard's hub and three rocks) are full size again.
-- **HDR textures.** The loading-screen planet no longer shows contour bands, lens flares no longer clip, and urban buildings collapse in smooth steps instead of jumps.
-- **Missing assets.** The attack direction arcs and the lunar terrain layers are present, the falling drop pod shows again, and five moods (Martian dust storm, jungle monsoon, allergy season, and two Restoration missions) play with their dust, rain or pollen.
-
-### UI and scenes
-
-- **Animations.** Travel ends properly on the Argo, and the crew vary their idles again.
-- **Selection highlight.** Menus use retail's highlight colour again.
-- **Ellipsis.** Bold text that is cut off shows its ellipsis again.
-- **Credits.** Each slide was loaded three times, so the slideshow showed every slide three times at a third of retail's pace.
-  It shows retail's 152 slides at retail's pace.
-  The BATTLETECH, Urban Warfare and Heavy Metal title logos show retail's art.
-- **Wide screens.** The main menu and popup canvases scale with Expand, as retail's do, so 21:9 and 32:9 screens keep the full UI.
-- **Startup logos.** Retail's three splash logos play at startup again.
-
-### Rendering
-
-- **Bundle-only materials.** Metallic paint and the Argo no longer draw black or dark.
-- **Decals.** Retail's dust, snow and road markings draw again.
-- **Realtime lighting.** Each battle map's realtime global illumination is rebuilt from retail's own layout, so terrain and props are lit as in retail.
-

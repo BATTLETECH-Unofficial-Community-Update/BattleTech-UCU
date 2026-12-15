@@ -11,9 +11,21 @@ The move to Unity 7 has two main pieces:
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals (but is a required step regardless)
 
-New in the next preview (since 3.0.0-16A):
+New in 3.0.0-17A (since 3.0.0-16A):
 
 - **Depth of field on the Argo.** Character close-ups blur the background again, as in the original game. A new **Depth of Field** option on the Advanced video settings tab turns it off (on by default).
+- **Faster travel options.** A new **Skip Travel Animations** Game setting (off by default) skips the undock, jump and arrival animations. A new **Travel Speed** difficulty setting (1x to 5x, per career, no effect on difficulty score) shortens the travel days of each jump and in-system transit.
+- **Melee no longer locks up combat** when a melee attack has no hex to attack from; the 'Mech's activation ends instead. ([issue #83](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/83))
+- **Small pilot portraits no longer look jagged** in the loading and combat screens. ([issue #80](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/80))
+- **Ship map room highlights draw over the right room** on the Argo and Leopard. ([issue #82](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/82))
+- **The XO room's holotable draws under DirectX 12.** ([issue #68](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/68))
+- **Co-op campaign loads.** The host's LOAD no longer ends the co-op session; guests follow the host into another save or campaign, and return to the ship when the host loads a ship save mid-battle.
+- **Mech Painter:** a **Show company logo** checkbox and MechLab's camera buttons; emblems on CAB 'Mechs bake in the right place; painting works from a ship's own Mech bay room.
+- **DirectX 11 or 12 in the launcher (Windows).** The launcher's Settings tab has the **Graphics API** choice again: DirectX 12 with multi-core rendering (default) or DirectX 11. Installer `1.0.23.0`.
+- **Diagnostic Logging.** A new **Diagnostic Logging** Game setting turns on detailed game logs for the current session and the next launch, for bug reports.
+- **Linux and Mac:** fixed the Vulkan shader compile failures that broke Linux player builds, and the Mac audio and Metal bundles now build for Unity 7.
+- **(Mod Support) Quirks.** Quirks from mods now show in the Mech Bay, MechLab, tooltips and Combat HUD; weapon quirks bind to their mount, with new head-damage and range-band to-hit stats. Adds a `UCU` block on defs, `PropulsionDef` and `BodyPlanDef`, and a capability registry. UCU ships no quirks of its own; this code is inactive unless used by mods.
+- **(Mod Support) Hooks for pilot, AI and ship mods.** Pilot hooks (per-unit sortie log, pilot trait tags, roster highlights), AI hooks (path cost, target choice, position scoring, weapon facts, cell overlays), and a `MechBayRoom` field that gives a mod ship its own Mech bay room. All are inactive unless a mod uses them.
 
 New in 3.0.0-15A:
 

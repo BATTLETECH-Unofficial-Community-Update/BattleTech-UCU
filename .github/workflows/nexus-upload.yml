@@ -6,7 +6,8 @@
 # API key of an account on the mod page's team. Run it by hand (Actions > Run workflow) with dry_run on to see the zips
 # it would upload; the Nexus steps are skipped then. Mac assets uploaded after the release was published are not seen by
 # the automatic run: run it by hand with mac_only on, which leaves the Windows file alone.
-# A 3.x tag uploads only the 3.x Windows launcher, as its own optional file beside 2.x's, and only when run by hand.
+# The page's Windows file is the 3.x launcher, which also manages 2.x installs: run this by hand with a 3.x tag to update it.
+# A 2.x release updates only the Mac file and the changelog.
 name: Upload to Nexus Mods
 
 on:
@@ -94,19 +95,6 @@ jobs:
           if [ -f changelog.txt ]; then cat changelog.txt; echo; fi
 
       # Pinned by commit: the action is a beta that receives the API key.
-      - name: Upload the Windows installer
-        if: ${{ inputs.dry_run != true && inputs.mac_only != true && inputs.changelog_only != true }}
-        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
-        with:
-          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
-          file_id: ${{ env.WINDOWS_FILE }}
-          filename: BattleTechUCUSetup.zip
-          version: ${{ env.VERSION }}
-          display_name: BattleTechUCUSetup
-          description: Windows BTUCU Installer.
-          archive_existing_version: true
-          update_mod_version: true
-
       - name: Upload the macOS installers
         if: ${{ inputs.dry_run != true && inputs.changelog_only != true && env.MAC == 'true' }}
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
@@ -157,11 +145,10 @@ jobs:
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
-          file_id: "10256381908942"   # "BattleTechUCUSetup-u7 (3.x beta)", created 2026-12-15
+          file_id: "8497590"   # "BattleTechUCUSetup"
           filename: BattleTechUCUSetup-u7.zip
           version: ${{ env.VERSION }}
-          display_name: BattleTechUCUSetup-u7 (3.x beta)
-          description: Windows launcher for the UCU 3.x public beta (Unity 7). The main file is the stable 2.x release.
-          category: optional
+          display_name: BattleTechUCUSetup
+          description: Windows BTUCU Installer for the 3.x public beta. It also manages 2.x installs.
           archive_existing_version: true
-          allow_mod_manager_download: false
+          update_mod_version: true

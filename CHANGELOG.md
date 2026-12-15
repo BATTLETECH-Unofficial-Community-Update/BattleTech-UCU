@@ -22,13 +22,15 @@ Saves should not be affected and are backwards-compatible with UCU 2.x and retai
 - **Linux:** BTUCU now supports a native Linux install with Vulkan shaders.
 - **Mech Painter Recycles**: When re-linking a mod pack after an update (or for any reason), Mech Painter will re-use geometery that hasn't changed since the previous run.
 
-### Runtime and performance
+### Benchmarks
 
 Performance testing (vanilla) with a prerelease build showed:
 
 - **Boot to Main Menu**: 16.9 seconds to 11.4 seconds (32.5% faster)
 - **Combat AI time per decision**: 285 miliseconds to 95 miliseconds (67% faster)
 - **Mean Loading Time**: 13.4 seconds to 4.3 seconds (68% faster)
+
+### Runtime and Performance
 
 - **CoreCLR (.NET 10) replaces Mono.** UCU also retired the old JIT warm-up, `BinaryFormatter` and `Ionic.Zip` in the game code.
 - **Faster combat and loading.** Faster combat encounter-object lookups, single-batch store population, capped salvage priority sorting, less per-frame rendering setup and per-camera scene searching, a smaller shader bundle (about 19 MB, down from about 36 MB) and no Surface Cache GI scene-load hitch. Post-mission memory use is lower: a fog cache no longer keeps finished battles in memory.

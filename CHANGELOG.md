@@ -91,7 +91,7 @@ BTUCU 2.4.10 Beta 5 makes the Mech Painter's camera buttons appear.
 
 2.4.9-5B incorporates a community contribution from [mindattic](https://github.com/mindattic/Mods.BattletechUCU.SeamlessCoop) to improve the co-op user experience by making host/client joins seamless and not tied to a save, so 'the party' can form at the boot menu and follow the host through whatever they load. A melee soft-lock fix thanks to a report from @Wizard37 and rendering issues with portraits and the holotable thanks to reports from @CatoHeresy. Added camera views to the mech painter and addressed an issue in which company logos would not appear on certain Community Asset Bundle mechs. 
 
-- **Melee soft lock.** A melee order with no hex to attack from no longer locks up combat. Engage now ignores the press in that case, and if such an order still starts, that unit's activation ends without an attack. The original game has the same bug. ([issue #83](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/83))
+- **Melee soft lock.** A melee order with no hex to attack from no longer locks up combat; a bug in the original game. ([issue #83](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/83))
 - **Small portraits.** PNG and JPG portraits, such as modded crew portraits, no longer break up into bright jagged pixels when drawn small, as on the mission loading screen and in mission chatter. ([issue #80](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/80))
 - **Ship map highlights.** The room highlights on the Argo's and Leopard's ship map now draw over the right rooms instead of being stretched across the whole map. ([issue #82](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/82))
 - **XO room holotable with Direct3D 12.** The holotable map and Leopard in the XO's room now draw when the game runs on Direct3D 12. ([issue #68](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/68))
@@ -106,19 +106,19 @@ BTUCU 2.4.10 Beta 5 makes the Mech Painter's camera buttons appear.
 
 BTUCU 2.4.8 Beta 5 makes the Steam overlay work in UCU on Windows.
 
-- **Steam overlay (Windows).** Shift+Tab now opens the Steam overlay in the game, with Steam's chat, notifications, web browser and screenshots. UCU is started by its launcher rather than by Steam, so the overlay used to load after the game had set up its graphics and never appeared; the game now connects to Steam first. GOG installs are unchanged. The macOS build isn't affected and stays on 2.4.7-5B.
+- **Steam overlay (Windows).** Shift+Tab now opens the Steam overlay in the game; GOG installs are unchanged, and macOS stays on 2.4.7-5B.
 
 ## 2.4.7-5B (BTUCU 2.4.7 Beta 5)
 
 BTUCU 2.4.7 Beta 5 fixes the Mech Bay and Mech Lab overlapping when refitting a 'Mech with a custom paint pattern.
 
-- **Mech Bay / Mech Lab overlap with Mech Painter.** Fixed an out-of-bounds paint-pattern lookup that could abort opening the Mech Lab on a 'Mech wearing a custom paint pattern (such as after viewing a single-pattern 'Mech), leaving the Mech Bay, left navigation, and an empty Mech Lab drawn on top of each other. ([issue #79](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/79))
+- **Mech Bay / Mech Lab overlap.** Opening the Mech Lab on a 'Mech with a custom paint pattern no longer leaves the Mech Bay drawn over an empty lab. ([issue #79](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/79))
 
 ## 2.4.6-5B (BTUCU 2.4.6 Beta 5)
 
 BTUCU 2.4.6 Beta 5 brings the step-by-step launcher to macOS and makes a second fix for DLAA on DirectX 12.
 
-- **Mac launcher in steps (macOS).** The Mac launcher now installs one step at a time, like the Windows one: validate your BATTLETECH copy, choose the folder and options, then install. Once UCU is installed, it opens on Home, with Mods, Mod Options, Settings and Tools tabs; Update, Repair and Verify files return to Home, and Install again is on Tools.
+- **Mac launcher in steps (macOS).** The Mac launcher installs one step at a time like the Windows one, and opens on Home with Mods, Mod Options, Settings and Tools tabs.
 - **Official mods from the Mods tab.** On Windows and macOS, choose which official mods to use after UCU is installed, from the Mods tab.
 - **Updating a damaged install.** The installer no longer stops with an error when its record of your install is damaged; it checks the files and updates as usual.
 - **DLAA on DirectX 12.** Additional support for some hardware configurations with Unity 6 and DLAA on DirectX 12. ([issue #67](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/67))
@@ -127,7 +127,7 @@ BTUCU 2.4.6 Beta 5 brings the step-by-step launcher to macOS and makes a second 
 
 BTUCU 2.4.5 Beta 5 brings a new step-by-step installer and launcher, and hardens DLAA (NVIDIA DLSS anti-aliasing) on DirectX 12.
 
-- **New installer and launcher layout (Windows).** Installing now goes one step at a time: check your BATTLETECH copy, choose the folder and options, install, then pick a mod pack. Once UCU is installed, the launcher opens on Home, with Mods, Mod Options, Settings and Tools tabs; Update now works in place from Home, and Verify files, Repair and Install again are on Tools. The buttons stay inside the window on small and high-DPI screens, and the file check shows its progress.
+- **New installer and launcher layout (Windows).** Installing goes one step at a time, and the launcher opens on Home with Mods, Mod Options, Settings and Tools tabs; the buttons stay inside the window on small and high-DPI screens.
 - **Mod Options: defaults and reset.** On Windows and macOS, set a mod back to its defaults, or reset every mod at once.
 - **DLAA on DirectX 12.** Hardened DLAA against screen flashing on DirectX 12. ([issue #67](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/67))
 
@@ -145,8 +145,8 @@ BTUCU 2.4.4 Beta 5 adds a Mod Options tab to the launcher, lets co-op players mo
 
 BTUCU 2.4.3 Beta 5 improves the Mech Painter UI in Mech Bay, fixes the macOS launcher's "Check for updates" and self-update restart flow, and fixes a macOS ARM64 native Wwise audio bank release bug.
 
-- **Mech Painter UI upgrades.** Replaced the horizontal paint-job scroll selector with a scrollable dropdown showing inline colour/pattern preview icons, wider job labels, and boosted mouse-wheel scrolling; moved the crest caret and decal picker into an upward flyout above the emblem frame; fixed first-frame Paint button alignment when entering Mech Bay; and updated **Save and Apply to All Mechs** to resolve per-chassis paint schemes by livery name across different 'Mechs.
-- **macOS launcher update fidelity.** Fixed the Home screen's "Check for updates" button re-checking GitHub instead of re-running an update against stale release metadata, logged launcher self-update check errors, and targeted the replaced `.app` executable path on launcher restart.
+- **Mech Painter UI upgrades.** A scrollable paint-job dropdown with previews, an upward crest and decal flyout, and **Save and Apply to All Mechs** that matches paint schemes by livery name.
+- **macOS launcher: Check for updates** now re-runs the update, and the launcher restarts into the new version correctly.
 - **macOS ARM64 native audio fix (issue #75).** Stopped unloading a native Wwise bank that a retired audio snapshot still holds, preventing macOS audio from dropping out across bank transitions.
 
 ## 2.4.2-5B (BTUCU 2.4.2 Beta 5)
@@ -168,17 +168,17 @@ BTUCU 2.4.1 Beta 5 fixes Mech Bay UI layout overlapping the hardpoint summary an
 
 BTUCU 2.4.0 Beta 5 adds an in-game Mech Painter for per-'Mech custom paint jobs in Mech Bay, eliminates CustomAmmoCategories `_ColorBB` missing-property log spam during missile volleys, and fixes a crash on exit when ModTek 4.5.2+ unloads in-memory mod sound banks.
 
-- **Mech Painter.** Paint individual 'Mechs directly from Mech Bay using MW5-style paint jobs, custom `#RRGGBB` hex color codes alongside metallic swatches, a per-'Mech option to leave bare metal surfaces unpainted, and per-'Mech decals (saved per career). Ships with the bundled paint reader, paint-job library, and Atlas Marik scheme.
-- **BTA / CustomAmmoCategories: eliminated `_ColorBB` error spam during missile volleys.** Guarded CustomAmmoCategories' `_ColorBB` material property reads so firing missile volleys no longer floods the log with missing-property errors. ([issue #69](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/69))
+- **Mech Painter.** Paint individual 'Mechs from Mech Bay with MW5-style paint jobs, custom `#RRGGBB` colours, a bare-metal option and per-'Mech decals (saved per career).
+- **BTA / CustomAmmoCategories:** missile volleys no longer flood the log with missing-property errors. ([issue #69](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/69))
 - **ModTek 4.5.2+: fixed crash when unloading mod sound banks on exit.** ModTek's in-memory Wwise sound banks are now unloaded with their memory address so quitting with modded audio no longer crashes. ([issue #73](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/73))
 
 ## 2.3.18-4B (BTUCU 2.3.18 Beta 4)
 
 BTUCU 2.3.18 Beta 4 fixes the Star Map getting stuck over other Argo rooms, Pacify Area objective soft-locks after loading an in-mission combat save, and MissionControl losing map triggers after loading a combat save.
 
-- **The Star Map no longer gets stuck over other rooms.** Leaving the Navigation room through the left menu while the camera was still moving to the Star Map could open the Star Map on top of another room, such as Ship Upgrades, with the left menu gone and a back button that did nothing. ([issue #54](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/54))
-- **Pacify Area and other combat-save objectives no longer soft-lock on dialogue triggers.** After loading an in-mission combat save, a dialogue trigger could fail to resolve and abort the rest of the objective response (such as the dropship landing or completing Pacify Area on Capture Base missions). ([issue #72](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/72))
-- **BTA: a battle loaded from an in-mission save no longer loses its mission events.** With in-mission saves on, a battle loaded as the first one after starting the game ignored every mission event for the rest of the fight: in a three-way battle the third lance never dropped in, and the mission could not be completed. ([issue #71](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/71))
+- **The Star Map no longer gets stuck over other rooms** when you leave Navigation through the left menu. ([issue #54](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/54))
+- **Combat saves: Pacify Area and other objectives no longer soft-lock** after loading an in-mission save. ([issue #72](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/72))
+- **BTA: a battle loaded from an in-mission save no longer loses its mission events** (a third lance never dropped in). ([issue #71](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/71))
 
 ## 2.3.17-4B (BTUCU 2.3.17 Beta 4)
 
@@ -194,22 +194,22 @@ BTUCU 2.3.17 Beta 4 fixes local-network game discovery, co-op vehicle miss desyn
 
 BTUCU 2.3.16 Beta 4 fixes local-network Campaign Multiplayer discovery, co-op guest transitions past post-mission cutscenes and story dialogue, GOG DLC shader overlays, and Reserve hover previews, alongside Windows installer 1.0.15.0 and macOS launcher 1.0.7.0 updates.
 
-- **LAN discovery works for Campaign and Career Multiplayer across multiple network adapters.** Hosts and clients with extra virtual adapters (VPN, Hyper-V, WSL) now broadcast and receive directed subnet discovery packets across every active IPv4 interface, and unsorted campaign server lists filter cleanly so LAN games show up without needing Direct Address.
+- **LAN discovery works for Campaign and Career Multiplayer** on machines with several network adapters (VPN, Hyper-V, WSL).
 - **Co-op guests move on to the Argo after salvage instead of waiting on host cutscenes or story dialogue.** Guests are no longer held on the After Action screen until the host finishes post-mission story beats, and contracts that skip mission results release guests cleanly.
 - **Co-op Reserve hover shows only your own 'Mechs.** Hovering Reserve in co-op now previews only the local player's deferrable 'Mechs instead of highlighting remote/enemy units.
 - **GOG DLC shader overlay patches.** Added GOG-variant `.ucubp` overlay patches for Flashpoint, Urban Warfare, and Heavy Metal so GOG installs load UCU shaders cleanly instead of falling back to the unpatched retail bundles.
-- **Installer and launcher updates.** Windows Setup (`1.0.15.0`) and the macOS launcher (`1.0.7.0`) remember the validated BATTLETECH folder, select official UCU mods by default while remembering user changes, give the Install / Update tab more room (and a taller macOS window), and carry linked mod packs' `ModTek\Injectors` on Unity 7 previews.
+- **Installer and launcher updates.** Windows Setup `1.0.15.0` and macOS launcher `1.0.7.0` remember your BATTLETECH folder, select official UCU mods by default, and give the Install / Update tab more room.
 
 ## 2.3.15-4B (BTUCU 2.3.15 Beta 4)
 
 BTUCU 2.3.15 Beta 4 fixes the combat map border, stops the Store list from going on forever, and brings the macOS fixes published since 2.3.14-4B into a full release.
 
 - **The combat map border is retail's thin line again.** The edge of the battle area was drawn as a thick band, because UCU had changed how that line is computed. It now looks as it does in the base game. ([issue #64](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/64))
-- **Store: the item list stops at its top and bottom again.** Scrolling with the mouse wheel could run past either end of the list and leave only a few rows showing, because the newer version of Unity's interface code no longer kept the scroll position within the list. ([issue #63](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/63))
-- **Reputation now pays the contract bonus its tooltip promises.** The reputation tooltip shows a mission bonus, from +15% when an employer rates you Honored to −90% when you're Loathed, but the base game never applied it. Generated contracts now pay it, up or down; contracts with a fixed reward written for them are unchanged. Contributed by @wyaeld.
+- **Store: the item list stops at its top and bottom again** instead of scrolling past either end. ([issue #63](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/63))
+- **Reputation now pays the contract bonus its tooltip promises** (+15% when Honored to −90% when Loathed) on generated contracts. Contributed by @wyaeld.
 - **The Store shows the price it actually charges.** An item in limited stock with its own discount or markup was charged at a different price from the one shown. The list, the cost panel, the funds check and the confirmation now use the charged price. This was a bug in the base game. Contributed by @wyaeld.
 - **Reputation changes with a faction's enemies follow each enemy's own limits.** When limiting that change, the base game checked whether the faction you gained reputation with, rather than the enemy, was the Mercenary Review Board. Contributed by @wyaeld.
-- **macOS: includes the two fixes published as updates to 2.3.14-4B.** Mods run natively on Apple silicon (this needs ModTek 4.5.2 or newer), and the installed launcher is the Apple-notarized app, so macOS no longer calls it damaged. ([issue #62](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/62))
+- **macOS: includes the two fixes published as updates to 2.3.14-4B:** mods run natively on Apple silicon, and the launcher is the notarized app. ([issue #62](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/62))
 
 ## 2.3.14-4B (BTUCU 2.3.14 Beta 4)
 
@@ -217,14 +217,14 @@ BTUCU 2.3.14 Beta 4 adds support for the UCU Official Mods repository, a launche
 
 - **UCU Official Mod Support** The launcher now includes an option for official UCU mods. These are mods that are in line with UCU's mission of optimization and bugfixes that do not conflict with modpacks or alter gameplay. A UCU fix becomes an Official Mod if it doesn't require changes to the game engine.
 - **MacOS: GUI Launcher** MacOS now gets a graphical launcher automatically installed, similar to the Windows launcher.
-- **Launcher: new *Use Weighted Hit Numbers* setting, off by default.** The retail game shifts the real to-hit chance away from 50% without changing the number you see. With the setting off, that hidden shift is gone; choose *On* on the launcher's Settings tab for retail's behavior. Retail's streak breaker, which improves a side's odds after it misses shots that were better than even, still applies, and multiplayer and co-op always use retail's weighting. The same choice is the program argument `-use-weighted-hit-numbers=true|false` (a game started without it plays as retail), and `Player.log` now has a line listing the UCU options in effect. Contributed by @wyaeld.
-- **Store: one 'Mech's equipment no longer shows up on the other complete 'Mechs.** After a visit to a store with no complete 'Mech for sale, a later store that listed one first could leave its equipment rows (for example an Archer's Missilery Suite) on every 'Mech you looked at after it. The Store now keeps each 'Mech's rows on that 'Mech. This was a bug in the base game. ([issue #60](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/60))
+- **Launcher: new *Use Weighted Hit Numbers* setting, off by default.** Off removes retail's hidden shift of the real to-hit chance; *On* restores it (also `-use-weighted-hit-numbers=true|false`). Co-op always uses retail's weighting. Contributed by @wyaeld.
+- **Store: one 'Mech's equipment no longer shows up on other complete 'Mechs** after visiting a store with none for sale; a bug in the original game. ([issue #60](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/60))
 - **Backer 'Mech skins now draw in combat (e.g. the Umbra Shadow Hawk).** In combat they could show as solid pink while looking right in the 'Mech Bay. ([issue #61](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/61))
 - **Saves edited outside Steam load again.** A save rewritten by an editor such as the BattleTech Save Editor is smaller than the size Steam recorded, and the game refused to load it from Steam Cloud. UCU now loads what the file holds and still rejects a truncated one.
 - **Co-op with mods, mostly BTA: fixed several desynchronizations and repeated resyncs.**
 - **Launcher: linking a pack as *Another ModTek v4 pack* no longer adds a note that the folder looks like a different pack.**
-- **macOS: mods run natively on Apple silicon.** They used to start under Rosetta. This needs ModTek 4.5.2 or newer: BTA 20.3 comes with an older one, and the modded game won't start until you update it. Already on 2.3.14-4B? Let the launcher update itself, then press **Update / repair** on the **Install / Update** tab. ([issue #62](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/62))
-- **macOS: the launcher is no longer refused as "damaged".** macOS could say that the *BattleTech UCU Launcher* in your install was damaged and offer to move it to the Trash. The launcher is now the same Apple-notarized app as the setup download. Already on 2.3.14-4B? Let the launcher update itself (it asks twice). If macOS already calls yours damaged, don't move it to the Trash: download the setup app again, open it, and press **Update / repair** on the **Install / Update** tab.
+- **macOS: mods run natively on Apple silicon** instead of under Rosetta. This needs ModTek 4.5.2 or newer; BTA 20.3's older one must be updated first. ([issue #62](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/62))
+- **macOS: the launcher is no longer refused as "damaged".** It is now the same Apple-notarized app as the setup download; update the launcher, then press **Update / repair**.
 
 ## 2.3.13-4B (BTUCU 2.3.13 Beta 4)
 
@@ -239,9 +239,9 @@ BTUCU 2.3.13 Beta 4 fixes a co-op desynchronizations and crashes with BEX:T and 
 
 BTUCU 2.3.12 Beta 4 makes DirectX 12 with multi-core rendering and 30ms AI thinking the launcher defaults, fixes mod functionality on Apple silicon Macs, and fixes the ('totally unplayable') layout of the privacy notice's bullet points.
 
-- **The launcher starts the game on DirectX 12 with multi-core rendering, and the AI gets 30ms per frame to think, unless you pick otherwise.** Both used to need a choice on the launcher's Settings tab, with DirectX 11 and 20ms as the defaults. Choose *DirectX 11* or *20ms* there to go back; a setting you saved earlier as the game's default now reads as DirectX 12. The macOS launcher uses the same 30ms default.
+- **DirectX 12 with multi-core rendering and 30ms AI thinking are the launcher defaults.** Choose *DirectX 11* or *20ms* on the Settings tab to go back.
 - **macOS (Apple silicon): Mod loading is fixed.** The mod loader was missing the Apple silicon fixes it needs, so a modded start stopped inside ModTek before the game loaded. They are now in the mod loader UCU installs. ([issue #57](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/57))
-- **macOS: sound is now produced ahead of time on its own thread.** Before, the game's sound was produced inside Unity's audio callback, so a stall in the game could starve it and make sounds tick or repeat. The callback now only copies audio that is already finished, and a failure of the producing thread is logged. Contributed by @gkirkpatrick.
+- **macOS: sound is produced ahead of time on its own thread,** so a game stall no longer makes sounds tick or repeat. Contributed by @gkirkpatrick.
 - **BEX:T co-op: the host's AUTO/MANUAL deploy choice now reaches the guest, and several desynchronizations and a guest crash after a resync are fixed.**
 - **The privacy notice's bullet points line up.** Each bullet's first line began far into the panel instead of at the margin, because a tab in the text was drawn ten times too wide. It is now as wide as in the original game.
 
@@ -252,7 +252,7 @@ BTUCU 2.3.11 Beta 4 adds NVIDIA DLAA anti-aliasing on Windows, fixes a melee cli
 - **NVIDIA DLAA anti-aliasing on Windows.** A new launcher setting, NVIDIA DLSS (Off / DLAA), smooths edges with NVIDIA DLAA in place of the game's own TAA. It needs an NVIDIA RTX graphics card; without one, the game keeps its own anti-aliasing.
 - **In a melee preview against a target with no evasion, the ATTACK button and approach markers take mouse clicks.** They ignored the mouse; Enter still worked. It was reported on macOS, but the cause is in the original game's code, so the fix applies on every platform. Contributed by @gkirkpatrick.
 - **A `-skip-intro` launch option skips the intro cinematics.** Add it to Extra launch options on the launcher's Settings tab.
-- **macOS: the game finds the original game's audio on a GOG install, so there is sound and Deploy works.** On a GOG install the game did not find the original game's audio, so it played without sound, and the Deploy button on the lance screen never became available, so you could not start a mission. UCU now finds the audio correctly. ([issue #55](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/55))
+- **macOS: the game finds the original game's audio on a GOG install,** so there is sound and Deploy works. ([issue #55](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/55))
 - **macOS: when the install tool can't reach the unlock server, it says why.** It used to print only "The SSL connection could not be established" and drop the underlying cause. ([issue #53](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/53))
 
 ## 2.3.10-4B (BTUCU 2.3.10 Beta 4)
@@ -266,15 +266,15 @@ BTUCU 2.3.10 Beta 4 is a launcher update: the game itself is the same as in 2.3.
 
 BTUCU 2.3.9 Beta 4 launches our first proper MacOS release and launcher, fixes a retail routing bug, an issue with GOG DLC mech skins, enhances SVG support, and fixes several issues in our MacOS prerelease in anticipation of a full release.
 
-- **A mech wearing a backer skin no longer stops the lance spawn or loops in the mech bay.** A mech in one of the original game's backer skins, such as the SHD-2H in the UMBRA skin, spawned without its model, which stopped the lance spawn and made the mech bay retry it over and over. The original game's backer skins and emblems are now in the game. ([issue #50](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/50))
+- **A mech wearing a backer skin no longer stops the lance spawn or loops in the Mech Bay.** The original game's backer skins and emblems are now in the game. ([issue #50](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/50))
 - **AI units following a route walk the planned path to the edge of their reach.** A convoy on a base platform drove into the corner and stuck there; it now drives down the ramp. It is a fix to the original game. Contributed by @wyaeld.
 - **An SVG file with a repeated attribute loads as it did in the original game.** Mod icons that carry one, such as BTA's clan star, were rejected and did not appear; they appear now.
 - **The launcher explains the AI Thinking Time setting.** Hover over the setting to see what it does.
 - **macOS: cinematics play once.** Every cinematic played twice. ([issue #29](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/29))
 - **macOS: cinematics render and keep the original game's brightness.** A cinematic could show a black picture, and what it showed was about a third as bright as the original game's; it now shows the movie as the original game does. ([issue #28](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/28))
-- **macOS: the game finds the original game's audio codebook in any Steam library, and starts without sound instead of stopping when it finds none.** Only the default Steam library was searched, so an install on another drive found none, and with none the game stopped on a black screen after the Unity logo. ([issue #26](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/26))
+- **macOS: the game finds the original game's audio in any Steam library,** and starts without sound instead of stopping on a black screen when it finds none. ([issue #26](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/26))
 - **macOS: mod SVG icons load.** Without the SVG importer's native library, a Mac player showed none of the icons that mods load as SVG.
-- **macOS (rebuild): a launcher window.** The Mac install has *BattleTech UCU Launcher.app*, with the Windows launcher's tabs: Home (version, update check, Play, release notes), Install / Update, Mods, Settings (AI thinking time, extra options) and Tools (verify, repair, folders, shortcuts, bug report). The graphics API, access codes and mod-pack linking are not on a Mac.
+- **macOS (rebuild): a launcher window,** *BattleTech UCU Launcher.app*, with the Windows launcher's tabs (Home, Install / Update, Mods, Settings, Tools).
 - **macOS (rebuild): the GOG version of the game runs without GOG Galaxy.** DLC ownership is read from the game's own files, saves stay on the computer, and achievements and Galaxy co-op are off.
 - **macOS (rebuild): ModTek mods run in the Mac app.** Turn on mod support from the launcher's Mods tab or with `ucu mods on`, put mods in `BattleTech.app/Contents/Resources/Mods`, and start the game with *BattleTech with mods.command*. A modded game runs as the Intel build, under Rosetta 2 on Apple silicon.
 
@@ -294,7 +294,7 @@ Some retail bugfixes and an improvement to save write performance.
 
 - **A system owner's reputation is set to the value the game asks for.** The original game treated setting the owner's reputation as adding to it, so changing it from 80 to 50 stored 20. A save that holds a wrong value corrects itself the next time it loads or you arrive in a system. Contributed by @wyaeld.
 - **The AI no longer reads vehicles without a turret as having no hit points left.** The LRM and SRM Carriers and both Swiftwinds counted a turret they don't have, at 0, when the AI weighed an attack on them; the AI now skips the turret on a vehicle that has none, as the game's own destruction check does. Contributed by @wyaeld.
-- **Three checks no longer fail on data the original game doesn't ship:** the AI's check for a unit left exposed, the combat HUD's turn-order icons for an extra team, and the negotiation screen's priority salvage count, which now uses the same salvage setting as the contract's reward. The original game's data plays as before. Contributed by @wyaeld.
+- **Three checks no longer fail on data the original game doesn't ship:** the AI's exposed-unit check, the turn-order icons for an extra team, and the negotiation screen's priority salvage count. Contributed by @wyaeld.
 - **Saving copies less data.** Each part of a save is written straight into one buffer of the right size instead of a growing one that is then copied. Contributed by @gkirkpatrick.
 - **macOS: the install tool no longer fails partway through a full install.** It saved its progress record while files were still being added, which could stop the install with an error.
 
@@ -308,7 +308,7 @@ Some retail bugfixes and an improvement to save write performance.
 
 ## 2.3.4-4B (BTUCU 2.3.4 Beta 4)
 
-- **Maps load faster and the UI does less needless work.** Three speed-ups from a contributor: a new light now goes straight into its place in the game's sorted light list instead of re-sorting the whole list, a UI animation looks up only its own tweens instead of every running tween, and the UI's draw list is built once per refresh instead of twice.
+- **Maps load faster and the UI does less needless work.** Three speed-ups from a contributor to light sorting, UI animation and the draw list.
 - **A macOS build is available for testing** as a separate pre-release at the same version. It is in testing and not yet approved.
 
 ## 2.3.3-4B (BTUCU 2.3.3 Beta 4)
@@ -320,9 +320,9 @@ Some retail bugfixes and an improvement to save write performance.
 
 This is a bugfix release that includes a fix to loud and/or repetitive Battle Armor sounds in modpacks like BTA that use battle armor, a D3D12 texture issue, a combat log fix, and an update to the installer for widescreen resolutions. 
 
-- **With mods, the Combat Log mod's window shows its resize grip again** ([issue #31](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/31)). The original game draws a mod's text in whole pixels and UCU drew it slightly narrower, so the window's bottom bar came out short and the *PREFS* button covered the grip; UCU now draws it the original game's way.
-- **With CustomUnits mods (BTA and others), engine sounds no longer pile up during a battle, most noticeably with battle armor.** Each battle armor move left a tank engine running for the rest of the battle, and with StrategicOperations every unit's idle engine restarted each round on top of the old ones; each unit now plays one idle engine. Idle units sound quieter than before in these packs.
-- **With in-mission saves on and Abilifier (BTA and others), pilots keep their resolve when a battle is loaded** ([issue #45](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/45)). Abilifier counts resolve only for units it saw enter the battle, so after a load the resolve bar stayed at 0 and abilities that cost resolve could be used anyway; a loaded battle now has the resolve it was saved with. A save made before this update starts at 0 and gains resolve as usual.
+- **With mods, the Combat Log mod's window shows its resize grip again.** ([issue #31](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/31))
+- **With CustomUnits mods (BTA and others), engine sounds no longer pile up during a battle,** most noticeably with battle armor. Idle units sound quieter than before.
+- **With in-mission saves on and Abilifier (BTA and others), pilots keep their resolve when a battle is loaded.** Saves made before this update start at 0 and gain resolve as usual. ([issue #45](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/45))
 - **D3D12 no longer draws red lines when a texture filter is forced from outside the game** ([issue #44](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/44)). The screen's colour-grading table was read in a way a forced filter blended into red lines; UCU now reads it so the filter cannot touch it.
 - **The launcher window resizes and opens tall enough for Install / Update** ([issue #46](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/46)). It was a fixed size, so the Install / Update page scrolled even on a widescreen display.
 - **This update changes the package format.** Players who update by hand download the full package once, and need the new installer.
@@ -332,8 +332,8 @@ This is a bugfix release that includes a fix to loud and/or repetitive Battle Ar
 This is a bugfix release that fixes a long-standing retail bug in which a mech could spawn on a tile and then not be able to move (see below for details!). Additional fixes clean up video playback, add better support for BEX:T (we left out submod compatibility last time! sorry about that), make the launcher a little more forgiving, it now recognizes Hyades Rim and BEX:T. 
 
 - **Story and intro cinematics are no longer washed out and grainy** ([issue #37](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/37)). They were drawn with the wrong material, so their colours were converted twice; they now show the picture the video file contains.
-- **An edited `settings.json` in your BATTLETECH folder no longer stops the install, and GOG DLC is no longer lost** ([issue #40](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/40), [issue #43](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/43)). Mod installers such as BEX:T's and BTA Universe's edit `settings.json`, and the installer failed its check on an edited file and, on GOG, skipped copying your DLC files; it now installs its own settings files and always copies the GOG DLC files.
-- **A failed update no longer leaves a mixed install, and *Verify* can repair it** ([issue #40](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/40)). The installer now removes the old version's dropped files and says so, *Verify* names damaged files and asks "Repair now?", and Play offers a repair.
+- **An edited `settings.json` no longer stops the install, and GOG DLC is no longer lost.** Mod installers such as BEX:T's and BTA Universe's edit that file. ([issue #40](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/40))
+- **A failed update no longer leaves a mixed install, and *Verify* can repair it.** ([issue #40](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/40))
 - **The launcher offers a newer launcher and restarts into it.** An installed launcher updated the game but not itself; it now checks the release, asks, and restarts into the new one.
 - **The launcher recognizes BattleTech Extended: Tactics (BEX:T)** ([issue #39](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/39)). The *Mods* tab has a *BEX:T* choice; before, a BEX:T install was mistaken for BattleTech Advanced.
 - **With BEX:T, the launcher's in-mission saves box now enables the save button in a mission.** BEX:T has its own block on mid-mission saving, which the box did not lift; a BEX:T save now also keeps its tabletop damage and no longer doubles the parts BEX:T adds.
@@ -343,11 +343,11 @@ This is a bugfix release that fixes a long-standing retail bug in which a mech c
 
 - **Magenta effects on the Argo and the dropship no longer last the whole session** ([issue #38](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/38)). UCU gave up loading an effect shader after 20 failures; it now tries again on every new screen, and `Player.log` says why if it still fails.
 
-- **Difficulty checkboxes show when they are ticked** ([issue #41](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/41)). The boxes and tiles on the difficulty, name and appearance screens and in the Skirmish MechBay had lost the list of parts that light up; they light up as in the original game again.
+- **Difficulty checkboxes show when they are ticked** on the difficulty, name and appearance screens and in the Skirmish MechBay. ([issue #41](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/41))
 - **Bounced light now covers thin and overlapping surfaces on 20 maps.** The realtime GI bake left out thin strips and overlapping parts of props, so those parts took their bounced light from a nearby surface instead of their own; on Story mission 9 that cost the cement walls their light. 
 - **BEX:T's Expansion Pack loads again** ([issue #42](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/42)). The game showed an error popup at start and the mod's features did not load, because UCU's newer engine has a second, ambiguous version of a math function the mod looks up by name.
 - **Co-op: the guest returns to the Argo cleanly after a mission, including when the host leaves first.**
-- **'Mechs and vehicles no longer arrive on a hex they can't walk off.** An old bug in the original game: now and then a unit started a mission, or landed in one, on a spot it could leave only with jump jets. Such a unit now arrives on the nearest hex it can walk off; every other unit arrives where it always did. With BTA's wider hexes this could happen to your own lance.
+- **'Mechs and vehicles no longer arrive on a hex they can't walk off.** An old bug in the original game, more likely with BTA's wider hexes.
 - **Shortened Release Notes**: It's a changelog, not a pulitzer entry. Pruned unnecessary explanation from all items.
 
 ## 2.3.0-4B (BTUCU 2.3.0 Beta 4)
@@ -360,19 +360,19 @@ We'd like to welcome @wyaeld and @gkirkpatrick to the development team. Both hav
 
 The headline updates for Beta 4 are DirectX 12 with multi-core rendering (opt-in in the launcher), a from-scratch rewrite of the career/campaign netcode, a fix for 'why is this camera showing me nothing', and the many multiplayer and modpack fixes below from investigating issue #24, with expanded documentation on [what UCU changes so that mods will work in MP and with combat saves](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/blob/main/docs/mods/README.md).
 
-- **Direct3D 12 with multi-core rendering is now an option in the launcher.** In the *Settings* tab it starts the game on Direct3D 12 and spreads the rendering across several CPU cores; DirectX 11 remains the default. In one run on one PC it averaged about 104 frames per second against 87 on DirectX 11, so mileage may vary; let us know your results.
+- **Direct3D 12 with multi-core rendering is now an option in the launcher's *Settings* tab;** DirectX 11 remains the default. In one test on one PC it averaged about 104 frames per second against 87 on DirectX 11.
 - **DLC, effects and 'Mech graphics now draw with UCU's updated shaders, including with ModTek and BattleTech Advanced.** Those asset bundles used shaders built for the 2018 game; they now use the same updated shaders as the rest of UCU. Nothing should look different; if something does, please tell us.
 - **The percent and money text on contract results and in events no longer logs an error.** On installs with no mods (GOG included), the game logged an error while it built these lines.
 - **Mod map loading failures throw correctly.** A mod map in an asset bundle that was missing or failed to open used to count as loaded and never started; it now stops with an error, and mod maps in asset bundles now load.
-- **With mods, a mod's hover text no longer stays on the cursor** ([issue #31](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/31), [issue #21](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/21)). A mod's tooltip, such as the Combat Log mod's, stayed on the cursor after the pointer left; UCU now clears it as the original game did.
+- **With mods, a mod's hover text no longer stays on the cursor,** and its coloured text draws in the intended colour. ([issue #21](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/21))
 - **With mods, a mod's coloured text now draws in its intended colour** ([issue #21](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/21)). Text a mod drew in a colour, such as the Combat Log mod's resize grip, came out too dark; it now draws as in the original game.
 - **In-mission saves with mods (MissionControl, BTA, CustomUnits, CustomAmmoCategories, CustomActivatableEquipment): saves made in custom contracts now load, and a loaded battle keeps its lances, effects, weapon modes and auras.** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24))
 - **Co-op with mods (BTA, MissionControl, CustomUnits, IRTweaks, CustomAmmoCategories, StrategicOperations, PanicSystem and others): many fixes for desynchronizations, repeated resyncs, rejoin failures, different enemy units and mismatched dice rolls. A resync also freezes the game for less time.** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24))
-- **Co-op over Steam: invite friends from the game** ([issue #29](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/29)). On Steam, co-op now uses Steam's connection by default: the host's Multiplayer panel shows **INVITE FRIENDS**, and a friend who accepts or uses *Join Game* joins without an address or port forwarding. Direct and LAN connections still work.
+- **Co-op over Steam: invite friends from the game.** The host's Multiplayer panel shows **INVITE FRIENDS**; friends join without an address or port forwarding. Direct and LAN connections still work. ([issue #29](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/29))
 - **Co-op on GOG: invite friends from GOG Galaxy.** A GOG host gets a friends-only Galaxy lobby with **INVITE FRIENDS**, and friends join with **JOIN** from their Galaxy friends list. This is untested between two GOG accounts, so please report issues.
-- **Co-op: *Speed up combat* and the fast-forward key now work** ([issue #30](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/30)). The original game ignored both in network games. The host's setting now applies to everyone in the contract, and fast-forward speeds up moves and attacks for all players.
+- **Co-op: *Speed up combat* and the fast-forward key now work.** The host's setting applies to everyone in the contract. ([issue #30](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/30))
 - **Co-op with large modpacks: shorter stalls when the campaign is sent.** UCU now builds and unpacks the campaign snapshot off the main thread, cutting the host's freeze on a room change from about 6 seconds to about 2 in one BTA session.
-- **Co-op: the other player's jump jets, melee and death-from-above work again** ([issue #33](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/33)). The host dropped most orders from the non-hosting player, so a jump, melee attack, stand-up or similar order did nothing; it now recognises them, including orders mods add.
+- **Co-op: the other player's jump jets, melee and death-from-above work again,** including orders mods add. ([issue #33](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/33))
 - **The melee camera shows the hit.** Courtesy of @wyaeld, the melee close-up camera now starts where it was meant to and rises above terrain that would hide the 'Mechs.
 - **The Mech Bay no longer piles up hidden copies of 'Mech models.** (@gkirkpatrick's BTATuneUp project) Every visit added copies to the object pool, so a long session kept growing. The original game has this bug too.
 - **Urban Warfare's building list is cleared when a battle ends.** (@gkirkpatrick's BTATuneUp project) It kept the first city map's buildings until you quit, so later maps' *urban cars* option changed the wrong ones. The original game has this bug too.
@@ -386,9 +386,9 @@ The headline updates for Beta 4 are DirectX 12 with multi-core rendering (opt-in
 
 ## 2.2.2-3B (BTUCU 2.2.2 Beta 3)
 
-- **Co-op with mods: both players' games now agree on the battle** ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24)). With BattleTech Advanced several mods (MissionControl, StrategicOperations, FieldRepairs, SoldiersPiratesAssassinsMercs, CustomAmmoCategories, CustomComponents) rolled their own random numbers and IDs on each PC, so a joining player was dropped with "REJOIN FAILED"; UCU's mod loader now makes those values the same on both PCs.
+- **Co-op with mods: both players' games now agree on the battle.** With BattleTech Advanced several mods rolled their own random numbers and IDs on each PC, so a joining player was dropped with "REJOIN FAILED"; UCU's mod loader now makes them the same, and fixes several stat and component-order differences. ([issue #24](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/24))
 - **Co-op with mods: stat and component-order differences between the two games no longer break the check.**
-- **Objects and rocks no longer vanish for a frame as they change detail level** ([issue #18](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/18)). Unity 6 passes the fade for the incoming model as a negative number the original dither code didn't expect; the vegetation, standard and urban shaders now handle it. Thanks to wyaeld, who found the cause and wrote the fix.
+- **Objects and rocks no longer vanish for a frame as they change detail level.** Thanks to wyaeld, who found the cause and wrote the fix. ([issue #18](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/18))
 - **Less memory kept between contracts** ([issue #22](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/22)). UCU kept each played map's terrain textures and material copies until you quit; both are now released when the map unloads, as in the original game.
 
 ## 2.2.1-3B (BTUCU 2.2.1 Beta 3)
@@ -401,8 +401,8 @@ The headline updates for Beta 4 are DirectX 12 with multi-core rendering (opt-in
 
 ## 2.2.0-3B (BTUCU 2.2.0 Beta 3)
 
-- **Experimental: in-mission saves with mod packs.** The *Mods* tab has an "EXPERIMENTAL: Enable in-mission saves" checkbox, off by default, that makes UCU adapt several mods (IRTweaks, CustomUnits, MissionControl, ExpandedInitiative, CustomAmmoCategories, StartDialogue, MechEngineer) so mid-mission saves can load. Keep saving before and after missions: these saves load only in UCU with the option on.
-- **Big drops no longer stall the battle** ([issue #14](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/14)). With many units dropping at once (a modpack allowing 14 player units) the battle stalled for over a minute; on the reporter's save the first player turn came after 26 seconds instead of 85.
+- **Experimental: in-mission saves with mod packs.** An option on the *Mods* tab (off by default) adapts several mods so mid-mission saves can load; keep saving before and after missions.
+- **Big drops no longer stall the battle.** With many units dropping at once the first player turn came after 26 seconds instead of 85. ([issue #14](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/14))
 - **Co-op with mods: the joining player's mission starts** ([issue #20](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/20)). With MissionControl the joining player's game never loaded the mission; UCU now starts the contract the way the original game does.
 - **Mods that change buying a 'Mech load again.** Some BattleTech Extended and Advanced mods (Quirks, Quirks Plus, Roles, IRTweaks, EngineSize) failed to load because UCU's co-op purchase check sat inside the game's add-a-'Mech code; it now runs from the caller.
 - **Co-op chat can be minimized.** A "-" tab on the chat panel folds it to a "CHAT +" bar; messages that arrive meanwhile are there when you reopen it.
@@ -411,99 +411,30 @@ The headline updates for Beta 4 are DirectX 12 with multi-core rendering (opt-in
 - **RogueTech: CustomUnitSpawn loads.** It failed to start because Unity 6 renamed the `min` and `max` arguments it asks for; UCU's mod loader answers to the old names. RogueTech is incompatible: it requires the RT launcher, which requires the retail .exe.
 - **Changing gamma or quality no longer minimizes the game.** The display mode is now re-applied only when the resolution (or, in fullscreen, the monitor) changes.
 - **Cosmetic retail bug in contract results page fixed.** The expanded objectives could show an ERROR line instead of "Contract payment increased by ...". It was harmless.
-- **DLC 'Mechs select faster and use less memory** ([issue #12](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/12)). The first selection of a Heavy Metal, Flashpoint or Urban Warfare 'Mech froze the game for about four seconds and now takes under a tenth of a second, and memory use with the DLCs is about 480 MB lower.
+- **DLC 'Mechs select faster and use less memory.** Selecting a Heavy Metal, Flashpoint or Urban Warfare 'Mech no longer freezes the game for about four seconds. ([issue #12](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/12))
 
 
 ## 2.1.5-2B (BTUCU 2.1.5 Beta 2)
 
-- **GOG support.** UCU now runs on both the GOG and Steam editions of BATTLETECH. On a GOG install,
-  the installer finds your GOG install, then copies the GOG files UCU needs from your
-  GOG folder, including the markers for the DLC you own there. In the game, Flashpoint, Urban Warfare and Heavy Metal
-  follow your GOG ownership, saves go to GOG Galaxy (synced to the cloud when Galaxy is signed in) and achievements go
-  to your GOG account; Steam isn't needed. GOG's own BATTLETECH lists the saves UCU makes there. If you buy a DLC on
-  GOG after installing UCU, run the installer again to repair your UCU folder and it picks the DLC up.
-- **Co-op join stuck on "Receiving the campaign..." with big careers** ([issue #9](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/9)). A joining player asked the host for the
-  campaign again every five seconds and threw away what had already arrived, so a career too big to arrive in five
-  seconds (a BattleTech Advanced career is about 12 MB) never finished loading, and the host stalled each time it
-  rebuilt it. The joining player now keeps the download while it is still arriving. If the campaign arrives but
-  can't be loaded, the joining player now sees a message and returns to the main menu instead of waiting forever.
-- **The installer is now a launcher.** The same window has five tabs: *Home* shows your installed version against the
-  newest release and starts the game; *Install / Update* is the installer; *Mods* turns mod support on or off and links
-  or copies a mod pack you installed for retail BATTLETECH (BattleTech Advanced, RogueTech, or another ModTek pack), so
-  `Link BTA.cmd` is no longer needed; *Settings* picks DirectX 11 or 12 (12 has no benefit yet) and extra launch
-  options; *Tools* verifies the install, opens the log and save-backup folders, collects a bug report (one zip of
-  the game's and your mods' logs, ready to attach to a GitHub issue), and makes a desktop or Start menu shortcut.
-  After installing, the launcher keeps a copy of itself in the install folder as `BattleTech UCU Launcher.exe`, so
-  you no longer need the download to update. RogueTech has not been tested on UCU yet.
-- **Mod packs on Linux and Steam Deck** ([issue #13](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/13)). Under Proton, BattleTech Advanced 20.3 and other packs on ModTek 4.4.x no
-  longer get stuck repeating an error while they load ("ModTek died"). The MonoMod library that ships with ModTek 4.4.x could write
-  broken jumps in the game's code when the memory next to that code was full, which happens with UCU's newer Unity
-  under Proton. UCU's mod loader now applies MonoMod's own fix for this (MonoMod pull request 308, credit to the
-  MonoMod team). With ModTek 4.5.1 or later, which already includes the fix, or without ModTek, it does nothing.
-  Tested under Proton: BattleTech Advanced 20.3 loads and plays a skirmish. On Windows it plays as before. Not yet
-  tested under Proton: a BattleTech Advanced career or loading saves.
-- **Mods that look for the game's popup layer** ([issue #16](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/16)). UCU gave the layer that holds pop-ups a
-  different name from the original game, so a mod that finds it by name got nothing. In LootMagnet's shift-click sale
-  on the salvage screen, that left the item in place after paying its value. The layer now has the original game's
-  name, PopupRoot. The LootMagnet sale itself hasn't been re-tested with the fix yet. In BattleTech Advanced, shift-click
-  selling is off by default and you sell by clicking the item's icon, which already worked on UCU.
-- **Mech Bay tile outlines** ([issue #15](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/15)). In the Mech Bay, the outline around each unit's
-  tile and the frame around the selected tile didn't draw, because the two frame shapes pointed at the wrong data and
-  came out empty. Both are drawn again.
+- **GOG support.** UCU runs on both the GOG and Steam editions. The installer copies the GOG files UCU needs, DLC follows your GOG ownership, and saves and achievements go to GOG; Steam isn't needed. Run the installer again after buying a DLC.
+- **Co-op join stuck on "Receiving the campaign..." with big careers** (a BattleTech Advanced career is about 12 MB). The joining player now keeps the download, and sees a message if it can't be loaded. ([issue #9](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/9))
+- **The installer is now a launcher.** One window with five tabs: *Home* (version and Play), *Install / Update*, *Mods* (mod support and linking a pack, replacing `Link BTA.cmd`), *Settings* (DirectX 11 or 12, launch options) and *Tools* (verify, logs, bug report, shortcuts). RogueTech has not been tested.
+- **Mod packs on Linux and Steam Deck.** Under Proton, BattleTech Advanced 20.3 and other ModTek 4.4.x packs no longer get stuck repeating "ModTek died" while loading; BTA loads and plays a skirmish. A BTA career and loading saves are not yet tested under Proton. ([issue #13](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/13))
+- **Mods that look for the game's popup layer** find it again: it has the original game's name, PopupRoot, so LootMagnet's shift-click sale should work (not yet re-tested). ([issue #16](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/16))
+- **Mech Bay tile outlines** and the frame around the selected tile are drawn again. ([issue #15](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/15))
 
 ## 2.1.4-2B (BTUCU 2.1.4 Beta 2)
 
-- **Skirmish launch.** Pressing Play on the skirmish setup screen right after the lances fill in could freeze the load:
-  the game kept repeating the same error and the mission never started. The lance crests no longer try to draw on a
-  screen that has already closed. This is a retail bug.
-- **Co-op game data check.** The check that both players have the same game data no longer depends on the order in
-  which the files are listed on disk (with mods, that order came from the mod loader) or on line endings: a mod
-  file with Windows line endings now counts the same as one with Unix line endings. Two BattleTech Advanced installs
-  were refused because one PC's copies of the CAB mech packs had Windows line endings and the other's Unix ones,
-  with the same content. This is a retail bug. The game also writes
-  `mp-defhash.tsv` next to `Player.log` (in `AppData\LocalLow\BTUCU\BattleTechUCU`) when it starts, hosts or
-  joins: one line per file in the check. If a join is refused with "Game data mismatch (def hash)", the two players
-  can compare their copies to see which files differ. With BattleTech Advanced, first make sure both players have the
-  same BTA version: the join compares mod names, not versions.
-- **Blank rows on the salvage screen** ([issue #8](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/8),
-  also seen in [issue #7](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/7)). After a few contracts in one session, some salvage rows took up space but
-  showed nothing: the item could still be picked or was handed out at random, but you could not see it. The same
-  blank rows could turn up in other item lists that reuse them, such as the Mech Lab inventory, until a restart.
-  When the salvage screen closed, the game threw the old screen away in the same moment it moved the rows out to be
-  reused, and the rows came back switched off. The game now throws those screens away at the end of the frame, after
-  the rows are out.
-- **Loading a mid-battle save with mods.** The game's file loader could get stuck for good on one file while it
-  loaded a saved battle: the mission's load screen came up, but BEGIN did nothing. It happened when a faction's logo
-  was still loading for one part of the game while the faction itself loaded for another. This showed on every
-  mid-battle save loaded with BattleTech Advanced. This is a retail bug. BattleTech Advanced keeps mid-battle saves
-  off by default, and other faults remain before those saves play on.
-- **Smaller installs on the same drive as BATTLETECH.** About 11 GiB of UCU's files are identical to files in your
-  own BATTLETECH install. When UCU is installed on the same NTFS drive, the installer now links the large ones (asset
-  bundles, map data, videos and sound banks, 10.8 GiB) to BATTLETECH's instead of copying them, so they take no extra
-  space; it checks each one first, as before. Code and every text or data file you might edit, such as the JSON files,
-  are still copied, so editing them in UCU's folder never changes BATTLETECH. On another drive the installer copies
-  everything and says so. An existing install on the same drive switches the next time you run the installer.
-  Uninstalling or moving BATTLETECH doesn't break UCU: a link is the file itself.
+- **Skirmish launch.** Pressing Play right after the lances fill in could freeze the load; a bug in the original game.
+- **Co-op game data check.** It no longer depends on file order or line endings, which had refused two BattleTech Advanced installs with identical content. `mp-defhash.tsv` next to `Player.log` lists the checked files if a join is refused.
+- **Blank rows on the salvage screen** (and other item lists such as the Mech Lab inventory) no longer take up space showing nothing. ([issue #8](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/8))
+- **Loading a mid-battle save with mods** no longer leaves the load screen stuck with BEGIN doing nothing; a bug in the original game.
+- **Smaller installs on the same drive as BATTLETECH.** On the same NTFS drive the installer links the large files (10.8 GiB) to BATTLETECH's instead of copying them; files you might edit are still copied.
 - **Link BTA with more than one UCU install.** Run from an install's `ModSupport` folder, `Link BTA.cmd` and
   `link-bta.sh` now link that install, instead of listing every UCU install in your Steam libraries and asking.
-- **Ghosting and smeared ground with anti-aliasing and motion blur.** On High settings, trees and foliage left
-  ghost trails and the ground flickered and smeared, even with the camera still. Unity 6 drew the game's trees into
-  the motion pass that the anti-aliasing and motion blur read, with false movement of hundreds of pixels; retail
-  draws none there. Trees and foliage now give only the camera's own movement, as on retail.
-- **Data folder renamed.** The game's saves, profiles, settings and `Player.log` now live in
-  `AppData\LocalLow\BTUCU\BattleTechUCU`, not `AppData\LocalLow\DefaultCompany\BattleTechU6`. On the first start the
-  game moves your saves, profiles and settings from the old folder, and on Windows (and under Proton) also copies
-  the game's settings from the registry, such as whether mods are on; then it deletes the old folder and registry
-  key. During that first start the window opens at the default size, then changes once to your old window size and
-  mode; later starts open that way. If your old size is missing or no longer fits the screen, the game keeps the
-  default window. Which monitor the window was on is not restored. If something stops the move, the old folder is
-  kept and the next start tries again, so nothing is lost.
-- **Unit picks with large mod packs.** With big mod packs such as BattleTech Advanced, a lance or contract that picks
-  its units by tags could match more than 999 groups of tags. The game's SQLite 3.16.2 refuses a query that size
-  ("too many SQL variables"), so that unit pick failed with an error instead of choosing a unit. UCU now ships SQLite
-  3.54.1, whose limit is 32,766: in our tests with BattleTech Advanced loaded it answers all 132 such queries that
-  3.16.2 refused, as the SQLite 3.38.2 that BattleTech Advanced installs for the original game does.
-  Without mods the game never comes near the limit.
+- **Ghosting and smeared ground with anti-aliasing and motion blur** on High settings are gone: trees and foliage now give only the camera's own movement, as on retail.
+- **Data folder renamed.** Saves, profiles, settings and `Player.log` now live in `AppData\LocalLow\BTUCU\BattleTechUCU`; the first start moves everything over from the old folder, which is kept if the move fails.
+- **Unit picks with large mod packs.** With packs such as BattleTech Advanced, a lance or contract that picks units by tags no longer fails with "too many SQL variables"; UCU ships a newer SQLite.
 - **Known issue: memory in long sessions.** Memory use grows during a long session, about 1.5 GB above the original
   game after three missions and then about 200 MB per mission (around 9 GB after twelve). The original game also grows
   as you play. Restarting the game returns the memory. We are still working on it.
@@ -513,80 +444,34 @@ The headline updates for Beta 4 are DirectX 12 with multi-core rendering (opt-in
 - **Memory after loading a save.** Every career you loaded in one session (Continue, Load, or a new career after
   going back to the main menu) left the previous career in memory, star map and all, because two of the game's own
   listeners never let go of it. Loading a save now releases the career you left. This is a retail bug.
-- **Link BTA without the copy.** `Link BTA.cmd` now links BTA's mod folders into UCU instead of copying about 20 GB,
-  and BTA updates reach UCU without a re-run. Both games then share those folders: UCU writes mod logs and settings
-  into the BTA install, and a mod turned off in one is off in the other. `Link BTA (copy).cmd` copies as before, and
-  re-running either switches an install. Contributed by gkirkpatrick.
-- **Link BTA on Linux and Steam Deck.** `link-bta.sh` in `ModSupport` does the same under Proton: it links BTA's mod
-  folders with symbolic links (or copies them with `--copy`) and tells you the Steam launch option the mod loader
-  needs. On our Linux test PC the mods load through the links, but BTA on UCU under Proton does not yet reach the
-  main menu; we are looking into it.
-- **BattleTech Advanced: fast preloading** ([issue #4](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/4)). With
-  CustomPrewarm's caching turned on, the first start failed to write the cache and turned caching off again. The mod
-  needs a small piece of .NET that the new engine does not ship. The mod loader now supplies it, so the cache is
-  written once and later starts read it. In our test with BTA (Core 20.3), a save loaded in about
-  25 seconds with the cache, against 62.5 seconds without. Reported, with the fix, by gkirkpatrick.
-- **BattleTech Advanced: fast preloading with BTA's backgrounds** ([issue #5](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/5)).
-  CustomPrewarm's cache build also stopped on BTA's career backgrounds, on retail as well, and turned caching off. The
-  mod loader now works around that mod bug, so BTA can use the cache. Caching stays off unless you or BTA turn it on;
-  if it already turned itself off, set `UseFastPreloading` back to `true`. Reported, with the fix, by gkirkpatrick.
+- **Link BTA without the copy.** `Link BTA.cmd` now links BTA's mod folders instead of copying about 20 GB; both games then share those folders. `Link BTA (copy).cmd` copies as before. Contributed by gkirkpatrick.
+- **Link BTA on Linux and Steam Deck.** `link-bta.sh` links (or with `--copy`, copies) BTA's mod folders under Proton; BTA on UCU under Proton does not yet reach the main menu.
+- **BattleTech Advanced: fast preloading** works. CustomPrewarm's cache is written once and later starts read it (a save loaded in about 25 seconds against 62.5). Reported, with the fix, by gkirkpatrick. ([issue #4](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/4))
+- **BattleTech Advanced: fast preloading with BTA's backgrounds** no longer turns caching off. Caching stays off unless you or BTA turn it on. Reported, with the fix, by gkirkpatrick. ([issue #5](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/5))
 
 ## 2.1.1-2B (BTUCU 2.1.1 Beta 2)
 
-- **Menu and billboard videos on Linux and Steam Deck.** The main menu's background video and the nine Urban Warfare
-  billboard screens now use the VP8/WebM video format instead of H.264, which Proton plays as colour bars. Under
-  Proton the main-menu video now plays. The opening cinematic uses a different format and already played under
-  Proton. Windows players get the same clips; they are encoded at the originals' size and quality, so the install
-  does not grow.
+- **Menu and billboard videos on Linux and Steam Deck** use VP8/WebM, so Proton no longer shows colour bars; Windows players get the same clips.
 - **Russian text.** With the game set to Russian, menus showed a box for every Cyrillic letter, because the Russian
   fonts the game switches to were missing. Retail's five Russian fonts are back, so Russian menus and popups read
   properly again.
-- **BattleTech Advanced: ship menus after loading a save** ([issue #3](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/3)). With BTA linked, some saves arrived on the ship with the
-  menu buttons doing nothing. A mod BTA uses loads pilot portraits in a way the 2018 engine allowed and the new one
-  refuses, so those portraits never loaded and the ship screens stopped setting up. The mod loader now lets those
-  portraits load, and the menus work. Installing this version updates the loader; BTA does not need linking again.
+- **BattleTech Advanced: ship menus after loading a save** work again; some saves arrived on the ship with the menu buttons doing nothing. ([issue #3](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/3))
 
 ## 2.1.0-2B (BTUCU 2.1.0 Beta 2)
 
 Changes in version **2.1.0-2B** of the BattleTech: Unofficial Community Update (UCU)
 
-- **Mod support is built in more explicitly.** The installer has a *Mod support* box, ticked by default, that puts the ModTek loader
-  beside `BattleTech.exe`. Put ModTek and your mods in a `Mods` folder there and they load; with no `Mods` folder the
-  game starts as before. The loader's files also come in the install's `ModSupport` folder, with Doorstop's license.
+- **Mod support is built in more explicitly.** The installer has a *Mod support* box, ticked by default, that puts the ModTek loader beside `BattleTech.exe`; put ModTek and your mods in a `Mods` folder there.
 - **BattleTech Advanced.** BTA's own installer needs retail BattleTech, so `Link BTA.cmd`, in the install's `ModSupport` folder, copies the mods and saves from
   a BTA install you already have. This is a helper -- it's not required and you can manually move everything over.
-- **Memory in long sessions.** We've taken a first pass at the famous 'memory leak'. One cause was that, when a battle ended, the game kept that whole battle in memory,
-  including its map's terrain and encounter grids, because a few shared objects (lance and spawn-point references,
-  and the battle's dialogue and conversations) still pointed back at it. Each different contract you played added
-  about 80 MB that was never released, so a long session kept growing. The battle is now released when it ends. In
-  our tests, memory kept per contract fell from about 100 MB to about 27 MB, and seeded test battles play out exactly
-  as before. A separate, gradual increase in memory usage shows up on both the 2018 game and UCU; we are
-  still looking into it.
-- **Faster star map filters.** On the Navigation screen, picking a biome, store or difficulty filter highlights the
-  matching star systems. To find each system's star on the map, the retail game searched the whole map from the start,
-  once for every system, and repeated that 5 to 13 times per click. The work grew with the square of the map's size:
-  barely noticeable on the stock map's 219 systems, but on a modded map the size of BattleTech Advanced's (about 3,300
-  systems) each pass took about 175 ms, so every filter click froze the screen for one to two seconds. The game now
-  keeps an index from each system to its star, so a lookup is immediate. On the stock map a filter change went from
-  8-41 ms to 3-27 ms; the rest is drawing the highlights, which is unchanged.
-- **Saving could stop for a whole session.** Now and then, a save never finished: the save icon stayed up and every
-  later save, autosaves included, was quietly skipped until you quit the game. Earlier saves were safe. The game
-  writes saves to Steam Cloud in the background, and Steam's reply could arrive before the game was ready for it and be
-  lost; the game then waited for it forever. The game is now ready for each reply before it asks Steam. UCU 2.0.0-1B
-  has the same problem.
-- **A new career keeps its company name.** In the 2018 game, a new Career's first save could be written before the
-  company got its name and crest, so continuing from that save brought back the default "Mason's Marauders" and the
-  default crest. The first save now holds your "{callsign}'s Marauders" with your career's crest and colours. A career
-  that has already reloaded as "Mason's Marauders" keeps that name, because the fix only changes new career starts; you
-  can rename the company and change its crest in the Captain's Quarters, as in the 2018 game (in co-op, only the host
-  can).
+- **Memory in long sessions.** A first pass at the 'memory leak': a battle is now released when it ends, cutting the memory kept per contract from about 100 MB to about 27 MB. A separate gradual increase, also in the 2018 game, is still being investigated.
+- **Faster star map filters.** On a modded map the size of BattleTech Advanced's (about 3,300 systems), a biome, store or difficulty filter no longer freezes the screen for one to two seconds.
+- **Saving could stop for a whole session.** A save icon could stay up with every later save skipped until you quit, because Steam Cloud's reply arrived before the game was ready; earlier saves were safe.
+- **A new career keeps its company name.** The first save now holds your "{callsign}'s Marauders" and crest instead of the default "Mason's Marauders"; a career already reloaded as Mason's Marauders keeps that name.
 - **Save backup.** BATTLETECH and UCU share one Steam cloud folder for saves and settings. After it installs or
   updates, the installer copies that folder once for each Steam account to `Documents\BattleTech UCU save backup`, with
   a README on putting it back. Steam's folder is only read.
-- **Co-op join refused over a version difference.** The message now names both releases: "Game version mismatch:
-  host <version>, client <version>. Both players need the same version." Two builds of the same version no
-  longer join each other. The host sees a PLAYER COULDN'T JOIN notice in the Multiplayer panel, or a line in the
-  Argo's activity feed while the panel is closed.
+- **Co-op join refused over a version difference** now names both releases, and two builds of the same version no longer join each other.
 - **Crew in co-op story scenes.** When a guest replays one of the host's crew conversations, the Argo's rooms show
   the crew the host had at that moment, not crew from a later point in the story.
 - **Direct Address takes IP addresses.** In Join Career, the Direct Address box dropped "." and ":", so a typed IP
@@ -607,14 +492,8 @@ Changes in version **2.0.0-1B** of the BattleTech: Unofficial Community Update (
   or unsupported shader. Include it when you report something drawn wrong.
 - **Chat and Settings.** The co-op chat sits below an open Settings menu or the host's Multiplayer panel, so its title no
   longer covers the KEYBINDINGS tab on wide screens or a guest's permission boxes.
-- **Game version for mods.** The game reports retail's version, 1.9.1, again, so a mod that names 1.9 or 1.9.1 as its
-  game version loads as it does on retail, and retail no longer reads new saves as from a newer build. UCU's own
-  version, 2.0.0, is in `VersionInfo.PortVersion`; the main menu and multiplayer use it. Saves from earlier port builds
-  still load in UCU.
-- **Crew conversations in co-op.** Guests now see the host's crew conversations and story cinematics, replayed on their
-  own screen at their own pace. A guest with the Decisions permission can pick replies (as can the host). A guest busy elsewhere sees the
-  scene from the start once free, then returns to where it was. Each player skips a cinematic alone; crew chats show
-  the line only.
+- **Game version for mods.** The game reports retail's version, 1.9.1, again, so mods that name 1.9 or 1.9.1 load as on retail; UCU's own version is 2.0.0. Saves from earlier builds still load.
+- **Crew conversations in co-op.** Guests see the host's crew conversations and story cinematics on their own screen at their own pace, and a guest with the Decisions permission can pick replies.
 - **New crew in co-op.** When the host's story brings in a new crew member, guests now see them in the Argo's rooms
   too, and crew conversations no longer point the camera at someone who isn't there.
 - **Depth-of-field log warning.** Conversations no longer fill the log with an `R8_SRGB` warning every frame. The

@@ -1,6 +1,6 @@
 # Changelog
 
-The most recent public release is [3.0.0-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-1B), a public beta. The latest stable release is [2.4.10-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.10-5B).
+The most recent public release is [3.0.0-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-1B), a public beta.
 
 ## 3.0.0-1B (BTUCU 3.0 Beta 1)
 
@@ -9,7 +9,7 @@ The BTUCU team is pleased to announce the first beta release of Harebrained Stud
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make.
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals.
 
-[3.0.0-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-1B) is a public beta (a GitHub pre-release) for anyone who owns the game, through Steam, GOG or an access code. [2.4.10-5B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v2.4.10-5B) remains the latest stable release.
+[3.0.0-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-1B) is a public beta (a GitHub pre-release) for anyone who owns the game, through Steam, GOG or an access code.
 
 ### Saves
 

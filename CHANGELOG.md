@@ -4,7 +4,7 @@ The most recent public release is [3.0.0-1B](https://github.com/BATTLETECH-Unoff
 
 ## 3.0.0-1B (BTUCU 3.0 Beta 1)
 
-The BTUCU team is pleased to announce the first beta release of Harebrained Studios' BATTLETECH, updated to Unity 7 with CoreCLR support. This has two main components:
+The BTUCU team is pleased to announce the first beta release of Harebrained Studios' BATTLETECH with Unity 7 and CoreCLR support. This has two main components:
 
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make.
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals.

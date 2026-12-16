@@ -1,8 +1,30 @@
 # Changelog
 
-The most recent public release is [3.0.0-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-1B), a public beta.
+The most recent public release is [3.0.1-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.1-1B).
 
-## 3.0.0-1B (BTUCU 3.0 Beta 1)
+## 3.0.1-1B (BTUCU 3.0.1 Beta 1)
+
+3.0.1-1B fixes the graphics and sound problems reported since 3.0.0-1B and adds new toggles to disable individual effects.
+
+- [New Feature] **Effect switches.** The Advanced video tab can now turn off bloom, the main menu glow, vignette, fog, dust storms, rain, mist and pollen. All are on by default.
+- [UCU Bugfix] **Gamma works during play.** Changing Gamma in the video settings now brightens or darkens the picture on the ship and in combat, not only on the title screen. ([issue #90](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/90))
+- [UCU Bugfix] **Restored Screen fades.** The picture fades to black and back when you switch 'Mechs in the Mech Bay or move between rooms on the ship. Before, the old 'Mech was swapped for the new one in plain view. ([issue #88](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/88))
+- [UCU Bugfix] **HUD panels.** Dark HUD panels are no longer see-through: the scene behind them shows through much less, closer to UCU 2.x.
+- [UCU Bugfix] **Crew no longer turn white.** Hovering over a crew member aboard the Argo gives them the original game's soft highlight again instead of turning them solid white. ([issue #87](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/87))
+- [UCU Bugfix] **Ray traced reflections.** RT Reflections no longer cover the Argo's Mech Bay in flickering white static. ([issue #92](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/92))
+- [UCU Bugfix] **Ground details on maps.** Painted ground details, such as snow and dirt patches on rocks and roofs, show again on 44 maps, as in the original game.
+- [UCU Bugfix] **Deployment rings.** Manual deployment in CustomUnits (BEX:T and other packs) shows its yellow ring on the ground again, and the ring of each unit you have placed. ([issue #93](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/93))
+- [UCU Bugfix] **Attack Ground aiming ring.** In BTA, aiming Arrow IV at the ground shows the targeting ring under the cursor again, before you click. ([issue #97](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/97))
+- [UCU Bugfix] **Sound in long battles.** On Windows, sound no longer goes quiet and then cuts out in long battles on jungle maps. ([issue #91](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/91))
+- [UCU Bugfix] **Gameplay settings scroll all the way down.** The Attack Zoom and Zoom Type sliders at the bottom of the Gameplay settings tab can be reached again. ([issue #95](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/95))
+- [UCU Bugfix] **Starting without Steam.** If Steam isn't running, the game now says so instead of staying on a black screen.
+- [UCU Bugfix] **macOS: music.** Music now plays at the main menu, on the ship and in missions.
+- [UCU Bugfix] **macOS: the launcher recognises 3.x.** The first launcher mistook a finished 3.x install for UCU 2.x, so it couldn't start or update it.
+- [UCU Bugfix] **macOS: UCU starts UCU.** The game no longer asks Steam to start the original BATTLETECH instead. Or Solitaire.
+- [Mod Support] **CustomUnitSpawn.** Fixed a cause of CustomUnitSpawn failing to load in large modpacks. ([issue #96](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/96))
+- [Mod Support] **Unit movement and abilities.** Mods can define how a unit moves (terrain costs by propulsion type), its firing arc and fixed torso, what it can do (jump, melee, death from above, heat, stability), and which unit class the game builds for it. Dormant unless activated by mods.
+
+## 3.0.0-1B (BTUCU 3.0.0 Beta 1)
 
 The BTUCU team is pleased to announce the first beta release of Harebrained Studios' BATTLETECH with Unity 7 and CoreCLR support. This has two main components:
 

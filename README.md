@@ -130,7 +130,7 @@ Updates to BT-UCU will update the installed folder in place. To uninstall, simpl
 
 Requires: macOS 14 or later, and BATTLETECH for macOS from Steam or GOG, installed and run at least once.
 
-1. From the [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases), download `ucu-setup-macos-arm64.zip`.
+1. From the [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases), download `ucu-setup-macos-arm64-u7.zip`.
 2. Open the zip, then double-click **BattleTech UCU Setup**. If macOS asks whether to open an app downloaded from the internet, choose **Open**.
 3. On the **Install / Update** tab, check the BATTLETECH folder and the folder to install to, then press **Install**. If your game wasn't found, use **Browse**.
 4. From then on, play and update with **BattleTech UCU Launcher** in the folder you installed to.
@@ -162,7 +162,7 @@ Good to know:
 **Mods run natively on Apple silicon, and need ModTek 4.5.2 or newer.** With mod support on, the launcher's Play button and the bundled `BattleTech with mods.command` start the ARM64 game, not the Intel one under Rosetta. BTA 20.3 comes with an older ModTek (4.4.x): until you update it, as below, the modded game won't start and tells you why.
 
 - [ ] **Back up saves, then install retail BATTLETECH for macOS** through Steam or GOG and launch it once. Use macOS 14 or later.
-- [ ] **Install current UCU separately**, using `ucu-macos-arm64` from the [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases). Enable mod support and confirm unmodded UCU reaches the menu.
+- [ ] **Install current UCU separately**, using `ucu-macos-arm64-u7` from the [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases). Enable mod support and confirm unmodded UCU reaches the menu.
 - [ ] **Obtain the complete BTAU pack.** One option is to run BTA's installer on a Windows machine and copy its `Mods` folder, as described in the [BTA Mac guide](https://bta3062.com/index.php?title=Mac_Installation_Guide). The Windows linking instructions above do not apply to this copy-based setup.
 - [ ] **Place `Mods` inside `BattleTech.app/Contents/Resources`.** Finder's *Show Package Contents* opens the app. The resulting tree must include `Mods/ModTek`, not `Mods/Mods/ModTek`.
 - [ ] **Update the pack's ModTek** to [ModTek 4.5.2](https://github.com/BattletechModders/ModTek/releases/tag/v4.5.2) or newer: copy the files from the download's `Mods/ModTek` folder over the ones in yours. Keep BTA's additional injector DLLs and XML files; replacing the entire ModTek folder can lose them. You don't need ModTek's `run.sh`, `doorstop_config.ini` or `libdoorstop.dylib`: UCU brings its own loader.

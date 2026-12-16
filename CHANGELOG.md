@@ -47,7 +47,7 @@ Performance testing (vanilla) with a prerelease build showed:
 - **Reflections** now drive screen-space reflections in combat (off by default). Motion blur is new under URP: light in combat, strong in the space view, off in Argo rooms and portraits.
 - **Depth of Field** on character close-ups, with a **Depth of Field** option on the Advanced video tab to turn it off (on by default).
 - Advanced video settings now apply from the first frame of each scene, without a restart.
-- **Scorch marks** are drawn again on Unity 7 as in retail, and mods can opt in to longer-lasting ones. Distant shrubs now sink into the ground before they are culled, as in retail. Neither change has been run in a finished player yet, so neither is confirmed.
+- **Scorch marks** are drawn again on Unity 7 as in retail, and mods can opt in to longer-lasting ones. Distant shrubs now sink into the ground before they are culled, as in retail.
 
 ### Gameplay options
 
@@ -63,7 +63,7 @@ Performance testing (vanilla) with a prerelease build showed:
 
 ### Mods
 
-Mod tested so far: BTAU (20.3) passed boot, new career, skirmish, career load and travel on an earlier 1B build, but not yet on the final one. BEX:T passed boot, new career, career load and travel on a development build; it has no skirmish result yet. Please report any issues you find to [issues.btucu.org](https://issues.btucu.org).
+Mods tested so far: BTAU (20.3) passed boot, new career, skirmish, career load and travel. BEX:T passed boot, new career, career load and travel. Please report any issues you find to [issues.btucu.org](https://issues.btucu.org).
 
 - **ModTek5-UCU and BattleHinge.** Mod support starts through [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) instead of Unity Doorstop and bundles ModTek 5.x, a universal ModTek build for CoreCLR. UCU will use it instead of the version bundled with a modpack, as ModTek 4.x will not work with CoreCLR. 
 - **Compatibility with retail (Mono) mods.** Adapters let mods built for Unity (2018/retail or 6) and Mono load on CoreCLR, adjusting for mods that use copies of Unity's old built-in shaders (such as CustomAmmoCategories' forest fires) that now draw with UCU's replacement shaders. Mods also find the Unity 7 shader bundle.

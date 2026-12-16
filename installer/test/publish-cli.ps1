@@ -179,7 +179,7 @@ try {
     # Prereleases never count against the 6 regular limit, and older prereleases beyond 2 are deleted.
     # Pre-release fixtures live in their own folder: verify compares the whole $assets folder.
     $preAssets = Join-Path $work 'pre-assets'; New-Item -ItemType Directory -Force $preAssets | Out-Null
-    foreach ($n in 'package-u7.vault', 'BattleTechUCUSetup-u7.exe', 'ucu-macos-arm64') { [IO.File]::WriteAllBytes((Join-Path $preAssets $n), [byte[]](1..64)) }
+    foreach ($n in 'package-u7.vault', 'ucu-manifest-u7.tsv', 'ucu-macos-arm64') { [IO.File]::WriteAllBytes((Join-Path $preAssets $n), [byte[]](1..64)) }
     function SeedPrerelease($repo, $tag, [string[]]$names, [bool]$draft = $false) {
         $r = Invoke-RestMethod "$api/repos/$repo/releases" -Method Post -Headers $h -ContentType 'application/json' -Body (@{ tag_name = $tag; name = $tag; body = 'pre'; draft = $draft; prerelease = $true } | ConvertTo-Json)
         $up = $r.upload_url -replace '\{.*\}$', ''
@@ -191,7 +191,7 @@ try {
     foreach ($i in 1..6) { SeedPublished 'T/pre-data' ("r{0:D2}" -f $i) $all }
     # Two older Mac pre-releases (the Mac releases are pre-releases too) must survive the Unity 7 cap.
     $u7all = 'BattleTechUCU-T-data-01.zip', 'BattleTechUCU-T-data-02.zip', 'verify.ps1', 'package-u7.vault'
-    $u7main = 'BattleTechUCUSetup-u7.exe', 'verify.ps1'
+    $u7main = 'ucu-manifest-u7.tsv', 'verify.ps1'
     foreach ($i in 1..2) { SeedPrerelease 'T/pre-data' ("mac-p{0:D2}" -f $i) $all $false; SeedPrerelease 'T/pre-main' ("mac-p{0:D2}" -f $i) @('ucu-macos-arm64', 'verify.ps1') $false }
     foreach ($i in 1..4) { SeedPrerelease 'T/pre-data' ("u7-p{0:D2}" -f $i) $u7all $false; SeedPrerelease 'T/pre-main' ("u7-p{0:D2}" -f $i) $u7main $false }
     SeedPrerelease 'T/pre-data' 'u7-draft' $u7all $true
@@ -279,7 +279,8 @@ try {
     [IO.File]::WriteAllBytes((Join-Path $u7Assets 'package-u7.vault'), $u7VaultStream.ToArray())
     $u7VaultWriter.Dispose(); $u7VaultStream.Dispose()
     [IO.File]::WriteAllText((Join-Path $u7Assets 'ucu-manifest-u7.tsv'), "# synthetic u7 manifest`n")
-    Copy-Item (Join-Path $binDir 'BattleTechUCUSetup-u7.exe') (Join-Path $u7Assets 'BattleTechUCUSetup-u7.exe')
+    Copy-Item (Join-Path $binDir 'BattleTechUCUSetup-u7.exe') (Join-Path $u7Assets 'BattleTechUCUSetup.exe')
+    Copy-Item (Join-Path $binDir 'BattleTechUCUSetup-u7.exe') $u7Assets
     Copy-Item (Join-Path $assets 'verify.ps1') (Join-Path $u7Assets 'verify.ps1')
     Copy-Item (Join-Path $assets 'BattleTechUCU-T-data-01.zip') (Join-Path $u7Assets 'BattleTechUCU-u7-data-01.zip')
     $r = Run @('upload', '--assets', $u7Assets, '--repo', 'T/u7main', '--data-repo', 'T/u7data', '--token', $token, '--master-secret', $master, '--tag', 'v3.0.0-u7', '--name', 'U7', '--label', 'u7')
@@ -291,10 +292,10 @@ try {
         $up = $r.upload_url -replace '\{.*\}$', ''
         foreach ($n in $names) { Invoke-RestMethod "$up`?name=$n" -Method Post -Headers $h -ContentType 'application/octet-stream' -InFile (Join-Path $u7Assets $n) | Out-Null }
     }
-    SeedU7 'T/u7data' 'v3.0.0-u7' @('BattleTechUCU-u7-data-01.zip', 'BattleTechUCUSetup-u7.exe', 'ucu-manifest-u7.tsv', 'verify.ps1', 'package-u7.vault')
-    SeedU7 'T/u7main' 'v3.0.0-u7' @('BattleTechUCUSetup-u7.exe', 'ucu-manifest-u7.tsv', 'verify.ps1')
+    SeedU7 'T/u7data' 'v3.0.0-u7' @('BattleTechUCU-u7-data-01.zip', 'BattleTechUCUSetup.exe', 'BattleTechUCUSetup-u7.exe', 'ucu-manifest-u7.tsv', 'verify.ps1', 'package-u7.vault')
+    SeedU7 'T/u7main' 'v3.0.0-u7' @('BattleTechUCUSetup.exe', 'ucu-manifest-u7.tsv', 'verify.ps1')
     $r = Run @('verify', '--assets', $u7Assets, '--repo', 'T/u7main', '--data-repo', 'T/u7data', '--token', $token, '--tag', 'v3.0.0-u7')
-    Case 'U7 verify checks package-u7.vault and BattleTechUCUSetup-u7.exe' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 8 assets') $r.Out
+    Case 'U7 verify checks package-u7.vault, and the -u7 copy in the data release only' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 9 assets') $r.Out
     $r = Run @('publish', '--public', '--repo', 'T/u7main', '--data-repo', 'T/u7data', '--token', $token, '--tag', 'v3.0.0-u7')
     $u7d = (Invoke-RestMethod "$api/repos/T/u7data/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7' }
     $u7m = (Invoke-RestMethod "$api/repos/T/u7main/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7' }
@@ -322,16 +323,37 @@ try {
     $mu7m = (Invoke-RestMethod "$api/repos/T/u7main/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7' }
     Case 'Mac U7 upload puts package-mac-u7.vault in mac-data and ucu-macos-arm64-u7 on Windows U7 page' ($r.Code -eq 0 -and $mu7d.prerelease -and
         ($mu7d.assets.name -contains 'package-mac-u7.vault') -and ($mu7m.assets.name -contains 'ucu-macos-arm64-u7') -and
-        ($mu7m.assets.name -contains 'ucu-manifest-mac-u7.tsv') -and ($mu7m.assets.name -contains 'BattleTechUCUSetup-u7.exe')) $r.Out
+        ($mu7m.assets.name -contains 'ucu-manifest-mac-u7.tsv') -and ($mu7m.assets.name -contains 'BattleTechUCUSetup.exe')) $r.Out
     $r = Run @('verify', '--platform', 'mac', '--assets', $macU7Assets, '--repo', 'T/u7main', '--data-repo', 'T/u7macdata', '--token', $token, '--tag', 'v3.0.0-u7-mac')
     Case 'Mac U7 verify checks its own files and skips Windows U7 assets' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 5 assets') $r.Out
     $r = Run @('verify', '--assets', $u7Assets, '--repo', 'T/u7main', '--data-repo', 'T/u7data', '--token', $token, '--tag', 'v3.0.0-u7')
-    Case 'Windows U7 verify skips Mac U7 assets on shared page' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 8 assets') $r.Out
+    Case 'Windows U7 verify skips Mac U7 assets on shared page' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 9 assets') $r.Out
     $r = Run @('publish', '--platform', 'mac', '--repo', 'T/u7main', '--data-repo', 'T/u7macdata', '--token', $token, '--tag', 'v3.0.0-u7-mac')
     Case 'Mac U7 publish refuses without dev-only check or --public' ($r.Code -eq 1 -and $r.Out -match "can't be checked for developer-only") $r.Out
     $r = Run @('publish', '--public', '--platform', 'mac', '--repo', 'T/u7main', '--data-repo', 'T/u7macdata', '--token', $token, '--tag', 'v3.0.0-u7-mac')
     $mu7d = (Invoke-RestMethod "$api/repos/T/u7macdata/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7-mac' }
     Case 'Mac U7 publish --public publishes Mac U7 data prerelease' ($r.Code -eq 0 -and -not $mu7d.draft -and $mu7d.prerelease) $r.Out
+
+    # Signing.Problem (GitHubReleases.cs), the upload's signature check: off with no publisher; with one, only a valid,
+    # timestamped file of that publisher passes. dotnet.exe stands in for a signed installer.
+    $signing = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Exe)).GetType('ReleaseGate.Signing')
+    $problem = $signing.GetMethod('Problem')
+    # Publisher is the SHA-256 of the name.
+    function Problem($file, $publisher) {
+        $hash = if ($publisher) { -join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($publisher)) | ForEach-Object { $_.ToString('x2') }) } else { '' }
+        $problem.Invoke($null, [object[]]@([string]$file, $hash))
+    }
+    $setup = Join-Path $binDir 'BattleTechUCUSetup.exe'
+    $signed = Join-Path $work "signed it's & `$(1).exe"
+    Copy-Item (Get-Command dotnet.exe).Source $signed
+    $cn = (Get-AuthenticodeSignature -LiteralPath $signed).SignerCertificate.GetNameInfo('SimpleName', $false)
+    Case 'uploads require a publisher''s signature' ($signing.GetField('Publisher').GetRawConstantValue() -match '^[0-9a-f]{64}$') ($signing.GetField('Publisher').GetRawConstantValue())
+    Case 'no publisher: an unsigned installer passes' ($null -eq (Problem $setup '')) (Problem $setup '')
+    Case 'signing on refuses an unsigned installer' ((Problem $setup $cn) -eq 'its signature is NotSigned') (Problem $setup $cn)
+    Case 'signing on accepts the expected publisher' ($null -eq (Problem $signed $cn)) (Problem $signed $cn)
+    Case 'signing on refuses another publisher' ((Problem $signed 'Someone Else') -match '^it is signed by') (Problem $signed 'Someone Else')
+    $b = [IO.File]::ReadAllBytes($signed); $b[4096] = $b[4096] -bxor 1; [IO.File]::WriteAllBytes($signed, $b)
+    Case 'signing on refuses a signed file changed afterwards' ((Problem $signed $cn) -eq 'its signature is HashMismatch') (Problem $signed $cn)
 
     $env:BTUCU_GITHUB_API = 'https://example.invalid/repos/'
     $r = Run (@('check') + $common + @('--tag', 'vT'))

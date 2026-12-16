@@ -88,11 +88,12 @@ namespace ReleaseGate
 #else
         public const string DefaultSource = "github:BATTLETECH-Unofficial-Community-Update/BattleTech-UCU-data";
 #endif
-        public const string U6InstallerName = "BattleTechUCUSetup.exe";
-        public const string U7InstallerName = "BattleTechUCUSetup-u7.exe";
-        /// <summary>The installer asset of the line this process works on (Gate.U7). Both hold the same launcher; each opens on its own line.</summary>
-        public static string InstallerName { get { return InstallerNameFor(Gate.U7); } }
-        public static string InstallerNameFor(bool unity7) { return unity7 ? U7InstallerName : U6InstallerName; }
+        /// <summary>The installer asset of either line's release. Both hold the same launcher; each opens on its own line.</summary>
+        public const string InstallerName = "BattleTechUCUSetup.exe";
+        /// <summary>The 3.x build's file beside the release tools. The 3.x data release also keeps a copy under this name: launchers up to
+        /// 1.0.26.0 look only for it.</summary>
+        public const string U7BuildName = "BattleTechUCUSetup-u7.exe";
+        public static string BuildNameFor(bool unity7) { return unity7 ? U7BuildName : InstallerName; }
         const string Agent = "BattleTechUCU-Setup";
         const long Coalesce = 1 << 20;  // read through a gap this size rather than start another request
         const int Retries = 5;

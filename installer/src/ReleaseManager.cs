@@ -406,7 +406,7 @@ namespace ReleaseGate
             _fingerprint.Click += (s, e) => AddFingerprint();
             _pack.Click += (s, e) => DoPack();
             _testInstall.Click += (s, e) => TestInstall(_package.Text.Trim(), _testDest.Text.Trim());
-            _openSetup.Click += (s, e) => { string p = _package.Text.Trim(); Launch(Path.Combine(p, Remote.InstallerNameFor(Gate.IsU7Package(p))), ""); };
+            _openSetup.Click += (s, e) => { string p = _package.Text.Trim(); Launch(Path.Combine(p, Remote.InstallerName), ""); };
             _startGame.Click += (s, e) => { if (LeaseAllowsBoot()) Launch(Path.Combine(_testDest.Text.Trim(), "BattleTech.exe"), ""); };
             return page;
         }
@@ -598,7 +598,7 @@ namespace ReleaseGate
         internal const string DefaultContributor = "InternetDadCo";
 
         const string U7NotesHeader = "**Unity 7 developer preview. UCU developers only.** This prerelease unlocks only with a UCU developer access code; Steam, GOG and player codes are refused. " +
-            "Regular launchers never offer it. Install it with `BattleTechUCUSetup-u7.exe`, which keeps its own install folder and settings apart from UCU 2.x.\r\n\r\n" +
+            "Regular launchers never offer it. Install it with `BattleTechUCUSetup.exe`, which keeps its own install folder and settings apart from UCU 2.x.\r\n\r\n" +
             "What it is: UCU built on Unity 7 with CoreCLR and the Universal Render Pipeline. It is a test build for developers, not a release for players.";
 
         /// <summary>
@@ -784,7 +784,7 @@ namespace ReleaseGate
             if (p.Version != null) s.Append(" Build version " + p.Version + ".");
             if (p.IsCoreClr)
             {
-                s.Append(" Unity 7 CoreCLR player (Pre-release ticked; uses " + Gate.U7VaultName + " and " + Remote.U7InstallerName + ").");
+                s.Append(" Unity 7 CoreCLR player (Pre-release ticked; uses " + Gate.U7VaultName + " and " + Remote.InstallerName + ").");
                 _pre.Checked = true;
             }
             Show(_playerNote, s.ToString(), c);
@@ -810,7 +810,7 @@ namespace ReleaseGate
             {
                 if (dir.Length == 0) return false;
                 bool u7 = Gate.IsU7Package(dir);
-                return File.Exists(Path.Combine(dir, Gate.VaultNameFor(u7))) && File.Exists(Path.Combine(dir, Remote.InstallerNameFor(u7)));
+                return File.Exists(Path.Combine(dir, Gate.VaultNameFor(u7))) && File.Exists(Path.Combine(dir, Remote.InstallerName));
             }
             catch (ArgumentException) { return false; }
         }
@@ -960,7 +960,8 @@ namespace ReleaseGate
             // upload stopped part way is passed over rather than installed with parts missing.
             bool u7 = Gate.IsU7Package(dir);
             var l = AssetParts(dir);
-            l.Add(Path.Combine(dir, Remote.InstallerNameFor(u7)));
+            l.Add(Path.Combine(dir, Remote.InstallerName));
+            if (u7) l.Add(Path.Combine(dir, Remote.U7BuildName));   // data release only
             l.Add(Path.Combine(dir, PublicManifest.FileNameForUnity7(u7)));
             l.Add(Path.Combine(dir, PublicManifest.GogFileNameForUnity7(u7)));
             l.Add(Path.Combine(dir, VerifyScript));
@@ -1107,7 +1108,7 @@ namespace ReleaseGate
 
         void TestInstall(string source, string dest)
         {
-            string setup = Path.Combine(source, Remote.InstallerNameFor(Gate.IsU7Package(source))), retail = Installer.TidyRetail(_retail.Text);
+            string setup = Path.Combine(source, Remote.InstallerName), retail = Installer.TidyRetail(_retail.Text);
             dest = Path.GetFullPath(dest);
             // A package that needs the unlock server is unlocked here with its share, so a test install needs no server.
             VaultLock lk = LockOf(source);
@@ -1440,21 +1441,22 @@ namespace ReleaseGate
             }
             long total = Directory.EnumerateFiles(Path.Combine(package, "data"), "*.pak").Sum(f => new FileInfo(f).Length), done = 0;
             bool u7 = Gate.IsU7Package(package);
-            string setupName = Remote.InstallerNameFor(u7);
+            string setupName = Remote.InstallerName;
             string vaultName = Gate.VaultNameFor(u7);
             string manifestName = PublicManifest.FileNameForUnity7(u7);
             string gogManifestName = PublicManifest.GogFileNameForUnity7(u7);
             // This tool's own installer reads data parts; one in a package packed before parts existed doesn't. The vault format is the same.
-            string setup = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, setupName);
+            string setup = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Remote.BuildNameFor(u7));
             if (!File.Exists(setup))
             {
-                MessageBox.Show(this, setupName + " must sit beside this tool. Run build.ps1 -Deploy <folder>.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Path.GetFileName(setup) + " must sit beside this tool. Run build.ps1 -Deploy <folder>.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             RunJob("Preparing GitHub assets", token =>
             {
                 Directory.CreateDirectory(outDir);
                 File.Copy(setup, Path.Combine(outDir, setupName));
+                if (u7) File.Copy(setup, Path.Combine(outDir, Remote.U7BuildName));
                 File.Copy(Path.Combine(package, vaultName), Path.Combine(outDir, vaultName));
                 // The public manifest, and the script that checks an install against it, go up in the clear.
                 foreach (string m in new[] { manifestName, gogManifestName })
@@ -1629,7 +1631,7 @@ namespace ReleaseGate
                 MessageBox.Show(this, "Unity 7 packages (" + Gate.U7VaultName + ") must be uploaded as Pre-release so regular launchers never offer them as updates. Tick Pre-release first.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            string setupName = Remote.InstallerNameFor(u7);
+            string setupName = Remote.InstallerName;
             string manifestName = PublicManifest.FileNameForUnity7(u7);
             string gogManifestName = PublicManifest.GogFileNameForUnity7(u7);
             // Data release: the parts, the installer (for an older installer that must hand on) and the vault, last.
@@ -1672,6 +1674,8 @@ namespace ReleaseGate
                         ". Publish the installer source (publish-source.ps1), let its Installer workflow run, then build this tool from the same commit " +
                         "and prepare assets again. Nothing was uploaded.");
                 Log("Installer SHA-256 " + setupSha + " is attested by " + mainName + "'s CI.");
+                string unsigned = Signing.Problem(setupFile, Signing.Publisher);
+                if (unsigned != null) throw new IOException("The installer in the assets folder can't be released: " + unsigned + ". Use the signed-installer artifact of the Installer workflow. Nothing was uploaded.");
                 int uploaded = 0, skipped = 0;
                 var d = GitHubReleases.UploadRelease(data, dataName, tag, name, dataBody, draft, pre, files, sent, fn => current = fn, token, ref uploaded, ref skipped, mainName, Log, pre);
                 var m = GitHubReleases.UploadRelease(main, mainName, tag, name, body, draft, pre, exeOnly, sent, fn => current = fn, token, ref uploaded, ref skipped, mainName, Log, pre);

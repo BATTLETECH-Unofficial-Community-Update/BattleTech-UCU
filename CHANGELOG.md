@@ -1,13 +1,20 @@
 # Changelog
 
-The latest release is [3.0.2-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.2-1B).
+The latest release is [3.0.3-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.3-1B).
 
 ## 3.0.3-1B (BTUCU 3.0.3 Beta 1) - 'When [no more] Doves Cry' Release
 
-A compatibility update to accommodate [Battletech Advanced Universe](bta3062.com/) (BTAU) and all its dropship goodness.
+A compatibility update to accommodate [Battletech Advanced Universe](https://bta3062.com/) (BTAU) and all its dropship goodness.
 
 - [UCU Bugfix] **BTAU 21.0 careers start normally.** Starting a new career with custom dropships no longer stalls on the spinning planet before character creation.
-- [UCU Bugfix] **No more quirk clash with MechAffinity.** UCU's built-in quirk definitions no longer collide with MechAffinity's pilot quirks when loading BTAU 21.0 and other modpacks that include MechAffinity.
+- [UCU Bugfix] **No more quirk clash with MechAffinity.** UCU's mod support for 1st-class quirk definitions no longer collides with MechAffinity's pilot quirks when loading BTAU 21.0 and other modpacks that include MechAffinity.
+- [UCU Bugfix] **Tree shadows fade out as you pan the camera,** as in retail, instead of whole patches of them switching off at once.
+- [Enhancement] **High tree quality draws farther.** Shrubs and tree shadows now stay visible much farther away. Medium and Low are unchanged.
+- [Mod Adapter] **Weapon and ammo mods see all the game's data again.** In BTA and BEX, changes that CustomAmmoCategories and CustomLocalization make to game data could stop partway through loading. Some ammo types missed their custom settings, and games in other languages could show untranslated text.
+- [Mod Adapter] **Mods keep their changes while you play.** Some changes from MissionControl, BattletechPerformanceFix and other mods could stop working partway through a session. This fix is for Windows and Linux. To turn it off, set `Harmony12XSharedGenericPatchesEnabled` to `false` in ModTek's `ModTekPreloader.config.json`.
+- [Mod Adapter] **Linux: mods no longer lose changes at random on systems with SELinux,** such as Fedora.
+- [Mod Adapter] **The MechLab no longer shows "-0 tons remaining"** in modpacks that include MechEngineer.
+- [Mod Support] **ModTek reads `ModTekPreloader.config.json` again.** It used to ignore the settings in that file.
 
 ## 3.0.2-1B (BTUCU 3.0.2 Beta 1)
 

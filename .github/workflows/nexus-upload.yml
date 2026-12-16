@@ -111,7 +111,7 @@ jobs:
           filename: BattleTechUCUSetup.zip
           version: ${{ env.VERSION }}
           display_name: BattleTechUCUSetup
-          description: Windows BTUCU Installer for the 3.x public beta. It also manages 2.x installs.
+          description: Windows BTUCU installer for the latest release.
           archive_existing_version: true
           update_mod_version: true
 

@@ -1,37 +1,31 @@
 # UCU mod bootstrap
 
-Lets stock ModTek v4 run on UCU's Unity 6 Mono player. `ModBootstrap.cs` says what it fixes and why.
+Runs ModTek v4 mods on UCU. UCU ships [its own ModTek fork](https://github.com/BATTLETECH-Unofficial-Community-Update/ModTek)
+and starts it with [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge). The
+[ModTek notes](../../docs/mods/modtek.md) say what happens at start.
 
-## Install beside the player
+## This folder
 
-| File | From |
-|---|---|
-| `winhttp.dll` | UnityDoorstop v4.6.0, `x64/winhttp.dll` in `doorstop_win_release_4.6.0.zip`. **Not** the copy in `Mods/ModTek/DoorStop/` |
-| `doorstop_config.ini` | this folder |
-| `BattleTechPortBootstrap.dll` | built from this folder |
-| `Mods/ModTek/` | stock ModTek, unchanged |
+The adapter sources: Harmony patches applied in memory when their mod's assembly loads, described mod by mod in
+[`docs/mods/`](../../docs/mods/README.md). The 3.x entry point that registers them, and the adapters added since this
+copy was taken, aren't published here yet.
 
-Download: <https://github.com/NeighTools/UnityDoorstop/releases/tag/v4.6.0>
-
-| Pin | SHA-256 |
-|---|---|
-| `doorstop_win_release_4.6.0.zip` | `d423e73e4a92cb168565ac53031f04082daa17133057e53c24343d580c260b25` |
-| `x64/winhttp.dll` | `0f39399eba05dea9419781187ae2a6b0555afcdf1859f1319b6213be7729013b` |
-
-Doorstop is LGPL 2.1: ship its `LICENSE` with it. The copy here is `DOORSTOP-LICENSE.txt`.
+`ModBootstrap.cs`, `PR308Guard.cs`, `BattleTechPortBootstrap.csproj`, `doorstop_config.ini`, `stage-modsupport.ps1` and
+`ModSupport-README.txt` belong to an older loader that the latest release doesn't use. `DOORSTOP-LICENSE.txt` covers
+that loader's UnityDoorstop.
 
 ## In a release
 
-`stage-modsupport.ps1` builds the bootstrap and fills `<player>\ModSupport` with the four files above plus
-`ModSupport-README.txt` as `README.txt`. Doorstop only reads files beside the exe; the installer's *Mod support* box
-(default on, `tools/release-gate/README.md` → Run the installer) copies them there. With no `Mods\ModTek\lib\ModTek.Preloader.dll`
-the bootstrap returns at once and writes a one-line `BattleTechPortBootstrap.log`, so vanilla installs run with it on.
-`tools/bta-link` copies a BTA install's mods and saves.
+The player's `ModSupport` folder holds BattleHinge, its `battlehinge_config.ini` and UCU's ModTek with the bootstrap in
+`Mods/ModTek/lib`. The launcher's mod support option puts them in place. Without it, the game runs without ModTek.
 
-When ModTek is present, the bootstrap also patches both asset-bundle path methods after ModTek's prefixes. For the exact `shaders` bundle, it redirects only a result that still names retail's bundle and only when `BattleTech_Data\StreamingAssets\ucu\bundles\shaders` exists; a mod-provided path is left alone. The `AssetBundleNameToFileURL` result keeps its `file://` form. Without ModTek, the bootstrap returns before registering this adapter, so the vanilla path is unchanged.
+## On macOS
 
-## Why not ModTek's doorstop
+The Mac build is for Apple silicon. `ucu mods on` installs ModTek as `BattleTech.app/Contents/Resources/Mods/ModTek`,
+puts `battlehinge_config.ini` in `Contents/Resources` and writes `BattleTech with mods.command` beside the app. The
+script inserts `libbattlehinge.dylib` with `DYLD_INSERT_LIBRARIES`.
 
-ModTek 4.4.10's `winhttp.dll` crashes every D3D12 start. Unity delay-loads `d3d12.dll` by ordinal, and that doorstop's `GetProcAddress` hook
-compares the ordinal as a string. It works on D3D11 only. v4.6.0 checks first, and full BTA boots to its main menu on both D3D11 and D3D12
-with it. UCU supports both APIs, modded and unmodded.
+## On Linux
+
+`ucu mods on` installs ModTek as `Mods/ModTek`, puts `battlehinge_config.ini` beside `BattleTech.x86_64` and writes
+`BattleTech with mods.sh`, which preloads `libbattlehinge.so`.

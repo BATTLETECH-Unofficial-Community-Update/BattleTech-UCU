@@ -1,6 +1,6 @@
 # What UCU changes for each mod
 
-UCU runs stock ModTek v4 mods. A few of them need help, either because Unity 6 differs from the 2018 game or because
+UCU runs stock ModTek v4 mods. A few of them need help, either because UCU runs on a newer Unity than the 2018 game or because
 a mod fails on the 2018 game too. These notes list every such change, mod by mod: what broke, what UCU does, and what
 the mod could change upstream so it needs no help.
 
@@ -10,13 +10,13 @@ No mod file and no game file changes on disk. Some fixes live in UCU's own copy 
 whether its adapter depends on one.
 
 **macOS.** The same adapters run in UCU's Mac app: `ucu mods on` installs the loader and the game starts with mods from
-*BattleTech with mods.command* beside `BattleTech.app`, natively (on Apple silicon that needs ModTek 4.5.2 or newer).
+*BattleTech with mods.command* beside `BattleTech.app`, natively on Apple silicon.
 Mods go in `BattleTech.app/Contents/Resources/Mods`, as ModTek's macOS instructions say
 ([`tools/mod-bootstrap/README.md`](../../tools/mod-bootstrap/README.md) → On macOS).
 
 **Combat saves.** Combat (mid-battle) saves fail with most large mod packs, which is why such packs typically turn them
-off. As of UCU 2.2.0-3B an experimental option (launcher → *Mods*, off by default) works around this on the fly, as a
-workaround for the symptoms. Several adapters exist only for it. They change nothing unless that option is on and a
+off. An experimental option (launcher → *Mods*, on by default) works around the
+symptoms on the fly. Several adapters exist only for it. They change nothing unless that option is on and a
 combat is saved or loaded. [Combat saves: notes for mod authors](../mod-authors-combat-saves.md) explains the patterns
 behind them and what a mod can do so it saves and loads correctly with no help.
 
@@ -24,21 +24,21 @@ behind them and what a mod can do so it saves and loads correctly with no help.
 |---|---|---|
 | BattleTech Extended: Tactics (BEX:T) | [bext.md](bext.md) | combat saves, co-op |
 | MonsterMashup | [monstermashup.md](monstermashup.md) | co-op |
-| [ModTek](https://github.com/BattletechModders/ModTek) | [modtek.md](modtek.md) | runtime and loader differences on Unity 6, custom sound banks never unloaded (2018 game too) |
+| [ModTek](https://github.com/BattletechModders/ModTek) | [modtek.md](modtek.md) | runtime and loader differences on Unity 7, custom sound banks never unloaded (2018 game too) |
 | [Abilifier](https://github.com/ajkroeg/Abilifier) | [abilifier.md](abilifier.md) | combat saves, Barracks pip clicks miss the panel on screen |
 | AttackImprovementMod | [attackimprovementmod.md](attackimprovementmod.md) | co-op, with CustomUnits |
 | [BTDebug](https://github.com/CWolfs/BTDebug) | [btdebug.md](btdebug.md) | gizmo shaders not found, load never ends |
-| BTX_ExpansionPack (BEX:T submods) | [btx-expansionpack.md](btx-expansionpack.md) | Unity 6 added `in` overloads, so a by-name method lookup is ambiguous |
+| BTX_ExpansionPack (BEX:T submods) | [btx-expansionpack.md](btx-expansionpack.md) | Unity 7 has extra `in` overloads, so a by-name method lookup is ambiguous |
 | [CustomActivatableEquipment](https://github.com/BattletechModders/CustomActivatableEquipment) | [customactivatableequipment.md](customactivatableequipment.md) | combat saves, co-op |
 | CBTBehaviorsEnhanced | [cbtbehaviorsenhanced.md](cbtbehaviorsenhanced.md) | co-op |
 | [CustomAmmoCategories](https://github.com/BattletechModders/CustomAmmoCategories/tree/master/CustomAmmoCategories) | [customammocategories.md](customammocategories.md) | combat saves, co-op |
 | [CustomPrewarm](https://github.com/CMiSSioN/CustomPrewarm) | [customprewarm.md](customprewarm.md) | cache build fails on null lists (2018 game too) |
 | [CustomUnits](https://github.com/BattletechModders/CustomAmmoCategories/tree/master/CustomUnits) | [customunits.md](customunits.md) | combat saves, co-op, stacking engine sounds (2018 game too) |
-| CustomUnitSpawn | [customunitspawn.md](customunitspawn.md) | Unity 6 renamed `Random.Range` parameters |
+| CustomUnitSpawn | [customunitspawn.md](customunitspawn.md) | Unity 7 renamed `Random.Range` parameters |
 | [EnvironmentalDesignMasks](https://github.com/BlueWinds/EnvironmentalDesignMasks) | [spam-and-edm.md](spam-and-edm.md) | combat saves |
 | [ExpandedInitiative](https://github.com/BattletechModders/ExpandedInitiative) | [expandedinitiative.md](expandedinitiative.md) | combat saves |
 | [FieldRepairs](https://github.com/BattletechModders/FieldRepairs) | [fieldrepairs.md](fieldrepairs.md) | co-op |
-| [IRBTModUtils](https://github.com/BattletechModders/IRBTModUtils) | [irbtmodutils.md](irbtmodutils.md) | Unity 6 refuses small compressed textures |
+| [IRBTModUtils](https://github.com/BattletechModders/IRBTModUtils) | [irbtmodutils.md](irbtmodutils.md) | Unity 7 refuses small compressed textures |
 | [IRTweaks](https://github.com/BattletechModders/IRTweaks) | [irtweaks.md](irtweaks.md) | combat saves, co-op |
 | [MechEngineer](https://github.com/BattletechModders/MechEngineer) | [mechengineer.md](mechengineer.md) | combat saves |
 | [MissionControl](https://github.com/CWolfs/MissionControl) | [missioncontrol.md](missioncontrol.md) | combat saves, co-op |

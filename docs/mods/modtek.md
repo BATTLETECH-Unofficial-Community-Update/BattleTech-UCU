@@ -1,38 +1,48 @@
 # ModTek
 
-Mod source: [ModTek](https://github.com/BattletechModders/ModTek).
+Mod source: [ModTek](https://github.com/BattletechModders/ModTek). UCU ships
+[its own fork](https://github.com/BATTLETECH-Unofficial-Community-Update/ModTek).
 
-Code: [`ModBootstrap.cs`](../../tools/mod-bootstrap/ModBootstrap.cs), [`PR308Guard.cs`](../../tools/mod-bootstrap/PR308Guard.cs),
-[`ModAssemblyHook.cs`](../../tools/mod-bootstrap/ModAssemblyHook.cs). Install notes: [`README.md`](../../tools/mod-bootstrap/README.md).
+Code: the fork, plus UCU's adapters in [`tools/mod-bootstrap/`](../../tools/mod-bootstrap/). Install notes:
+[`README.md`](../../tools/mod-bootstrap/README.md).
 
-ModTek's files are used as shipped. UCU starts it through its own doorstop target, which fixes what differs between
-the 2018 game's Mono and Unity 6's before ModTek loads:
+UCU runs on Unity 7 and CoreCLR, where the 2018 game ran on Mono. Each UCU build carries the newest release of the fork
+at the time it was built, and mod support installs it as `Mods/ModTek`. `Mods/ModTek/UCU-MODTEK-FORK.txt` names the
+release.
 
-- ModTek's `netstandard.dll` 2.0 would load before the player's own and lacks what Unity 6 needs from 2.1, so the
-  player's copy is loaded first.
-- Three `Assembly` members ModTek patches moved or changed (a `LoadFrom` overload, `Location`, `LoadFile`). ModTek's
-  patches are retargeted to where those members now live.
-- Unity 6 ships no `Facades` folder, so mods built against netstandard 1.x contracts fail to load. Those names are
-  answered with `netstandard`, which forwards their types.
-- `UnityEngine.Input` moved to another module with no forwarder. Modded runs load a copy of `CoreModule` with a
-  forwarder added; the player's own file is untouched.
-- Newtonsoft.Json is version 13 where the 2018 game had 10. The one internal overload ModTek calls is added back.
-- MonoMod.Core before 1.3.5 (ModTek 4.4.x) can place a detour more than 2 GB from its code under Proton, and the patched
-  method then jumps to garbage. The guard applies MonoMod's own fix (PR 308) to its page allocator. It does nothing on
-  MonoMod.Core 1.3.5 or later, which ModTek 4.5.1 and later carry.
+## How it starts
 
-UCU uses UnityDoorstop 4.6.0 rather than the copy ModTek ships, because the older copy crashes every D3D12 start.
+[BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge), which comes in the same ModTek
+package, loads UCU's bootstrap, `Mods/ModTek/lib/UcuCoreClrBootstrap.dll`, as named in `battlehinge_config.ini`. The
+bootstrap registers UCU's mod adapters, applies UCU's mod policy and then starts ModTek's preloader. It writes
+`UcuCoreClrBootstrap.log` in the game folder.
+
+- **Windows:** BattleHinge is `winhttp.dll` beside `BattleTech.exe`. It logs to `battlehinge.log`.
+- **macOS:** `BattleTech with mods.command` inserts `libbattlehinge.dylib`.
+- **Linux:** `BattleTech with mods.sh` preloads `libbattlehinge.so`.
+
+## Differences the fork handles
+
+- `UnityEngine.Input` moved to another module with no forwarder, so a mod that touches it would throw. ModTek's preloader
+  adds the forwarder.
+- Unity 7 refuses block-compressed textures whose sides aren't multiples of 4 ([irbtmodutils.md](irbtmodutils.md)).
+  The preloader turns such a request into RGBA32.
+- Newtonsoft.Json is version 13 where the 2018 game had 10. The fork is built against 13.
+
+The first two changes go into a copy of `UnityEngine.CoreModule.dll` that the loader uses in its place. The game's own
+file stays as it was.
+
+## Mod policy
+
+`Mods/ModTek/ucu-mod-policy.json` lists mods UCU doesn't load, currently CrystalClear. Mods that depend on a listed mod
+still load. Reinstalling mod support puts UCU's list back, and your own `config.json` entries are kept.
 
 ## Custom sound banks (2018 game too)
 
-Code: [`ModTekSoundBankUnload.cs`](../../tools/mod-bootstrap/ModTekSoundBankUnload.cs).
-
 ModTek loads a mod's sound bank from memory. The game unloads banks with a null memory pointer, and Wwise finds a bank
-loaded from memory only by its address, so ModTek's banks are never unloaded: each mission loads another copy. ModTek
-4.5.1 and earlier keep the bank's memory forever; 4.5.2 and later free it while Wwise still holds the bank. UCU records
-each bank's address at load and unloads with it when combat ends; ModTek's own unload step then runs as before. Nothing
-is installed when ModTek already does this itself.
+loaded from memory only by its address, so stock ModTek's banks are never unloaded: each mission loads another copy.
+ModTek 4.5.1 and earlier keep the bank's memory forever; 4.5.2 and later free it while Wwise still holds the bank. UCU's
+fork unloads each bank by its address.
 
-**Upstream:** [BattletechModders/ModTek#259](https://github.com/BattletechModders/ModTek/pull/259) makes ModTek unload
-with the address. The guard is unnecessary once a ModTek with that change is in use. The other items are differences in
-the game's runtime, not ModTek bugs; ModTek 4.5.1 or later makes the MonoMod guard unnecessary.
+**Upstream:** [BattletechModders/ModTek#259](https://github.com/BattletechModders/ModTek/pull/259) makes ModTek do the
+same.

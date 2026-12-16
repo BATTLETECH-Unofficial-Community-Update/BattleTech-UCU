@@ -2,9 +2,9 @@
 
 Mod source: part of RogueTech; no public repository found.
 
-Code: [`CustomUnitSpawnCompat.cs`](../../tools/mod-bootstrap/CustomUnitSpawnCompat.cs). Kind: Unity 6 difference.
+Code: [`CustomUnitSpawnCompat.cs`](../../tools/mod-bootstrap/CustomUnitSpawnCompat.cs). Kind: Unity 7 difference.
 
-**What broke.** Unity 6 renamed `UnityEngine.Random.Range`'s parameters from `min`/`max` to `minInclusive`/`maxInclusive`
+**What broke.** Unity 7 renamed `UnityEngine.Random.Range`'s parameters from `min`/`max` to `minInclusive`/`maxInclusive`
 (float) and `minInclusive`/`maxExclusive` (int). CustomUnitSpawn 1.0.0.8 binds its Harmony patch arguments by the old
 names, so the patches fail to apply.
 

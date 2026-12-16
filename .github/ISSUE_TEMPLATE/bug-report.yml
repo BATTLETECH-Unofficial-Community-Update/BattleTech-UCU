@@ -14,7 +14,7 @@ body:
     attributes:
       label: Version
       description: The version line on the title screen.
-      placeholder: 2.0.0-1B (Unofficial Community Update)
+      placeholder: 3.0.2-1B (Unofficial Community Update)
     validations:
       required: true
   - type: dropdown
@@ -67,8 +67,7 @@ body:
       description: |
         Easiest: in the launcher, open the *Tools* tab, click *Collect bug report*, and drag the zip from your Desktop
         into this box. Or close the game and drag in `Player.log`. It is in
-        `%USERPROFILE%\AppData\LocalLow\DefaultCompany\BattleTechU6\` (paste that into Explorer's address bar);
-        from 2.1.4-2B it is in `%USERPROFILE%\AppData\LocalLow\BTUCU\BattleTechUCU\`.
+        `%USERPROFILE%\AppData\LocalLow\BTUCU\BattleTechUCU\` (paste that into Explorer's address bar).
         The game overwrites it on the next start, so attach it before you play again.
   - type: checkboxes
     id: launcher

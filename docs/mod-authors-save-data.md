@@ -5,8 +5,8 @@ mod adds are gone on the next load, and mods fall back to company stats, tags or
 adds one: a per-mod store of strings that the career save carries, co-op hosts send to their guests, and a career
 combat save keeps.
 
-**Where this exists.** Only the Unity 7 build (3.x releases; UCU's `BattleTech.ModSaveData` class in the game's
-`Assembly-CSharp`). The Unity 6 build and the 2018 game don't have it: check for it (below) and keep your old storage as the fallback.
+**Where this exists.** UCU 3.0 and later (UCU's `BattleTech.ModSaveData` class in the game's
+`Assembly-CSharp`). The 2018 game and older UCU builds don't have it: check for it (below) and keep your old storage as the fallback.
 
 ## The API
 
@@ -35,7 +35,7 @@ ModSaveData.Loaded += sim => myState = Parse(sim.ModSaveData.Get("MyMod", "state
 
 ## Checking for it
 
-The member is absent on the 2018 game and on UCU's Unity 6 build, so look it up once:
+The member is absent on the 2018 game and on older UCU builds, so look it up once:
 
 ```csharp
 static readonly PropertyInfo ModSaveDataProp = typeof(SimGameState).GetProperty("ModSaveData");
@@ -64,8 +64,8 @@ UCU keeps every entry whether or not its mod is loaded. If a player removes your
 are still there when they add it back. Only your mod clears its data (`Remove`, or `Set` with null).
 
 The one way data is lost: a build without this feature can still load such a save, but it drops the store, and if
-that build saves again the entries are gone. Builds without it are the 2018 game, UCU's Unity 6 build and older
-Unity 7 builds.
+that build saves again the entries are gone. Builds without it are the 2018 game and older UCU
+builds.
 
 ## Format, for tools
 

@@ -2,7 +2,7 @@
 
 Mod source: [BTDebug](https://github.com/CWolfs/BTDebug).
 
-Code: [`BTDebugCompat.cs`](../../tools/mod-bootstrap/BTDebugCompat.cs). Kind: Unity 6 difference; BTDebug works on the 2018 game.
+Code: [`BTDebugCompat.cs`](../../tools/mod-bootstrap/BTDebugCompat.cs). Kind: Unity 7 difference; BTDebug works on the 2018 game.
 
 **What broke.** `GizmoManager`'s constructor builds materials with `new Material(Shader.Find("..."))`. On UCU,
 `Unlit/BT-Stars` and `Unlit/BT-LaserUI` live only in the game's asset bundles, so `Shader.Find` returns null and the

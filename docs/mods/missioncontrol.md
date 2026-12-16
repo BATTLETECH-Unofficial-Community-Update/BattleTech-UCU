@@ -41,7 +41,7 @@ showed when MissionControl had rolled an extra lance.
 The save record's load patch (on `SerialBox<T>.LoadSerialBox`) first ran the game's shared load body for game cargo, and
 that body nulled every cargo type but the first it was compiled for, so a lance spawner's AI orders loaded as null, the
 lance never spawned, and in co-op the two players' unit counts differed. The patch now loads every cargo itself and checks
-it against the box's own type. This applied in 2.2.2-3B and 2.2.3-3B, with in-mission saves on.
+it against the box's own type. This happened only with in-mission saves on.
 
 **Encounter types in a save.** Five of MissionControl's encounter types (`SwapPlacementGameLogic`, `SwapTeamFactionGameLogic`,
 `DisablePilotDeathGameLogic`, `DialogueActivator`, `SetChunkStateAtRandomActivator`) subclass `EncounterObjectGameLogic`,

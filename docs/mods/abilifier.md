@@ -2,7 +2,7 @@
 
 Mod source: [Abilifier](https://github.com/ajkroeg/Abilifier).
 
-Code: [`AbilifierBarracksPanelCompat.cs`](../../tools/mod-bootstrap/AbilifierBarracksPanelCompat.cs). Kind: Unity 6 difference;
+Code: [`AbilifierBarracksPanelCompat.cs`](../../tools/mod-bootstrap/AbilifierBarracksPanelCompat.cs). Kind: Unity 7 difference;
 Abilifier works on the 2018 game. Reported with XAI BattleTech (GitHub issue 36) and with BTA Light, where it shows on the
 level-5 ability pips.
 

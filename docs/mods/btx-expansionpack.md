@@ -2,9 +2,9 @@
 
 Mod source: part of the BattleTech Extended (BEX:T) 2.0 submods; seen with BTX_ExpansionPack 1.4.2 and 1.4.3.
 
-Code: [`UnityInOverloadLookupCompat.cs`](../../tools/mod-bootstrap/UnityInOverloadLookupCompat.cs). Kind: Unity 6 difference.
+Code: [`UnityInOverloadLookupCompat.cs`](../../tools/mod-bootstrap/UnityInOverloadLookupCompat.cs). Kind: Unity 7 difference.
 
-**What broke.** Unity 6 adds a second public `Vector3.Distance(in Vector3, in Vector3)` beside the `Vector3.Distance(Vector3,
+**What broke.** Unity 7 has a second public `Vector3.Distance(in Vector3, in Vector3)` beside the `Vector3.Distance(Vector3,
 Vector3)` that Unity 2018 had. 138 UnityEngine methods gained such an `in` twin. The ArtilleryCrits transpiler looks the method up
 by name alone (`AccessTools.Method(typeof(Vector3), "Distance")`), which finds one method on the 2018 game and throws "ambiguous
 match" on UCU. The throw fails the mod's whole Harmony setup, so none of its patches apply and the main menu shows "There was a

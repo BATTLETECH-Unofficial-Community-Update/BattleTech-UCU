@@ -84,7 +84,7 @@ namespace ReleaseGate
         public static string PlaceBundle(string dest)
         {
 #if UCU_LINUX
-            return null;   // no launcher bundle on Linux in Phase A: `ucu launcher` is started from the tool's own file
+            return null;   // no launcher bundle on Linux: `ucu launcher` is started from the tool's own file
 #endif
             string self = Self, app = BundlePath(dest);
             try
@@ -205,7 +205,7 @@ namespace ReleaseGate
         public static bool GameRunning(string dest)
         {
 #if UCU_LINUX
-            string game = Path.GetFullPath(Path.Combine(dest, "BattleTech"));   // this install's own player, not the tool or another copy
+            string game = Path.GetFullPath(Path.Combine(dest, Layout.LinuxPlayerExe));   // this install's own player, not the tool or another copy
             foreach (Process p in Process.GetProcesses())
             {
                 // Under Proton the process is Wine's and its command line names the game by its Windows path, ending in BattleTech.exe.
@@ -264,13 +264,14 @@ namespace ReleaseGate
         /// </summary>
         public static Process StartGame(string dest, LauncherSettings s)
         {
+            ReleaseGate.Launcher.DefaultCombatSaves(dest);
             List<string> args = GameArguments(s);
             ProcessStartInfo p;
 #if UCU_LINUX
-            // The player itself, its output appended to PlayLog by the shell (no pipe the game could block on).
+            // The player, or the script that starts it with mods, its output appended to PlayLog by the shell (no pipe the game could block on).
             Directory.CreateDirectory(Path.GetDirectoryName(PlayLog));
             p = new ProcessStartInfo("/bin/sh") { WorkingDirectory = dest, UseShellExecute = false };
-            foreach (string x in new[] { "-c", "log=$1; shift; printf '%s\\n' \"--- $(date)\" >> \"$log\"; exec \"$@\" >> \"$log\" 2>&1", "sh", PlayLog, Path.Combine(dest, "BattleTech") })
+            foreach (string x in new[] { "-c", "log=$1; shift; printf '%s\\n' \"--- $(date)\" >> \"$log\"; exec \"$@\" >> \"$log\" 2>&1", "sh", PlayLog, PlaysModded(dest) ? ModsLauncher(dest) : Path.Combine(dest, Layout.LinuxPlayerExe) })
                 p.ArgumentList.Add(x);
             foreach (string x in args) p.ArgumentList.Add(x);
             return Process.Start(p);
@@ -307,11 +308,22 @@ namespace ReleaseGate
 
         // ---- shortcuts ----
 
-        /// <summary>A link named "BattleTech UCU" to the install's launcher bundle, in a folder (the Desktop, ~/Applications). Null when made.</summary>
+        /// <summary>A link named "BattleTech UCU" to the install's launcher bundle, in a folder (the Desktop, ~/Applications); on Linux a
+        /// .desktop file that starts this tool's window on the install. Null when made.</summary>
         public static string Shortcut(string dest, string folder, bool app)
         {
 #if UCU_LINUX
-            return "Shortcuts come with the Linux player release.";
+            string file = Path.Combine(folder, "battletech-ucu.desktop");
+            // Exec's own quoting (desktop entry specification): quotes, and a backslash before these four, then each backslash and % doubled.
+            Func<string, string> quote = x => "\"" + System.Text.RegularExpressions.Regex.Replace(x, "[\"`$\\\\]", "\\$0").Replace("\\", "\\\\").Replace("%", "%%") + "\"";
+            try
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(file, "[Desktop Entry]\nType=Application\nName=" + ShortcutName + "\nExec=" + quote(Self) + " launcher --dest " + quote(dest) + "\nTerminal=false\nCategories=Game;\n");
+                MacPlatform.SetMode(file, true);
+                return null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return "The shortcut couldn't be made: " + e.Message; }
 #endif
             string target = BundlePath(dest);
             if (!Directory.Exists(target))
@@ -334,7 +346,7 @@ namespace ReleaseGate
 
         // ---- folders ----
 
-        public static string ModsFolder(string dest) { return dest == null ? null : Path.Combine(dest, "BattleTech.app", "Contents", "Resources", "Mods"); }
+        public static string ModsFolder(string dest) { return dest == null ? null : OfficialMods.ModsDir(dest); }
 
         /// <summary>Beside the player's BATTLETECH: BATTLETECH-UCU for 2.x, BATTLETECH-UCU-U7 for 3.x, as on Windows.</summary>
         public static string DefaultDest(string retail) { return DefaultDestFor(retail, Gate.U7); }

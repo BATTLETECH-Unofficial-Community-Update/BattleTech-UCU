@@ -78,6 +78,8 @@ namespace ReleaseGate
         public const uint AppId = 637090;
         public const string MacVaultName = "package-mac.vault";
         public const string U7MacVaultName = "package-mac-u7.vault";
+        /// <summary>A native Linux package. Only 3.x has one, so it needs no line in its name.</summary>
+        public const string LinuxVaultName = "package-linux.vault";
         /// <summary>Unity 7 CoreCLR Windows preview packages keep their own vault name so already-shipped Unity 6 launchers never see them.</summary>
         public const string U7VaultName = "package-u7.vault";
         public const string U6VaultName = "package.vault";
@@ -97,7 +99,7 @@ namespace ReleaseGate
         /// <summary>The platform string of a macOS Steam package (vault BTU6GAM4). A Windows package has none.</summary>
         public const string MacPlatform = "mac-steam";
 #if UCU_LINUX
-        /// <summary>The platform string of a Linux Steam package (the Mac vault format with this platform; Phase B ships the first one).</summary>
+        /// <summary>The platform string of a Linux Steam package (the Mac vault format with this platform).</summary>
         public const string LinuxPlatform = "linux-steam";
 #endif
         /// <summary>The platform whose packages this process reads and writes: null for Windows, MacPlatform for macOS.</summary>
@@ -109,7 +111,7 @@ namespace ReleaseGate
 #if UCU_LINUX
             // 2.x has no native Linux player: a 2.x install there is the Windows one (under Proton), with the Windows names.
             bool windows = platform == null || !U7;
-            VaultName = windows ? U6VaultName : "package-linux.vault";
+            VaultName = windows ? U6VaultName : LinuxVaultName;
             PublicManifest.FileName = windows ? PublicManifest.U6FileName : PublicManifest.LinuxFileName;
             PublicManifest.GogFileName = windows ? PublicManifest.U6GogFileName : PublicManifest.LinuxGogFileName;
 #else
@@ -135,7 +137,9 @@ namespace ReleaseGate
 #endif
         public static string VaultNameFor(bool unity7)
         {
-#if UCU_MAC
+#if UCU_LINUX
+            if (Platform != null) return LinuxVaultName;
+#elif UCU_MAC
             if (Platform != null) return unity7 ? U7MacVaultName : MacVaultName;
 #endif
             return unity7 ? U7VaultName : U6VaultName;
@@ -150,6 +154,8 @@ namespace ReleaseGate
             try { return !string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, U7MacVaultName)); }
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException) { return false; }
         }
+
+        public static bool IsLinuxPackage(string dir) { return !string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, LinuxVaultName)); }
 
         /// <summary>GOG's product id for BATTLETECH; its install holds goggame-&lt;id&gt;.info and a registry key of that id.</summary>
         public const string GogId = "1482783682";
@@ -787,7 +793,13 @@ namespace ReleaseGate
         public static string FindGog()
         {
 #if UCU_LINUX
-            // No GOG Linux install is in hand yet (design, "Later decisions"): none is found by itself; pass --retail.
+            // GOG's installer puts the game in "GOG Games/BATTLETECH/game" under the home folder, /opt or /usr/local/games
+            // (recommended_destinations in the installer's config.lua, 1.9.1-686R).
+            foreach (string root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "/opt", "/usr/local/games" })
+            {
+                string p = Path.Combine(root, "GOG Games", "BATTLETECH", "game");
+                if (Directory.Exists(p) && Layout.Of(p) == Layout.Linux && StoreOf(p) == Gog) return p;
+            }
             return null;
 #elif UCU_MAC
             // GOG's macOS installer (and GOG Galaxy) puts the wrapper folder BATTLETECH, holding BattleTech.app and
@@ -814,9 +826,22 @@ namespace ReleaseGate
 #endif
         }
 
+#if UCU_LINUX
+        /// <summary>What to do about a Windows copy (Proton's), said wherever one is found instead of the Linux game.</summary>
+        public const string GetLinuxVersion = "UCU needs the native Linux version of BATTLETECH. In Steam, right-click BATTLETECH, choose Properties, then Compatibility, turn off \"Force the use of a specific Steam Play compatibility tool\" and let Steam download the game again. Then start UCU again.";
+
+        public const string WindowsCopyRefusal = "That is not a Linux BATTLETECH install but the Windows version. " + GetLinuxVersion;
+
+        public static bool IsWindowsCopy(string dir) { return File.Exists(Path.Combine(dir, "BattleTech.exe")) && Layout.Of(dir) != Layout.Linux; }
+
+#endif
         /// <summary>Finds the install through Steam's own library files, without needing Steam to be running.</summary>
-        public static string FindSteam()
+        public static string FindSteam() { string windowsCopy; return FindSteam(out windowsCopy); }
+
+        /// <summary>FindSteam, and on Linux the Windows copy Steam holds instead of the Linux game (null when it holds none).</summary>
+        public static string FindSteam(out string windowsCopy)
         {
+            windowsCopy = null;
             string steam = null;
 #if UCU_LINUX
             // Steam's two usual roots on Linux; the second is the legacy link most installs also have.
@@ -851,6 +876,7 @@ namespace ReleaseGate
                     string dir = Path.Combine(lib, "steamapps", "common", v);
 #if UCU_LINUX
                     if (Directory.Exists(dir) && Layout.Of(dir) == Layout.Linux) return dir;   // a Proton (Windows) copy is not a Linux install
+                    if (IsWindowsCopy(dir)) windowsCopy = dir;
 #else
                     if (Directory.Exists(dir)) return dir;
 #endif

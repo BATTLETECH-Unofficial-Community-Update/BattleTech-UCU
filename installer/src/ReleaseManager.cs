@@ -1175,7 +1175,7 @@ namespace ReleaseGate
         {
             if (string.IsNullOrEmpty(dir)) return null;
             string v = null;
-            foreach (string name in new[] { Gate.U7MacVaultName, Gate.U7VaultName, Gate.MacVaultName, Gate.VaultName })
+            foreach (string name in new[] { Gate.U7MacVaultName, Gate.U7VaultName, Gate.LinuxVaultName, Gate.MacVaultName, Gate.VaultName })
             {
                 string cand = Path.Combine(dir, name);
                 if (File.Exists(cand)) { v = cand; break; }
@@ -1542,12 +1542,13 @@ namespace ReleaseGate
         /// </summary>
         internal static string U7PublishProblem(GitHub data, string tag, string assets, string masterFile, Action<string> log)
         {
-            bool u7Assets = !string.IsNullOrEmpty(assets) && (Gate.IsU7Package(assets) || Gate.IsU7MacPackage(assets));
+            bool u7Assets = !string.IsNullOrEmpty(assets) && (Gate.IsU7Package(assets) || Gate.IsU7MacPackage(assets) || Gate.IsLinuxPackage(assets));
             if (!u7Assets)
             {
                 var d = data.FindRelease(tag);
                 if (d == null || !GitHub.Assets(d).Any(a =>
                     string.Equals(a["name"] as string, Gate.U7VaultName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(a["name"] as string, Gate.LinuxVaultName, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(a["name"] as string, Gate.U7MacVaultName, StringComparison.OrdinalIgnoreCase))) return null;
                 return "Unity 7 preview " + tag + " can't be checked for developer-only: the assets folder isn't its package, so its release id can't be read.";
             }

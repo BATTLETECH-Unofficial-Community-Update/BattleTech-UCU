@@ -117,7 +117,8 @@ if (SameDrive $Root $Gog) { Check 'repair kept the sound bank a hard link to GOG
 Check "repair put back $($dlc[0].Name)" ((Test-Path "$Root\install-gog\$($dlc[0].Name)") -and (Sha "$Root\install-gog\$($dlc[0].Name)") -eq (Sha $dlc[0].FullName))
 Remove-Item $other
 # GitHub issue 40: a GOG install whose settings.json the player edited (BEX's disableSplashScreens and disableIntroMovie).
-# The stand-in holds hard links to GOG's files, but the edited files are new files, so GOG's own are never written.
+# The stand-in holds hard links to GOG's files (copies when Root is on another drive: a link can't cross one); the
+# edited files are new files, so GOG's own are never written.
 # settings.json is packed, never read from retail, so the install passes; an edited retail data file still fails its
 # check, and the DLC markers are copied all the same.
 $ed = "$Root\gog-edited"
@@ -125,7 +126,8 @@ $gl = @(Get-ChildItem $Gog -File | ForEach-Object Name) + @('BattleTech_Data/glo
     'BattleTech_Data/resources.assets.resS', 'BattleTech_Data/sharedassets0.assets', 'BattleTech_Data/level10', 'BattleTech_Data/level10.resS', $Same, $Emblem, $Bank)
 foreach ($rel in $gl) {
     $to = Join-Path $ed $rel; New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
-    New-Item -ItemType HardLink -Path $to -Target (Join-Path $Gog $rel) | Out-Null
+    if (SameDrive $ed $Gog) { New-Item -ItemType HardLink -Path $to -Target (Join-Path $Gog $rel) | Out-Null }
+    else { Copy-Item -LiteralPath (Join-Path $Gog $rel) -Destination $to }
 }
 $edited = (Get-Content -Raw (Join-Path $Gog $Settings)) -replace '"disableSplashScreens"\s*:\s*false', '"disableSplashScreens": true' -replace '"disableIntroMovie"\s*:\s*false', '"disableIntroMovie": true'
 New-Item -ItemType Directory -Force (Split-Path (Join-Path $ed $Settings)) | Out-Null

@@ -111,13 +111,13 @@ sed -n '/^\[fingerprint-parts\]/,/^\[/p' "$REF" | awk -F'\t' 'NF>=2{print $1}' >
 chk "19 labels, the first battletech, the rest battletech_data/<file>@<offset>/<length>, three per sampled file" "[ \"\$(wc -l < '$W/private/labels.txt' | tr -d ' ')\" = 19 ] && [ \"\$(grep -c '^battletech_data/.*@[0-9]*/[0-9]*\$' '$W/private/labels.txt')\" = 18 ]"
 chk "control: no label of the Windows or Mac layout (no .exe, no .app)" "! grep -Eq 'battletech\\.exe|\\.app/' '$W/private/labels.txt'"
 
-# 6. the rest of the tool's surface in Phase A
+# 6. the rest of the tool's surface
 run "$UCU" mods on --dest "$W/nodest"
-chk "ucu mods refuses: exit nonzero ($CODE), 'Unity 7' said" "[ $CODE != 0 ] && has 'Unity 7'"
+chk "ucu mods on a folder with no install: refused ($CODE), nothing made" "[ $CODE != 0 ] && [ ! -e '$W/nodest' ]"
 run "$UCU"
 chk "ucu with no command: usage, exit 64 ($CODE), check-report named" "[ $CODE = 64 ] && has 'check-report'"
 # install: a package of another platform is refused before the retail files are read for a key and before any server is asked. The package
-# beside the tool is a Mac or Windows vault from mac-synth.ps1 (the optional fixtures folder); a Linux package comes with Phase B.
+# beside the tool is a Mac or Windows vault from mac-synth.ps1 (the optional fixtures folder).
 if [ -n "$FIX" ]; then
     for kind in mac win; do
         T="$W/tool-$kind"; mkdir -p "$T"; cp "$UCU" "$T/ucu"

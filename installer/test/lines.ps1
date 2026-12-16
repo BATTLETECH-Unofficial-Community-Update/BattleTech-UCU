@@ -125,6 +125,17 @@ function Lived([string]$name, [bool]$copied = $false) {
     $d
 }
 
+'--- COMBAT SAVES'
+$saver = "$Root\i\saver"; $mark = "$saver\Mods\.port\bta-combat-saves"
+Run 3 $saver @('--mods')
+Check "in-mission saves are on after an install with mod support (exit $code)" ($code -eq 0 -and (Test-Path "$mark.on"))
+Check 'and not in an install without it' (-not (Test-Path "$two\Mods\.port\bta-combat-saves.on"))
+[void][ReleaseGate.Launcher]::SetCombatSavesEnabled($saver, $false)
+Run 3 $saver @('--mods')
+Check "unticked: running the install again leaves them off (exit $code)" ($code -eq 0 -and -not (Test-Path "$mark.on") -and (Test-Path "$mark.off"))
+[void][ReleaseGate.Launcher]::SetCombatSavesEnabled($saver, $true)
+Check 'ticked again: on, the off choice gone' ((Test-Path "$mark.on") -and -not (Test-Path "$mark.off"))
+
 '--- OVER'
 $over = Lived 'over'
 Check "a lived-in 2.x folder (exit $code), its loader in place" ($code -eq 0 -and (LineOf $over) -eq 2 -and (Test-Path "$over\BattleTechPortBootstrap.dll"))

@@ -51,8 +51,8 @@ namespace ReleaseGate
             var browseRetail = new Button { Content = "Browse..." };
             var browseDest = new Button { Content = "Browse..." };
 #if UCU_LINUX
-            browseRetail.Click += async (s, e) => { string p = await PickFolder("Choose the folder that holds BattleTech and BattleTech_Data (Steam's Linux BATTLETECH)", _retail.Text); if (p != null) _retail.Text = p; };
-            string intro = "UCU installs beside your own copy of BATTLETECH, which stays unchanged. Choose the folder that holds BattleTech and BattleTech_Data; Steam's is found on its own.";
+            browseRetail.Click += async (s, e) => { string p = await PickFolder("Choose the folder that holds BattleTech and BattleTech_Data (Steam's or GOG's Linux BATTLETECH)", _retail.Text); if (p != null) _retail.Text = p; };
+            string intro = "UCU installs beside your own copy of BATTLETECH, which stays unchanged. Choose the folder that holds BattleTech and BattleTech_Data; Steam's and GOG's are found on their own.";
 #else
             browseRetail.Click += async (s, e) => { string p = await PickFolder("Choose the folder that holds BattleTech.app (Steam's or GOG's BATTLETECH)", _retail.Text); if (p != null) _retail.Text = p; };
             string intro = "UCU installs beside your own copy of BATTLETECH, which stays unchanged. Choose the folder that holds BattleTech.app; Steam's and GOG's are found on their own.";
@@ -141,7 +141,17 @@ namespace ReleaseGate
         {
             int id = ++_retailId;
             string typed = (_retail.Text ?? "").Trim();
-            if (typed.Length == 0) { Show(_retailNote, "BATTLETECH wasn't found automatically. Choose its folder with Browse.", Bad); return; }
+            if (typed.Length == 0)
+            {
+                string none = "BATTLETECH wasn't found automatically. Choose its folder with Browse.";
+#if UCU_LINUX
+                string windowsCopy;
+                Gate.FindSteam(out windowsCopy);
+                if (windowsCopy != null) none = "Steam has only the Windows version of BATTLETECH. " + Gate.GetLinuxVersion;
+#endif
+                Show(_retailNote, none, Bad);
+                return;
+            }
             Show(_retailNote, "Checking...", Plain);
             Task.Run(() => RetailProblem(typed)).ContinueWith(t =>
             {
@@ -152,6 +162,13 @@ namespace ReleaseGate
                 {
                     _store = Gate.StoreOf(Installer.TidyRetail(typed));
                     Show(_retailNote, "BATTLETECH found (" + (_store == Gate.Gog ? "GOG" : "Steam") + ").", Good);
+                    // A folder typed or browsed to after the window opened: offer the place beside it, never over a typed one.
+                    if (string.IsNullOrWhiteSpace(_dest.Text))
+                    {
+                        string install;
+                        _dest.Text = LineDest(out install);
+                        if (install != null) _mods.IsChecked = Installer.ModsWanted(install);
+                    }
                 }
                 else Show(_retailNote, problem, Bad);
                 ShowFooter();
@@ -163,8 +180,9 @@ namespace ReleaseGate
             string folder = Installer.TidyRetail(typed);
             if (!Directory.Exists(folder)) return "That folder doesn't exist.";
 #if UCU_LINUX
+            if (Gate.IsWindowsCopy(folder)) return Gate.WindowsCopyRefusal;
             if (Layout.Of(folder) != Layout.Linux)
-                return "That is not a Linux BATTLETECH install: it has no BattleTech executable beside BattleTech_Data. Choose the folder of the Linux depot (in Steam: right-click BATTLETECH, Manage, Browse local files).";
+                return "That is not a Linux BATTLETECH install: it has no BattleTech executable beside BattleTech_Data. Choose the folder of the Linux game (in Steam: right-click BATTLETECH, Manage, Browse local files; from GOG: GOG Games/BATTLETECH/game).";
 #else
             if (Layout.Of(folder) != Layout.Mac)
                 return "That is not a macOS BATTLETECH install: it has no BattleTech.app. Choose the folder that holds BattleTech.app (in Steam: right-click BATTLETECH, Manage, Browse local files).";

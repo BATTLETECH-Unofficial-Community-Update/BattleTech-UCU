@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests ucu link and ucu unlink (../mac/PackLinker.cs) on stand-in installs: link, re-sync, copy, switching both ways, local
 # overrides, refusals and unlink. After every step it checks that the pack is unchanged. Runs on Linux.
-#   bash pack-linker.sh <ucu> linux|mac <scratch folder>
-# <ucu>: the linux-x64 build of UcuLinux.csproj (linux), or of UcuMac.csproj with -p:UcuUnity7=true (mac: the Mac layout).
+#   bash pack-linker.sh <ucu> linux|native|mac <scratch folder>
+# <ucu>: the linux-x64 build of UcuLinux.csproj (linux: a Windows install under Proton; native: the Linux player), or of UcuMac.csproj with -p:UcuUnity7=true (mac: the Mac layout).
 # The scratch folder is deleted and rebuilt.
 set -u
 UCU=$(realpath "$1") KIND=$2 W=$3
@@ -14,11 +14,12 @@ D="$W/UCU é 1" P="$W/BTA pack"
 if [ "$KIND" = mac ]; then R="$D/BattleTech.app/Contents/Resources" PR="$P/BattleTech.app/Contents/Resources"; mkdir -p "$R/Data"; else R=$D PR=$P; fi
 put() { mkdir -p "$(dirname "$1")"; printf '%s' "$2" > "$1"; }
 
-put "$D/.btu6-install.tsv" x; mkdir -p "$D/BattleTech_Data"; put "$D/BattleTech.exe" x
+put "$D/.btu6-install.tsv" x; mkdir -p "$D/BattleTech_Data"; if [ "$KIND" = native ]; then put "$D/BattleTech.x86_64" x; else put "$D/BattleTech.exe" x; fi
 S="$D/ModSupport"
 put "$S/ModTek/lib/ModTek.Preloader.dll" ours; put "$S/ModTek/config.json" '{}'; put "$S/ModTek/Injectors/ModTekInjector.dll" ours
 put "$S/ModTek/ucu-mod-policy.json" '{ "DisabledInjectors": [ "Off.dll" ] }'
 put "$S/battlehinge_config.ini" cfg; put "$S/winhttp.dll" loader; put "$S/BattleTech with mods.command" '#!/bin/sh'
+if [ "$KIND" = native ]; then rm "$S/winhttp.dll" "$S/BattleTech with mods.command"; put "$S/libbattlehinge.so" loader; put "$S/BattleTech with mods.sh" '#!/bin/sh'; fi
 put "$S/MechPainterPrep/MechPaintProof/MechPaintProof.dll" p; put "$S/MechPainterPrep/MechPaintProof/mod.json" '{}'; put "$S/MechPainterPrep/MechPaintProof/.ucu-bundled" x
 put "$S/MechPainterPrep/mech-painter-prep.sh" 'echo "##ucu|paint|3|9|atlas"; echo painted "$@"; sleep "${PAINT_SLEEP:-0}"; exit "${PAINT_EXIT:-0}"'
 
@@ -44,7 +45,9 @@ chk "link: mods are links, the loose file is a copy" '[ -L "$M/ModA" ] && [ -L "
 chk "link: ModTek is UCU's own, the pack's cache stays out" '[ ! -L "$M/ModTek" ] && grep -q ours "$M/ModTek/lib/ModTek.Preloader.dll" && [ ! -e "$M/.modtek" ]'
 chk "link: only the pack's own enabled injector is carried" '[ -f "$M/ModTek/Injectors/Pack.dll" ] && [ ! -e "$M/ModTek/Injectors/Off.dll" ] && grep -q ours "$M/ModTek/Injectors/ModTekInjector.dll"'
 chk "link: the loader, the paint reader and the saves are in place" '[ -f "$R/battlehinge_config.ini" ] && [ -f "$M/MechPaintProof/.ucu-bundled" ] && [ "$(cat "$R/BTASaves/a.sav")" = old ]'
-if [ "$KIND" = mac ]; then chk "mac: the mods launcher and the Data link" '[ -x "$D/BattleTech with mods.command" ] && [ "$(readlink "$R/BattleTech_Data")" = Data ]'; else chk "linux: winhttp.dll beside the game" '[ -f "$D/winhttp.dll" ]'; fi
+if [ "$KIND" = mac ]; then chk "mac: the mods launcher and the Data link" '[ -x "$D/BattleTech with mods.command" ] && [ "$(readlink "$R/BattleTech_Data")" = Data ]'
+elif [ "$KIND" = native ]; then chk "native: the mods script, no Windows loader, the player's data folder untouched" '[ -x "$D/BattleTech with mods.sh" ] && [ ! -e "$D/winhttp.dll" ] && [ -d "$D/BattleTech_Data" ] && [ ! -L "$D/BattleTech_Data" ]'
+else chk "linux: winhttp.dll beside the game" '[ -f "$D/winhttp.dll" ]'; fi
 chk "link: every stage reports, and Mech Painter's count comes through" '[ "$(grep -o "^##ucu|[a-z]*" <<<"$OUT" | uniq | cut -c6- | tr "\n" " ")" = "|check |mods |modtek |saves |paint |done " ] && grep -qx "##ucu|paint|3|9|atlas" <<<"$OUT"'
 chk "link: Mech Painter reads the linked mods" 'grep -q -- "--mods $M --after-link" <<<"$OUT"'
 chk "link: link-mods.sh can read the marker" 'grep -q "\"junction\": true" "$D/.mod-link.json" && python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d[\"source\"]==sys.argv[2] and d[\"injectors\"]==[\"Pack.dll\"]" "$D/.mod-link.json" "$P"'
@@ -77,6 +80,12 @@ chk "unlink: UCU's own folders are kept, everything else goes ($CODE)" '[ $CODE 
 same unlink
 run unlink --dest "$D"
 chk "unlink again: nothing to remove ($CODE)" '[ $CODE = 1 ]'
+if [ "$KIND" = native ]; then
+    run mods off --dest "$D"
+    chk "native: mods off takes the script and the loader's config, keeps Mods ($CODE)" '[ $CODE = 0 ] && [ ! -e "$D/BattleTech with mods.sh" ] && [ ! -e "$D/battlehinge_config.ini" ] && [ -d "$M" ] && [ -d "$D/BattleTech_Data" ]'
+    run mods on --dest "$D"
+    chk "native: mods on puts them back ($CODE)" '[ $CODE = 0 ] && [ -x "$D/BattleTech with mods.sh" ] && [ -f "$D/battlehinge_config.ini" ] && grep -q "BattleTech with mods.sh" <<<"$OUT"'
+fi
 rm -r "$S/ModTek"
 run link --dest "$D" --pack "$P"
 chk "refuses an install without the Unity 7 loader ($CODE)" '[ $CODE = 1 ] && grep -q "no Unity 7 mod loader" <<<"$OUT"'

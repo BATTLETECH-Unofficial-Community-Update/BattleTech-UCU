@@ -1,5 +1,6 @@
 // "Collect bug report": one zip of every log the game, its crash handler, the mod loader and the mods may have written,
-// plus a short system.txt, for the player to attach to a GitHub issue. Text files have the Windows profile folder
+// plus a short system.txt, for the player to attach to a GitHub issue. It is about the install the game ran from last,
+// whichever line the window shows; when none shows a run, a 3.x install. Text files have the Windows profile folder
 // (the user's home folder) replaced with %USERPROFILE%, since the zip is meant to be posted publicly. Logs the game holds open
 // are read with sharing, and streamed, so a huge log never sits in memory. Every file goes in whole first; only when the
 // finished zip is over GitHub's attachment limit is it rebuilt with logs cut to their tails (where the failure usually
@@ -10,6 +11,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace ReleaseGate
 {
@@ -34,12 +36,118 @@ namespace ReleaseGate
 
         sealed class Source { public string Path, Entry; public bool Mod; }
 
+        /// <summary>The install a report is about, with its line's settings; Install is null when there is none.</summary>
+        public sealed class Pick
+        {
+            public string Install;
+            public int Line;
+            public LauncherSettings Settings;
+            public string Why;
+        }
+
+        /// <summary>
+        /// Picks the install to report on: the one the game ran from last, going by Player.log (which names its folder) and the
+        /// logs a start leaves in an install; when none shows a run, the first 3.x one, else the first. <paramref name="known"/>
+        /// are the folders the window knows, best first (nulls allowed); <paramref name="shown"/> the settings it shows.
+        /// </summary>
+        public static Pick Choose(IEnumerable<string> known, LauncherSettings shown)
+        {
+            var played = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+            foreach (string name in new[] { "Player.log", "Player-prev.log" })
+            {
+                string log = Path.Combine(DataFolder(), name);
+                string dir = Clean(InstallNamedIn(log));
+                if (dir == null) continue;
+                DateTime at = File.GetLastWriteTimeUtc(log);
+                if (!played.TryGetValue(dir, out DateTime seen) || at > seen) played[dir] = at;
+            }
+            List<string> installs = known.Concat(new[] { LauncherSettings.SavedInstall(Lines.Three), LauncherSettings.SavedInstall(Lines.Two) })
+                .Concat(played.Keys).Select(Clean).Where(d => d != null && Launcher.HasInstall(d)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+            var t = new Pick { Line = Lines.Current, Settings = shown, Why = "no UCU install found" };
+            DateTime newest = DateTime.MinValue;
+            foreach (string dir in installs)
+            {
+                DateTime at = LastRun(dir);
+                if (played.TryGetValue(dir, out DateTime log) && log > at) at = log;
+                if (at <= newest) continue;
+                newest = at;
+                t.Install = dir;
+                t.Why = "the game last ran from it, " + at.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+            }
+            if (t.Install == null && installs.Count > 0)
+            {
+                t.Install = installs.FirstOrDefault(d => Lines.Of(d) == Lines.Three) ?? installs[0];
+                t.Why = "no run of the game was found; a 3.x install is preferred";
+            }
+            if (t.Install != null && Lines.Of(t.Install) != 0) t.Line = Lines.Of(t.Install);
+            if (t.Line != Lines.Current) t.Settings = LauncherSettings.ForLine(t.Line);
+            return t;
+        }
+
+        /// <summary>Where the player writes Player.log and its campaign-sessions records. Both lines use the one folder.</summary>
+        static string DataFolder()
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+#if UCU_LINUX
+            return Path.Combine(home, ".config", "unity3d", "BTUCU", "BattleTechUCU");
+#elif UCU_MAC
+            return Path.Combine(home, "Library", "Logs", "BTUCU", "BattleTechUCU");
+#else
+            return Path.Combine(Path.GetDirectoryName(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) ?? "", "LocalLow", "BTUCU", "BattleTechUCU");
+#endif
+        }
+
+        // Unity names the player's own folders near the top of Player.log: Mono's search path (2.x) and the subsystems folder.
+        static readonly Regex PlayerFolder = new Regex(@"(?:subsystems at path |Mono path\[0\] = ')(.+?)/(?:BattleTech_Data|BattleTech\.app)/", RegexOptions.IgnoreCase);
+
+        static string InstallNamedIn(string log)
+        {
+            try
+            {
+                using (var s = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var r = new StreamReader(s))
+                    for (int i = 0; i < 200; i++)
+                    {
+                        string line = r.ReadLine();
+                        if (line == null) break;
+                        Match m = PlayerFolder.Match(line);
+                        if (m.Success) return m.Groups[1].Value;
+                    }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            return null;
+        }
+
+        static string Clean(string dir)
+        {
+            try { return string.IsNullOrEmpty(dir) ? null : Path.GetFullPath(dir).TrimEnd('\\', '/'); }
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException) { return null; }
+        }
+
+        /// <summary>When the game last started from an install, by the logs a start writes there; MinValue when there are none.</summary>
+        static DateTime LastRun(string install)
+        {
+#if UCU_MAC && !UCU_LINUX
+            string root = Path.Combine(install, "BattleTech.app", "Contents", "Resources");
+#else
+            string root = install;
+#endif
+            DateTime last = DateTime.MinValue;
+            foreach (string f in new[] { "BattleTechPortBootstrap.log", "battlehinge.log", "UcuCoreClrBootstrap.log", "HarmonyFileLog.log", Path.Combine("Mods", ".modtek", "ModTek.log") })
+            {
+                string path = Path.Combine(root, f);
+                if (File.Exists(path) && File.GetLastWriteTimeUtc(path) > last) last = File.GetLastWriteTimeUtc(path);
+            }
+            return last;
+        }
+
         /// <summary>Writes the zip to <paramref name="folder"/> and returns its path. Call off the UI thread.</summary>
-        public static string Collect(string install, LauncherSettings settings, string folder)
+        public static string Collect(Pick target, string folder)
         {
             string zipPath = Path.Combine(folder, "BTUCU-bug-report-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip");
             var notes = new List<string>();
-            List<Source> sources = Gather(install, notes);
+            List<Source> sources = Gather(target, notes);
             for (int pass = 0; ; pass++)
             {
                 long fileCap = Passes[pass][0], modCap = Passes[pass][1];
@@ -57,23 +165,28 @@ namespace ReleaseGate
                     if (pass > 0)
                         lines.Insert(0, "Trimmed to fit GitHub's 25 MB limit: each file keeps its last " + (fileCap / MB) + " MB, mod logs " + (modCap / MB) +
                             " MB in all" + (modsLeftOut ? " (later mod logs left out)" : "") + ".");
-                    WriteSystem(zip, install, settings, lines);
+                    WriteSystem(zip, target, lines);
                 }
                 if (new FileInfo(zipPath).Length <= Target || pass == Passes.Length - 1) return zipPath;
             }
         }
 
         /// <summary>Every file the report may hold: game, crash and install files first, mod logs last.</summary>
-        static List<Source> Gather(string install, List<string> notes)
+        static List<Source> Gather(Pick target, List<string> notes)
         {
+            string install = target.Install, data = DataFolder();
             var list = new List<Source>();
 #if UCU_MAC
             // macOS: Unity writes Player.log to ~/Library/Logs/<company>/<product> and its data (campaign-sessions) to
             // ~/Library/Application Support/<company>/<product>; crash reports are macOS's own, in DiagnosticReports.
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string logs = Path.Combine(home, "Library", "Logs");
-            AddDir(list, Path.Combine(logs, "BTUCU", "BattleTechUCU"), "Player*.log", "game", false);
+            AddDir(list, data, "Player*.log", "game", false);
+#if UCU_LINUX
+            AddDir(list, Path.Combine(data, "campaign-sessions"), "*.json", "game/campaign-sessions", false);
+#else
             AddDir(list, Path.Combine(home, "Library", "Application Support", "BTUCU", "BattleTechUCU", "campaign-sessions"), "*.json", "game/campaign-sessions", false);
+#endif
             AddDir(list, Path.Combine(logs, "Harebrained Schemes", "BATTLETECH"), "Player*.log", "game/hbs-folder", false);
             string reports = Path.Combine(logs, "DiagnosticReports");
             if (Directory.Exists(reports))
@@ -86,9 +199,8 @@ namespace ReleaseGate
             list.Add(new Source { Path = MacLauncher.PlayLog, Entry = "launcher/ucu-launcher-play.log" });
 #else
             string low = Path.Combine(Path.GetDirectoryName(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) ?? "", "LocalLow");
-            string ucuData = Path.Combine(low, "BTUCU", "BattleTechUCU");
-            AddDir(list, ucuData, "Player*.log", "game", false);
-            AddDir(list, Path.Combine(ucuData, "campaign-sessions"), "*.json", "game/campaign-sessions", false);
+            AddDir(list, data, "Player*.log", "game", false);
+            AddDir(list, Path.Combine(data, "campaign-sessions"), "*.json", "game/campaign-sessions", false);
             AddDir(list, Path.Combine(low, "Harebrained Schemes", "BATTLETECH"), "Player*.log", "game/hbs-folder", false);
 
             // Unity's crash handler: %TEMP%\<company>\<product>\Crashes, newest three.
@@ -98,8 +210,8 @@ namespace ReleaseGate
                     AddDir(list, d.FullName, "*", "crashes/" + d.Name, false);
 #endif
 
-            list.Add(new Source { Path = LauncherSettings.FilePath, Entry = "launcher/launcher.ini" });
-            if (Launcher.IsInstall(install))
+            list.Add(new Source { Path = Path.Combine(LauncherSettings.FolderFor(target.Line == Lines.Three), "launcher.ini"), Entry = "launcher/launcher.ini" });
+            if (Launcher.HasInstall(install))
             {
                 if (Installer.Unfinished(install)) notes.Add("The last install or update of this folder didn't finish (" + Installer.PendingName + " is there).");
                 foreach (string f in new[] { "BattleTechPortBootstrap.log", "doorstop_config.ini", "battlehinge_config.ini", "battlehinge.log", "UcuCoreClrBootstrap.log", Installer.LauncherLogName, Launcher.LinkMarker, Launcher.LegacyLinkMarker, "build-label.txt" })
@@ -136,12 +248,14 @@ namespace ReleaseGate
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
 
-        static void WriteSystem(ZipArchive zip, string install, LauncherSettings settings, List<string> lines)
+        static void WriteSystem(ZipArchive zip, Pick target, List<string> lines)
         {
+            string install = target.Install;
+            LauncherSettings settings = target.Settings;
             var sys = new StringBuilder();
             sys.AppendLine("BattleTech: Unofficial Community Update (UCU) bug report, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz"));
-            sys.AppendLine("Install: " + (install ?? "(none)"));
-            if (Launcher.IsInstall(install))
+            sys.AppendLine("Install: " + (install ?? "(none)") + " (" + target.Why + ")");
+            if (Launcher.HasInstall(install))
             {
                 sys.AppendLine("Installed version: " + (Launcher.InstalledVersion(install) ?? "unknown"));
                 int modRetail = Installer.ModifiedRetailCount(install);
@@ -155,7 +269,7 @@ namespace ReleaseGate
             sys.AppendLine("macOS: " + Environment.OSVersion.VersionString + "; " + System.Runtime.InteropServices.RuntimeInformation.OSArchitecture
                 + " (this tool " + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture + ")");
 #else
-            sys.AppendLine((Gate.U7 ? "UCU 3.x (Unity 7); " : "UCU 2.x (Unity 6); ") + "Graphics API setting: " + settings.GraphicsApi + "; AI thinking: " + settings.AiThinking + " ms; weighted hit numbers: " + (settings.WeightedHitNumbers ? "true" : "false") + "; extra arguments: " + (settings.ExtraArgs ?? ""));
+            sys.AppendLine((target.Line == Lines.Three ? "UCU 3.x (Unity 7); " : "UCU 2.x (Unity 6); ") + "Graphics API setting: " + settings.GraphicsApi + "; AI thinking: " + settings.AiThinking + " ms; weighted hit numbers: " + (settings.WeightedHitNumbers ? "true" : "false") + "; extra arguments: " + (settings.ExtraArgs ?? ""));
             sys.AppendLine("Windows: " + Environment.OSVersion.VersionString + (Environment.Is64BitOperatingSystem ? " (64-bit)" : " (32-bit)"));
 #endif
             sys.AppendLine("Processors: " + Environment.ProcessorCount + "; culture: " + System.Globalization.CultureInfo.CurrentCulture.Name);

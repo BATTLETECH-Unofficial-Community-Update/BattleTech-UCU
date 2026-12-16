@@ -334,6 +334,71 @@ try {
     $mu7d = (Invoke-RestMethod "$api/repos/T/u7macdata/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7-mac' }
     Case 'Mac U7 publish --public publishes Mac U7 data prerelease' ($r.Code -eq 0 -and -not $mu7d.draft -and $mu7d.prerelease) $r.Out
 
+    # Linux (Unity 7 only: package-linux.vault in linux-data, ucu-linux-x64 and its own section on the same page as Windows and Mac).
+    $linPkg = Join-Path $work 'linux-package'; $linAssets = Join-Path $work 'linux-assets'
+    New-Item -ItemType Directory -Force (Join-Path $linPkg 'data') | Out-Null
+    function LinuxVault($platform) {
+        $s = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter($s)
+        $w.Write([Text.Encoding]::ASCII.GetBytes('BTU6GAM4')); $w.Write($true); $w.Write((New-Object byte[] 16))
+        $w.Write('http://127.0.0.1:1'); $w.Write($platform); $w.Flush()
+        [IO.File]::WriteAllBytes((Join-Path $linPkg 'package-linux.vault'), $s.ToArray()); $w.Dispose()
+    }
+    [IO.File]::WriteAllText((Join-Path $linPkg 'ucu-manifest-linux.tsv'), "# synthetic linux manifest`n")
+    [IO.File]::WriteAllBytes((Join-Path $linPkg 'data\fixture.pak'), [byte[]](1..64))
+    $linTool = Join-Path $work 'ucu-linux'; [IO.File]::WriteAllBytes($linTool, [byte[]](65..96))
+    $prep = @('prepare', '--platform', 'linux', '--package', $linPkg, '--assets', $linAssets, '--label', 'linR1', '--ucu-x64', $linTool)
+    LinuxVault 'mac-steam'
+    $r = Run $prep
+    Case 'Linux prepare refuses a macOS vault and writes nothing' ($r.Code -eq 1 -and $r.Out -match 'not a Linux package' -and -not (Test-Path $linAssets)) $r.Out
+    LinuxVault 'linux-steam'
+    $r = Run $prep
+    Case 'Linux prepare emits its tool, manifest, vault and data parts' ($r.Code -eq 0 -and $r.Out -match 'Prepared Linux assets: 4 files' -and
+        ((Get-ChildItem $linAssets -Name | Sort-Object) -join ',') -eq 'BattleTechUCU-linR1-data-01.zip,package-linux.vault,ucu-linux-x64,ucu-manifest-linux.tsv') $r.Out
+    $linNotes = Join-Path $work 'linux-notes.md'
+    $linCommon = @('--platform', 'linux', '--repo', 'T/u7main', '--token', $token, '--master-secret', $master, '--tag', 'v3.0.0-u7-linux', '--name', 'Linux U7', '--label', '3.0.0-u7')
+    $linUp = @('upload', '--assets', $linAssets, '--data-repo', 'T/u7lindata', '--notes', $linNotes) + $linCommon
+    # The Mac section's own install steps are not the page's change list, so the same step may stand in the Linux section.
+    $page = (Invoke-RestMethod "$api/repos/T/u7main/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7' }
+    $pageBody = "- **A fix.** It is fixed.`n`n" + ($page.body -replace '<!-- /macos -->', "### Install`n1. Open the zip.`n<!-- /macos -->")
+    Invoke-RestMethod "$api/repos/T/u7main/releases/$($page.id)" -Method Patch -Headers $h -ContentType 'application/json' -Body (@{ body = $pageBody } | ConvertTo-Json) | Out-Null
+    Set-Content $linNotes '## Linux', '', '### Install', '1. Open the zip.', '', '### Known issues', '- Sound may differ.'
+    $r = Run $linUp
+    Case 'Linux upload refuses package-linux.vault without --prerelease' ($r.Code -eq 1 -and $r.Out -match 'must be uploaded with --prerelease') $r.Out
+    foreach ($bad in 'BattleTech-UCU-data', 'BattleTech-UCU-mac-data') {
+        $r = Run (@('upload', '--assets', $linAssets, '--data-repo', "$org/$bad", '--prerelease') + $linCommon)
+        Case "refuses Linux assets aimed at $bad" ($r.Code -eq 1 -and $r.Out -match "Linux assets cannot be sent to $bad\.") $r.Out
+    }
+    $r = Run @('upload', '--platform', 'mac', '--assets', $macU7Assets, '--repo', 'T/u7main', '--data-repo', "$org/BattleTech-UCU-linux-data", '--token', $token, '--master-secret', $master, '--tag', 'x-mac', '--name', 'x', '--label', 'x', '--prerelease')
+    Case 'refuses Mac assets aimed at BattleTech-UCU-linux-data' ($r.Code -eq 1 -and $r.Out -match 'Mac assets cannot be sent to BattleTech-UCU-linux-data') $r.Out
+    Set-Content $linNotes '## Linux', '', '### Known issues', '- **A fix.** It is fixed.'
+    $r = Run ($linUp + '--prerelease')
+    Case 'Linux notes repeating a change of the page are refused' ($r.Code -eq 1 -and $r.Out -match 'Linux notes carry a change list') $r.Out
+    Set-Content $linNotes '## Linux', '', '### Install', '1. Open the zip.', '', '### Known issues', '- Sound may differ.'
+    $r = Run ($linUp + '--prerelease'); $r2 = Run ($linUp + '--prerelease')
+    $ld = (Invoke-RestMethod "$api/repos/T/u7lindata/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7-linux' }
+    $lm = @((Invoke-RestMethod "$api/repos/T/u7main/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -like 'v3.0.0-u7*' })
+    Case 'Linux upload puts the data in linux-data and the tool and manifest on the same page' ($r.Code -eq 0 -and $r2.Code -eq 0 -and $ld.prerelease -and $ld.draft -and $lm.Count -eq 1 -and
+        (($ld.assets.name | Sort-Object) -join ',') -eq 'BattleTechUCU-linR1-data-01.zip,package-linux.vault,ucu-manifest-linux.tsv' -and
+        ($lm[0].assets.name -contains 'ucu-linux-x64') -and ($lm[0].assets.name -contains 'ucu-manifest-linux.tsv') -and -not ($lm[0].assets.name -contains 'package-linux.vault')) ($r.Out + $r2.Out)
+    Case 'the page keeps one section per platform and its own notes' (([regex]::Matches($lm[0].body, '<!-- linux -->')).Count -eq 1 -and ([regex]::Matches($lm[0].body, '<!-- /linux -->')).Count -eq 1 -and
+        ([regex]::Matches($lm[0].body, '<!-- macos -->')).Count -eq 1 -and $lm[0].body.StartsWith('- **A fix.**') -and $lm[0].body -match 'ucu-manifest-mac-u7\.tsv' -and $lm[0].body -match 'ucu-manifest-linux\.tsv') $lm[0].body
+    $linVerify = @('verify', '--platform', 'linux', '--assets', $linAssets, '--repo', 'T/u7main', '--data-repo', 'T/u7lindata', '--token', $token, '--tag', 'v3.0.0-u7-linux')
+    $r = Run $linVerify
+    Case 'Linux verify checks its own files only' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 5 assets') $r.Out
+    $r = Run @('verify', '--platform', 'mac', '--assets', $macU7Assets, '--repo', 'T/u7main', '--data-repo', 'T/u7macdata', '--token', $token, '--tag', 'v3.0.0-u7-mac')
+    $r2 = Run @('verify', '--assets', $u7Assets, '--repo', 'T/u7main', '--data-repo', 'T/u7data', '--token', $token, '--tag', 'v3.0.0-u7')
+    Case 'Mac and Windows verify pass over the Linux files' ($r.Code -eq 0 -and $r.Out -match 'VERIFY OK: 5 assets' -and $r2.Code -eq 0 -and $r2.Out -match 'VERIFY OK: 9 assets') ($r.Out + $r2.Out)
+    $linPublish = @('publish', '--platform', 'linux', '--repo', 'T/u7main', '--data-repo', 'T/u7lindata', '--token', $token, '--tag', 'v3.0.0-u7-linux')
+    $r = Run $linPublish
+    $ld = (Invoke-RestMethod "$api/repos/T/u7lindata/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7-linux' }
+    Case 'Linux publish refuses without dev-only check or --public' ($r.Code -eq 1 -and $r.Out -match "can't be checked for developer-only" -and $ld.draft) $r.Out
+    $r = Run ($linPublish + '--public')
+    $ld = (Invoke-RestMethod "$api/repos/T/u7lindata/releases?page=1" -Headers $h) | Where-Object { $_.tag_name -eq 'v3.0.0-u7-linux' }
+    Case 'Linux publish --public publishes the data pre-release' ($r.Code -eq 0 -and -not $ld.draft -and $ld.prerelease) $r.Out
+    Invoke-RestMethod "$api/_corrupt?repo=T/u7main&tag=v3.0.0-u7&name=ucu-linux-x64" -Method Post -Headers $h | Out-Null
+    $r = Run $linVerify
+    Case 'Linux verify catches a changed tool on the page' ($r.Code -eq 1 -and $r.Out -match 'DIFFERS ucu-linux-x64') $r.Out
+
     # Signing.Problem (GitHubReleases.cs), the upload's signature check: off with no publisher; with one, only a valid,
     # timestamped file of that publisher passes. dotnet.exe stands in for a signed installer.
     $signing = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Exe)).GetType('ReleaseGate.Signing')

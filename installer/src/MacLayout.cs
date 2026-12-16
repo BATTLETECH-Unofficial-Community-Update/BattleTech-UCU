@@ -19,7 +19,7 @@ namespace ReleaseGate
         const int Window = 1 << 20;
         static readonly string[] Sampled = { "globalgamemanagers.assets", "resources.assets", "resources.assets.resS", "sharedassets0.assets", "level10", "level10.resS" };
 
-        public string Name;        // "windows" or "mac"
+        public string Name;        // "windows", "mac" or "linux"
         public string Platform;    // null for Windows; Gate.MacPlatform
         public string Exe;         // the executable whose whole file is one fingerprint part
         public string Data;        // the data folder, with its trailing slash: six sampled files, the retail range index, settings
@@ -37,16 +37,18 @@ namespace ReleaseGate
             Data = "BattleTech.app/Contents/Resources/Data/", AssetsSkip = "BattleTech.app/Contents/Resources/Data/StreamingAssets/aa",
         };
 #if UCU_LINUX
+        /// <summary>UCU's own Linux player. Retail's executable is BattleTech, so the name alone tells a UCU folder from a retail one.</summary>
+        public const string LinuxPlayerExe = "BattleTech.x86_64";
         /// <summary>The Linux Steam depot (637094): the executable BattleTech (an ELF file, no extension) beside BattleTech_Data/.</summary>
         public static readonly Layout Linux = new Layout { Name = "linux", Platform = Gate.LinuxPlatform, Exe = "BattleTech", Data = "BattleTech_Data/" };
 #endif
 
-        /// <summary>The .app decides, as hash-install.sh does: a folder that holds BattleTech.app is a macOS install (Linux build: else a file BattleTech with no BattleTech.exe is a Linux one).</summary>
+        /// <summary>The .app decides, as hash-install.sh does: a folder that holds BattleTech.app is a macOS install (Linux build: else retail's BattleTech or UCU's BattleTech.x86_64, with no BattleTech.exe, is a Linux one).</summary>
         public static Layout Of(string root)
         {
 #if UCU_LINUX
             if (Directory.Exists(Path.Combine(root, "BattleTech.app"))) return Mac;
-            return File.Exists(Path.Combine(root, "BattleTech")) && !File.Exists(Path.Combine(root, "BattleTech.exe")) ? Linux : Windows;
+            return (File.Exists(Path.Combine(root, "BattleTech")) || File.Exists(Path.Combine(root, LinuxPlayerExe))) && !File.Exists(Path.Combine(root, "BattleTech.exe")) ? Linux : Windows;
 #else
             return Directory.Exists(Path.Combine(root, "BattleTech.app")) ? Mac : Windows;
 #endif

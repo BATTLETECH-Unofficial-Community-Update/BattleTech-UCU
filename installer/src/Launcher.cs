@@ -33,7 +33,7 @@ namespace ReleaseGate
         public string PackFolder = "";
         public bool PackCopy;                   // copy the pack instead of linking it with junctions
         public bool PackNoSaves;                // leave the pack's saves (BTASaves, ModSaves) out
-        public bool CombatSavesEnabled;         // opt in to the UCU combat-save shim for this install
+        public bool CombatSavesEnabled = true;  // the UCU combat-save shim: on unless unticked; the install's marker files decide (DefaultCombatSaves)
 
         public int OpenLine;                    // the line the launcher in this line's install opens on (2 or 3); 0: its own
         readonly bool _u7 = Gate.U7;            // the line these settings belong to; a save after a switch still goes to its own file
@@ -77,9 +77,12 @@ namespace ReleaseGate
             s = Read(Path.Combine(FolderFor(!Gate.U7), IniName));
             if (Lines.Of(s.Install) != Lines.Current) s.Install = "";
             s.OpenLine = 0;
-            s.CombatSavesEnabled = false;       // a setting of one install, not a preference
+            s.CombatSavesEnabled = true;        // a setting of one install, not a preference
             return s;
         }
+
+        /// <summary>A line's saved settings, to read: the defaults when it has none.</summary>
+        public static LauncherSettings ForLine(int line) { return Read(Path.Combine(FolderFor(line == Lines.Three), IniName)); }
 
         static LauncherSettings Read(string file)
         {
@@ -347,6 +350,7 @@ namespace ReleaseGate
 
         public static Process StartGame(string dest, LauncherSettings s)
         {
+            DefaultCombatSaves(dest);
             return Process.Start(new ProcessStartInfo(Path.Combine(dest, "BattleTech.exe"), GameArguments(s)) { WorkingDirectory = dest, UseShellExecute = false });
         }
 
@@ -360,18 +364,40 @@ namespace ReleaseGate
             return File.Exists(CombatSavesMarkerPath(dest));
         }
 
-        /// <summary>Creates or removes only UCU's opt-in marker. Null on success, otherwise the reason it failed.</summary>
+        /// <summary>The player unticked in-mission saves for this install. Without this file they are on (DefaultCombatSaves).</summary>
+        public static string CombatSavesOffPath(string dest)
+        {
+            return Path.Combine(dest, "Mods", ".port", "bta-combat-saves.off");
+        }
+
+        /// <summary>
+        /// In-mission saves are on by default: puts the marker into an install with mod support where the player hasn't unticked
+        /// them. Null when nothing was needed or it worked, otherwise the reason it failed.
+        /// </summary>
+        public static string DefaultCombatSaves(string dest)
+        {
+            if (!HasInstall(dest) || !Directory.Exists(Path.Combine(dest, "ModSupport")) || !Installer.ModsWanted(dest)
+                || CombatSavesEnabled(dest) || File.Exists(CombatSavesOffPath(dest))) return null;
+            return SetCombatSavesEnabled(dest, true);
+        }
+
+        /// <summary>The player's choice: creates or removes the game's marker, and keeps an off choice. Null on success, otherwise why it failed.</summary>
         public static string SetCombatSavesEnabled(string dest, bool enabled)
         {
-            string marker = CombatSavesMarkerPath(dest);
+            string marker = CombatSavesMarkerPath(dest), off = CombatSavesOffPath(dest);
             try
             {
+                Directory.CreateDirectory(Path.GetDirectoryName(marker));
                 if (enabled)
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(marker));
+                    if (File.Exists(off)) File.Delete(off);
                     using (new FileStream(marker, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { }
                 }
-                else if (File.Exists(marker)) File.Delete(marker);
+                else
+                {
+                    File.WriteAllText(off, "");
+                    if (File.Exists(marker)) File.Delete(marker);
+                }
                 return null;
             }
             catch (IOException e)

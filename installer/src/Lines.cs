@@ -47,8 +47,9 @@ namespace ReleaseGate
 
         /// <summary>
         /// The line a folder's UCU install belongs to: 2, 3, or 0 when the folder holds neither (or can't be read). An unfinished
-        /// install's marker decides first, then where the game's code sits (3.x keeps Managed beside the player, 2.x inside its
-        /// data folder), then the manifest an install keeps. A retail folder has 2.x's layout, so ask only about a UCU folder.
+        /// install's marker decides first, then the game's code (on Windows 3.x keeps Managed beside the player and 2.x inside its data
+        /// folder; on macOS 3.x's Managed holds CoreCLR's core library), then the manifest an install keeps. A retail folder has 2.x's layout, so ask only
+        /// about a UCU folder.
         /// </summary>
         public static int Of(string dir)
         {
@@ -61,13 +62,14 @@ namespace ReleaseGate
                         if (l.StartsWith(Key, StringComparison.Ordinal) && Parse(l.Substring(Key.Length).Trim()) != 0) return Parse(l.Substring(Key.Length).Trim());
                 const string code = "Assembly-CSharp.dll";
 #if UCU_MAC && !UCU_LINUX
-                if (Has(dir, "BattleTech.app", "Contents", "Managed", code)) return Three;
+                // Both lines keep Managed inside the app's data folder on macOS; only CoreCLR has its core library there.
+                if (Has(dir, "BattleTech.app", "Contents", "Resources", "Data", "Managed", "System.Private.CoreLib.dll")) return Three;
                 if (Has(dir, "BattleTech.app", "Contents", "Resources", "Data", "Managed", code)) return Two;
                 return ByManifest(dir, PublicManifest.U7MacFileName, PublicManifest.U6MacFileName);
 #else
 #if UCU_LINUX
                 // Only 3.x has a native Linux player. A folder with BattleTech.exe is a Windows install, run under Proton.
-                if (Has(dir, PublicManifest.LinuxFileName) || Has(dir, "BattleTech")) return Three;
+                if (Has(dir, PublicManifest.LinuxFileName) || Has(dir, Layout.LinuxPlayerExe)) return Three;
 #endif
                 if (Has(dir, "Managed", code)) return Three;
                 if (Has(dir, "BattleTech_Data", "Managed", code)) return Two;

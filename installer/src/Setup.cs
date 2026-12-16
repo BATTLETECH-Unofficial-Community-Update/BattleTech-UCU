@@ -393,6 +393,8 @@ namespace ReleaseGate
             {
                 string m = Installer.ApplyMods(dest, mods ?? Installer.ModsWanted(dest));
                 if (m != null) Console.Out.WriteLine(m);
+                string c2 = Launcher.DefaultCombatSaves(dest);
+                if (c2 != null) Console.Error.WriteLine("In-mission saves couldn't be turned on: " + c2);
                 string o = OfficialMods.Apply(dest, official, null, Installer.Remote != null ? Installer.Remote.Version : null, CancellationToken.None);
                 if (o != null) Console.Out.WriteLine(o);
                 string b = SaveBackup.Run();

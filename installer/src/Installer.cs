@@ -215,6 +215,8 @@ namespace ReleaseGate
             if (string.Equals(Path.GetFileName(p), "BattleTech.app", StringComparison.OrdinalIgnoreCase)) p = Path.GetDirectoryName(p) ?? p;
 #if UCU_LINUX
             if (Path.GetFileName(p) == "BattleTech" && File.Exists(p)) p = Path.GetDirectoryName(p) ?? p;   // the executable itself
+            string game = Path.Combine(p, "game");   // GOG's BATTLETECH folder: the game is in its game/
+            if (File.Exists(Path.Combine(game, "goggame-" + Gate.GogId + ".info"))) p = game;
 #endif
 #endif
             return p;
@@ -231,7 +233,8 @@ namespace ReleaseGate
                 // Before anything is read or asked: a Windows (or Mac) install is not what this tool installs from.
                 if (Layout.Of(c.Folder) != Layout.Linux)
                 {
-                    c.Problem = "That is not a Linux BATTLETECH install: it has no BattleTech executable beside BattleTech_Data. Choose the folder of the Linux depot (in Steam: right-click BATTLETECH, Manage, Browse local files; a Proton copy is the Windows version).";
+                    c.Problem = Gate.IsWindowsCopy(c.Folder) ? Gate.WindowsCopyRefusal
+                        : "That is not a Linux BATTLETECH install: it has no BattleTech executable beside BattleTech_Data. Choose the folder of the Linux game (in Steam: right-click BATTLETECH, Manage, Browse local files; from GOG: GOG Games/BATTLETECH/game).";
                     return c;
                 }
 #elif UCU_MAC
@@ -306,7 +309,11 @@ namespace ReleaseGate
 #endif
                 if (c.Key == null)
                     c.Problem = c.Store == Gate.Gog
+#if UCU_LINUX
+                        ? "This package doesn't accept this GOG install of BATTLETECH. It needs GOG's Linux version 1.9.1, unmodified: reinstall it from GOG and try again."
+#else
                         ? "This package doesn't accept this GOG install of BATTLETECH. It needs version 1.9.1, unmodified: verify or repair the game in GOG Galaxy, or reinstall it, and try again."
+#endif
                         : "This package needs an unmodified Steam install of BATTLETECH. Verify the game's files in Steam and try again.";
                 else
                 {
@@ -396,7 +403,7 @@ namespace ReleaseGate
                     else if (new FileInfo(f).Length != r.Size) bad.Add("size " + r.Path);
                     else if (PublicManifest.Sha512File(f) != r.Sha512) bad.Add("hash " + r.Path);
 #if UCU_MAC
-                    else if (r.Exec && !MacPlatform.IsExecutable(f) && MachOFile(f)) bad.Add("mode " + r.Path);   // a lost execute bit: the app wouldn't start
+                    else if (r.Exec && !MacPlatform.IsExecutable(f) && NativeCodeFile(f)) bad.Add("mode " + r.Path);   // a lost execute bit: the app wouldn't start
 #endif
                     Interlocked.Add(ref progress.Done, r.Size);
                 });
@@ -406,7 +413,7 @@ namespace ReleaseGate
                 message = "Check stopped.";
                 return InstallResult.Cancelled;
             }
-#if UCU_MAC
+#if UCU_MAC && !UCU_LINUX
             CheckSeal(dest, bad);
 #endif
             string sum = "Manifest SHA-256 " + PublicManifest.Sha256Of(bytes) + ".";
@@ -432,7 +439,7 @@ namespace ReleaseGate
                     l.Count, rows.Count, string.Join(", ", l.Take(5)), l.Count > 5 ? ", ..." : "", next, sum);
                 return InstallResult.Damaged;
             }
-#if UCU_MAC
+#if UCU_MAC && !UCU_LINUX
             sum = "The signature list (CodeResources) matches what was installed. " + sum;
 #endif
             message = string.Format("All {0} files match the public manifest. {1}", rows.Count, sum);
@@ -784,13 +791,13 @@ namespace ReleaseGate
             }
         }
 
-        /// <summary>A Mach-O file, by its first four bytes: the files whose execute bit matters.</summary>
-        static bool MachOFile(string path)
+        /// <summary>This platform's own executable or library: the files whose execute bit matters.</summary>
+        static bool NativeCodeFile(string path)
         {
             using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 var b = new byte[4];
-                return PublicManifest.IsMachO(b, f.Read(b, 0, 4));
+                return PublicManifest.IsNativeCode(b, f.Read(b, 0, 4));
             }
         }
 #endif
@@ -1003,9 +1010,13 @@ namespace ReleaseGate
 #if UCU_MAC
             long cloneBytes = c.Entries.Where(Linkable).Sum(e => e.Size);
             if (cloneBytes == 0) return "";
+#if UCU_LINUX
+            return Size(cloneBytes) + " of BATTLETECH's own files will be copied.";
+#else
             return CanLink(c.Folder, dest)
                 ? Size(cloneBytes) + " of BATTLETECH's own files will be clones of yours (APFS) and take no extra space."
                 : "This folder isn't on the same APFS volume as BATTLETECH, so " + Size(cloneBytes) + " of BATTLETECH's own files will be copied. Install on the same volume to clone them instead.";
+#endif
 #endif
             long bytes = c.Entries.Where(Linkable).Sum(e => e.Size);
             if (bytes == 0) return "";
@@ -1647,7 +1658,7 @@ namespace ReleaseGate
                         {
 #if UCU_MAC
                             ManifestRow row = null;
-                            MacPlatform.SetMode(part, c.Manifest != null && c.Manifest.TryGetValue(e.Path, out row) && row.Exec && MachOFile(part));
+                            MacPlatform.SetMode(part, c.Manifest != null && c.Manifest.TryGetValue(e.Path, out row) && row.Exec && NativeCodeFile(part));
 #endif
                             if (File.Exists(target)) File.Delete(target);
                             File.Move(part, target);
@@ -1755,8 +1766,20 @@ namespace ReleaseGate
                     }
                 }
 #if UCU_MAC
+                else
+                {
+                    // Left by an install over GOG's: beside a Mac or Linux player the markers alone turn on GOG mode.
+                    try { foreach (string m in Directory.EnumerateFiles(dest, "goggame-*.info").Where(IsGogMarker).ToList()) File.Delete(m); }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                    {
+                        text = "Install failed: the DLC files of an earlier GOG install (goggame-*.info) couldn't be removed: " + e.Message;
+                        return InstallResult.Failed;
+                    }
+                }
+#endif
+#if UCU_MAC
                 // The player's managed Wwise reads its Vorbis codebook from retail's AkSoundEngine, which this folder doesn't carry. Name the
-                // copy this install came from beside BattleTech.app, outside its seal, so the player finds it wherever retail is (GitHub issue 55).
+                // copy this install came from in the install folder (on a Mac outside the app's seal), so the player finds it wherever retail is (GitHub issue 55).
                 try { WriteWwiseConfig(retail, dest); }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
@@ -1777,7 +1800,11 @@ namespace ReleaseGate
                 if (bad.Count > 0)
                 {
                     text = string.Format("{0} file(s) failed their check, first {1}. {2} or download this package again.", bad.Count, bad[0],
+#if UCU_LINUX
+                        c.Store == Gate.Gog ? "Reinstall BATTLETECH from GOG" : "Verify BATTLETECH in Steam");
+#else
                         c.Store == Gate.Gog ? "Verify or repair BATTLETECH in GOG Galaxy (or reinstall it from GOG)" : "Verify BATTLETECH in Steam");
+#endif
                     if (old.Count > 0) text += " Until then this folder mixes two versions of UCU, so graphics or saves may go wrong.";
                     return InstallResult.Damaged;
                 }
@@ -1802,7 +1829,10 @@ namespace ReleaseGate
                 if (c.Store == Gate.Gog)
                     text += string.Format(" DLC from your GOG install: {0}{1}.", markers == 0 ? "none" : markers.ToString(),
                         markersRemoved > 0 ? string.Format(" ({0} no longer in it removed)", markersRemoved) : "");
-#if UCU_MAC
+#if UCU_LINUX
+                if (copiedRetail > 0)
+                    text += string.Format(" {0} of BATTLETECH's files were copied.", Size(copiedRetail));
+#elif UCU_MAC
                 if (copiedRetail > 0)
                     text += string.Format(" {0} of BATTLETECH's files were copied, not cloned.", Size(copiedRetail));
 #else
@@ -1835,18 +1865,22 @@ namespace ReleaseGate
         }
 
 #if UCU_MAC
-        /// <summary>The player's audio settings file, which the host reads from the folder that holds BattleTech.app (UcuWwiseAudioHost.ConfigFileName).</summary>
+        /// <summary>The player's audio settings file, which the host reads from the install folder (UcuWwiseAudioHost.ConfigFileName).</summary>
         public const string WwiseConfigName = "ucu-wwise-audio.json";
 
         /// <summary>
-        /// Writes WwiseConfigName beside BattleTech.app with the path of retail's AkSoundEngine, the one retail file the player's managed
+        /// Writes WwiseConfigName in the install folder with the path of retail's AkSoundEngine, the one retail file the player's managed
         /// Wwise needs for sound (its Vorbis codebook; Steam's and GOG's both pass the player's check). Without it the player starts silent.
         /// A retail without the file leaves things as they are (the player still searches the usual places). A file with other keys is
         /// someone's own and is kept.
         /// </summary>
         public static void WriteWwiseConfig(string retail, string dest)
         {
+#if UCU_LINUX
+            string book = Path.Combine(retail, "BattleTech_Data", "Plugins", "x86_64", "libAkSoundEngine.so");
+#else
             string book = Path.Combine(retail, "BattleTech.app", "Contents", "Plugins", "AkSoundEngine.bundle", "Contents", "MacOS", "AkSoundEngine");
+#endif
             string file = Path.Combine(dest, WwiseConfigName);
             if (!File.Exists(book)) return;
             string json = "{\"codebook\": \"" + book.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}\n";

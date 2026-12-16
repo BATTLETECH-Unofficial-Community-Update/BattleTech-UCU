@@ -3,7 +3,7 @@
 // re-sync or undo what another made. Each folder of the pack's Mods becomes a symbolic link in UCU's Mods, or a copy with --copy.
 // ModTek, the official mods and Mech Painter's folders stay UCU's own; the pack's ModTek gives only its injectors. The pack is only
 // read. Links are removed as links, never through them.
-// Where the mods go: BattleTech.app/Contents/Resources on macOS, the install folder for a Windows install run under Proton.
+// Where the mods go: BattleTech.app/Contents/Resources on macOS, the install folder on Linux (the native player, or a Windows install run under Proton).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -36,20 +36,13 @@ namespace ReleaseGate
         /// <summary>The folder that holds the install's Mods.</summary>
         static string Root(string dest)
         {
-#if UCU_LINUX
-            return dest;
-#else
             return Path.GetDirectoryName(MacLauncher.ModsFolder(dest));
-#endif
         }
 
         /// <summary>Why no pack can be linked to this install, or null.</summary>
         public static string Problem(string dest)
         {
             if (!Launcher.IsInstall(dest)) return "Install UCU first.";
-#if UCU_LINUX
-            if (!File.Exists(Path.Combine(dest, "BattleTech.exe"))) return "The native Linux game has no mod loader yet. Choose a Windows UCU install that runs under Proton to link a pack.";
-#endif
             string support = Path.Combine(dest, "ModSupport");
             return File.Exists(Path.Combine(support, "ModTek", "lib", "ModTek.Preloader.dll")) && File.Exists(Path.Combine(support, MacMods.BattleHingeConfig))
                 ? null : "This install has no Unity 7 mod loader in its ModSupport folder: update UCU to link a pack.";
@@ -204,7 +197,7 @@ namespace ReleaseGate
             Say("");
             Say("The pack is " + (copy ? "copied. Run this again after the pack updates." : "linked. Its updates reach UCU on their own; run this again when the pack adds or removes a mod. Both games share the linked mods' settings and logs."));
 #if UCU_LINUX
-            Say("Proton loads mods only with this in UCU's Steam launch options: WINEDLLOVERRIDES=\"winhttp=n,b\" %command%");
+            if (!MacMods.Native(dest)) Say("Proton loads mods only with this in UCU's Steam launch options: WINEDLLOVERRIDES=\"winhttp=n,b\" %command%");
 #endif
             Say("The first start builds ModTek's cache and is slow; later starts are quicker.");
         }

@@ -353,7 +353,7 @@ namespace ReleaseGate
             else if (!tokenOk) Show(_mGhNote, "Choose the file holding your GitHub token with Contents read and write on both repositories. It is read for each request and never logged.", Bad);
             else if (tag.Length == 0) Show(_mGhNote, "Enter the data tag, such as v2.3.8-4B-mac.", Bad);
             else Show(_mGhNote, "Upload puts the data under " + tag + " in the data repository, and the ucu tools, the manifest and the macOS notes section onto the Windows release " +
-                PublishCli.MainTag(tag, true) + " (upload that first). Files already uploaded are skipped. Verify upload compares every Mac asset's name, size and SHA-256 with the local " +
+                PublishCli.MainTag(tag, Os.Mac) + " (upload that first). Files already uploaded are skipped. Verify upload compares every Mac asset's name, size and SHA-256 with the local " +
                 "files. Publish makes the data release public once the Windows release is.", Good);
             _mPrepare.Enabled = !_busy && hasPackage && MacPartBytes() > 0 && ucuOk && assets.Length > 0 && Path.IsPathRooted(assets);
             bool gh = !_busy && repoOk && !windowsData && tokenOk;
@@ -500,11 +500,11 @@ namespace ReleaseGate
             long total = files.Sum(f => new FileInfo(f).Length);
             if (MessageBox.Show(this, string.Format("Upload {0} files, {1}?\n\nThe data parts and package-mac.vault go to {4} under {2}{3}; the ucu tools, the public manifest and the macOS notes section go onto " +
                     "the Windows release {6} in {5}.\nFiles already uploaded at the same size are skipped.", files.Count, Checks.Gib(total), tag, draft ? " as a draft" : "", dataName, mainName,
-                    PublishCli.MainTag(tag, true)), Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    PublishCli.MainTag(tag, Os.Mac)), Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
             var sent = new long[1];
             string current = "";
-            RunJob("Uploading Mac assets " + tag, token => PublishCli.Upload(assets, mainName, dataName, tokenFile, master, tag, name, body, draft, true, true, Log, sent, fn => current = fn, token),
+            RunJob("Uploading Mac assets " + tag, token => PublishCli.Upload(assets, mainName, dataName, tokenFile, master, tag, name, body, draft, Os.Mac, true, Log, sent, fn => current = fn, token),
                 () => total == 0 ? 0 : (double)Interlocked.Read(ref sent[0]) / total,
                 () => string.Format("Uploading {0}... {1:F2} of {2:F2} GiB", current, Interlocked.Read(ref sent[0]) / 1073741824.0, total / 1073741824.0), null);
         }
@@ -513,7 +513,7 @@ namespace ReleaseGate
         {
             string mainName = _mRepo.Text.Trim(), dataName = _mDataRepo.Text.Trim(), tag = _mTag.Text.Trim(), assets = Path.GetFullPath(_mAssets.Text.Trim());
             GitHub main = MacClient(mainName), data = MacClient(dataName);
-            RunJob("Verifying Mac release " + tag, token => PublishCli.Verify(assets, main, data, mainName, dataName, tag, true, Log), null, null, null);
+            RunJob("Verifying Mac release " + tag, token => PublishCli.Verify(assets, main, data, mainName, dataName, tag, Os.Mac, Log), null, null, null);
         }
 
         void MacPublish()
@@ -522,16 +522,16 @@ namespace ReleaseGate
             string assets = _mAssets.Text.Trim(), masterFile = _mMaster.Text.Trim();
             GitHub main = MacClient(mainName), data = MacClient(dataName);
             if (MessageBox.Show(this, string.Format("Publish the Mac data release {0} in {1}?\n\nMac installs start installing it. The Mac tools are on the Windows release {3} in {2}, which must be published first.",
-                    tag, dataName, mainName, PublishCli.MainTag(tag, true)),
+                    tag, dataName, mainName, PublishCli.MainTag(tag, Os.Mac)),
                     Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
             RunJob("Publishing " + tag, token =>
             {
-                PublishCli.CheckDataRepo(dataName, true);
+                PublishCli.CheckDataRepo(dataName, Os.Mac);
                 string problem = U7PublishProblem(data, tag, assets, masterFile, Log);
                 if (problem != null)
                     throw new IOException(problem + " Run keyserver\\admin.ps1 dev-only <release id> first (after Upload). Nothing was published.");
-                return GitHubReleases.PublishBoth(main, data, mainName, dataName, tag, Log, true, true);
+                return GitHubReleases.PublishBoth(main, data, mainName, dataName, tag, Log, true, Os.Mac);
             }, null, null, null);
         }
     }

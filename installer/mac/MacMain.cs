@@ -169,7 +169,7 @@ namespace ReleaseGate
                 return 0;
             }
 #if UCU_LINUX
-            if (new[] { "install", "update", "verify", "repair", "mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]], ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, ucu uninstall --dest <folder>, ucu launcher [--dest <folder>], or ucu check-report --retail <folder> --report <file>", Usage);
+            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu mods on|off --dest <folder>, ucu official-mods <id,id,...>|none --dest <folder>, ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, ucu uninstall --dest <folder>, ucu launcher [--dest <folder>], or ucu check-report --retail <folder> --report <file>", Usage);
 #else
             if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu mods on|off --dest <folder>, ucu official-mods <id,id,...>|none --dest <folder>, ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, or ucu uninstall --dest <folder>", Usage);
 #endif
@@ -178,25 +178,17 @@ namespace ReleaseGate
             switch (cmd)
             {
                 case "mods":
-#if UCU_LINUX
-                    return Fail("Mod support on Linux comes with the Unity 7 release.", (int)InstallResult.Failed);
-#else
                     string m = MacMods.Apply(dest, mods.Value);
-                    if (m == null) return Fail("This release has no macOS mod loader in " + Path.Combine(dest, "ModSupport") + ": update UCU, then try again.", (int)InstallResult.Failed);
+                    if (m == null) return Fail("This install has no mod loader for this system in " + Path.Combine(dest, "ModSupport") + ": update UCU, then try again.", (int)InstallResult.Failed);
                     bool changed = !m.StartsWith("Mod support couldn't", StringComparison.Ordinal);
                     (changed ? Console.Out : Console.Error).WriteLine(m);
                     return changed ? 0 : (int)InstallResult.Failed;
-#endif
                 case "official-mods":
-#if UCU_LINUX
-                    return Fail("Official mods on Linux come with the Unity 7 release.", (int)InstallResult.Failed);
-#else
                     if (!Installer.HasRecord(dest)) return Fail(dest + " holds no install made by this tool: run install.", (int)InstallResult.Failed);
                     string o = OfficialMods.Apply(dest, official, null, null, Stop);
                     bool failed = o != null && o.Contains("couldn't");
                     (failed ? Console.Error : Console.Out).WriteLine(o ?? "Official mods: nothing to change.");
                     return failed ? (int)InstallResult.Failed : 0;
-#endif
                 case "verify": return Verify(dest);
                 case "repair":
                     if (!Installer.HasRecord(dest)) return Fail(dest + (Installer.Unfinished(dest) ? " holds an install that stopped before it wrote anything down: run install again." : " holds no install made by this tool: run install."), (int)InstallResult.Failed);
@@ -226,7 +218,8 @@ namespace ReleaseGate
                 if (Gate.U7 && Unlock.LastRoute == "code" && !string.IsNullOrEmpty(Unlock.Code)) Unlock.Save(Unlock.Code);
                 string m = MacMods.Apply(dest, mods ?? Installer.ModsWanted(dest));
                 if (m != null) Console.Out.WriteLine(m);
-#if !UCU_LINUX
+                string c = ReleaseGate.Launcher.DefaultCombatSaves(dest);
+                if (c != null) Console.Error.WriteLine("In-mission saves couldn't be turned on: " + c);
                 string ucu = Installer.Remote != null ? Installer.Remote.Version : null;
                 string o;
                 if (UseOfficialPref)
@@ -250,7 +243,6 @@ namespace ReleaseGate
                 }
                 else o = OfficialMods.Apply(dest, official, null, ucu, Stop);
                 if (o != null) Console.Out.WriteLine(o);
-#endif
                 string l = MacLauncher.PlaceBundle(dest);
                 if (l != null) Console.Error.WriteLine(l);
             }
@@ -331,7 +323,13 @@ namespace ReleaseGate
             if (notHere != null) return Fail(notHere, (int)InstallResult.Failed);
             retail = retail ?? Gate.FindRetail();
 #if UCU_LINUX
-            if (retail == null) return Fail("The Linux BATTLETECH wasn't found in your Steam libraries. Pass --retail <the folder that holds BattleTech and BattleTech_Data>.", (int)InstallResult.NoRetail);
+            if (retail == null)
+            {
+                string windowsCopy;
+                Gate.FindSteam(out windowsCopy);
+                return Fail(windowsCopy != null ? "Steam has only the Windows version of BATTLETECH (" + windowsCopy + "). " + Gate.GetLinuxVersion
+                    : "The Linux BATTLETECH wasn't found in your Steam libraries or in GOG Games. Pass --retail <the folder that holds BattleTech and BattleTech_Data>.", (int)InstallResult.NoRetail);
+            }
 #else
             if (retail == null) return Fail("BATTLETECH wasn't found in your Steam libraries or in Applications (GOG). Pass --retail <the folder that holds BattleTech.app>.", (int)InstallResult.NoRetail);
 #endif

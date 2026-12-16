@@ -10,6 +10,8 @@
 // instead (libbattlehinge.dylib and battlehinge_config.ini, from the ModTek release it bundles), UCU's ModTek and the 3.x launcher:
 // ApplyCoreClr installs that ModTek as Resources/Mods/ModTek, as Installer.ApplyMods does on Windows, and the config in Resources,
 // where BattleHinge reads it; the rest is the same. The dylib's name tells the two apart.
+// On Linux (3.x only) the same files go in the install folder itself: Mods beside the player, libbattlehinge.so kept in ModSupport,
+// and "BattleTech with mods.sh". A Windows install run under Proton takes winhttp.dll instead, and only from ucu link.
 using System;
 using System.IO;
 using System.Linq;
@@ -18,17 +20,25 @@ namespace ReleaseGate
 {
     static class MacMods
     {
-        public const string Boot = "BattleTechPortBootstrap.dll", Dylib = "libdoorstop.dylib", Launcher = "BattleTech with mods.command";
-        public const string BattleHinge = "libbattlehinge.dylib", BattleHingeConfig = "battlehinge_config.ini";
-        const string Resources = "BattleTech.app/Contents/Resources", DataLink = "BattleTech_Data";
+        public const string Boot = "BattleTechPortBootstrap.dll", Dylib = "libdoorstop.dylib", BattleHingeConfig = "battlehinge_config.ini";
+#if UCU_LINUX
+        public const string Launcher = "BattleTech with mods.sh", BattleHinge = "libbattlehinge.so";
+        const string Resources = "", ModsPlace = "Mods", Player = Layout.LinuxPlayerExe, DataLink = "BattleTech_Data";
 
-        /// <summary>Turns mod support on or off. Null when the install's ModSupport folder lacks the Mac loader.</summary>
+        /// <summary>The native Linux player, not a Windows install run under Proton.</summary>
+        public static bool Native(string dest) { return File.Exists(Path.Combine(dest, Layout.LinuxPlayerExe)); }
+#else
+        public const string Launcher = "BattleTech with mods.command", BattleHinge = "libbattlehinge.dylib";
+        const string Resources = "BattleTech.app/Contents/Resources", ModsPlace = Resources + "/Mods", Player = "BattleTech.app", DataLink = "BattleTech_Data";
+#endif
+
+        /// <summary>Turns mod support on or off. Null when the install's ModSupport folder lacks this system's loader.</summary>
         public static string Apply(string dest, bool on)
         {
-#if UCU_LINUX
-            return null;   // no mod loader for Linux until the Unity 7 release; install, update and repair call this and print nothing
-#endif
             string src = Path.Combine(dest, "ModSupport"), res = Path.Combine(dest, Resources);
+#if UCU_LINUX
+            return Native(dest) && File.Exists(Path.Combine(src, BattleHinge)) ? ApplyCoreClr(dest, on, src, res) : null;
+#endif
             if (File.Exists(Path.Combine(src, BattleHinge))) return ApplyCoreClr(dest, on, src, res);
             if (!new[] { Boot, Dylib, Launcher }.All(f => File.Exists(Path.Combine(src, f))) || !Directory.Exists(res)) return null;
             string off = Path.Combine(dest, Installer.ModsOffName), link = Path.Combine(res, DataLink);
@@ -80,14 +90,14 @@ namespace ReleaseGate
                 {
                     string note = Place(dest, res);
                     PreparePaintTargets(dest, res);
-                    return "Mod support is on: UCU's ModTek is installed in " + Resources + "/Mods/ModTek; put your mods in that Mods folder and start the game with \""
-                         + Launcher + "\" beside BattleTech.app (BattleTech.app on its own starts without mods)." + note;
+                    return "Mod support is on: UCU's ModTek is installed in " + ModsPlace + "/ModTek; put your mods in that Mods folder and start the game with \""
+                         + Launcher + "\" beside " + Player + " (" + Player + " on its own starts without mods)." + note;
                 }
                 foreach (var p in new[] { Tuple.Create(launcher, Path.Combine(src, Launcher)), Tuple.Create(config, ourConfig) })
                     if (File.Exists(p.Item1) && File.ReadAllBytes(p.Item1).SequenceEqual(File.ReadAllBytes(p.Item2))) File.Delete(p.Item1);
                 if (new FileInfo(link).LinkTarget == "Data") File.Delete(link);
                 File.WriteAllText(off, "Mod support was turned off with ucu mods off. Run ucu mods on to turn it on.\n");
-                return "Mod support is off. The Mods folder in " + Resources + " was kept.";
+                return "Mod support is off. Your " + ModsPlace + " folder was kept.";
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
@@ -104,10 +114,15 @@ namespace ReleaseGate
             string src = Path.Combine(dest, "ModSupport"), prep = Path.Combine(src, "MechPainterPrep"), note = "";
             InstallModTek(Path.Combine(src, "ModTek"), Path.Combine(root, "Mods", "ModTek"));
             File.Copy(Path.Combine(src, BattleHingeConfig), Path.Combine(root, BattleHingeConfig), true);
-#if UCU_LINUX
-            File.Copy(Path.Combine(src, "winhttp.dll"), Path.Combine(root, "winhttp.dll"), true);
-#else
             string launcher = Path.Combine(dest, Launcher), link = Path.Combine(root, DataLink);
+#if UCU_LINUX
+            if (!Native(dest)) File.Copy(Path.Combine(src, "winhttp.dll"), Path.Combine(root, "winhttp.dll"), true);
+            else
+            {
+                File.Copy(Path.Combine(src, Launcher), launcher, true);
+                MacPlatform.SetMode(launcher, true);
+            }
+#else
             File.Copy(Path.Combine(src, Launcher), launcher, true);
             MacPlatform.SetMode(launcher, true);
             string target = new FileInfo(link).LinkTarget;

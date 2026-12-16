@@ -13,7 +13,9 @@
 //               install of the same layout, always locked (--master-secret and --unlock-url), as package-mac.vault (vault BTU6GAM4),
 //               ucu-manifest-mac.tsv and data/*.pak; no installer is copied. --gog takes a GOG macOS install (the folder that
 //               holds BattleTech.app and Contents/Resources/goggame-*.info): its fingerprint slot and a GOG section that installs
-//               the player's own bytes wherever GOG's differ, with no Galaxy files; writes ucu-manifest-mac-gog.tsv. It takes its own content key,
+//               the player's own bytes wherever GOG's differ, with no Galaxy files; writes ucu-manifest-mac-gog.tsv. A Linux package
+//               takes GOG's Linux game folder (BattleTech, BattleTech_Data, goggame-*.info) the same way, except that a pair
+//               gog-accept.tsv lists is copied from GOG (there is no seal); writes ucu-manifest-linux-gog.tsv. It takes its own content key,
 //               --mac-key <file> in place of --key (key separation): a file the packer makes, "mac:" and the hex; a Windows key
 //               file is refused, so the key that opens the Windows data is never the one a Mac owner's files-only unlock returns.
 //               [--previous <package folder>]   reuses that package's work: a file whose SHA-256 is unchanged keeps its pieces and its
@@ -67,7 +69,7 @@ namespace ReleaseGate
         {
             dir = Path.GetFullPath(dir);
 #if UCU_MAC
-            bool prevU7 = Gate.Platform != null ? Gate.IsU7MacPackage(dir) : Gate.IsU7Package(dir);
+            bool prevU7 = Gate.Platform != null ? Gate.IsU7MacPackage(dir) : Gate.IsU7Package(dir);   // a Linux package has one name for both
 #else
             bool prevU7 = Gate.IsU7Package(dir);
 #endif
@@ -193,6 +195,12 @@ namespace ReleaseGate
         // off the splash screens there). Packed, so an edit in retail never fails the install.
         const string PlayerSettings = "BattleTech_Data/StreamingAssets/data/debug/";
 
+#if UCU_LINUX
+        const string KeyOption = "--linux-key", KeyTag = "linux:", OsName = "Linux";
+#elif UCU_MAC
+        const string KeyOption = "--mac-key", KeyTag = "mac:", OsName = "macOS";
+#endif
+
         static int Main(string[] a)
         {
             try
@@ -212,7 +220,7 @@ namespace ReleaseGate
 #endif
                 string player = null, retail = null, output = null, keyFile = null, masterFile = null, unlockUrl = null, unity = null, gog = null, previous = null;
 #if UCU_MAC
-                string macKey = null;
+                string ownKey = null;
 #endif
                 var extra = new List<byte[]>();
                 bool newKey = a.Contains("--new-key");
@@ -224,7 +232,7 @@ namespace ReleaseGate
                     else if (a[i] == "--out") output = a[i + 1];
                     else if (a[i] == "--key") keyFile = a[i + 1];
 #if UCU_MAC
-                    else if (a[i] == "--mac-key") macKey = a[i + 1];
+                    else if (a[i] == KeyOption) ownKey = a[i + 1];
 #endif
                     else if (a[i] == "--extra-fingerprint") extra.Add(FromHex(a[i + 1]));
                     else if (a[i] == "--master-secret") masterFile = a[i + 1];
@@ -235,14 +243,14 @@ namespace ReleaseGate
                     else throw new ArgumentException("Unknown option " + a[i]);
                 }
 #if UCU_MAC
-                bool macPlayer = player != null && Directory.Exists(player) && Layout.Of(Path.GetFullPath(player)) == Layout.Mac;
-                if (macPlayer)
+                bool ownPlatform = player != null && Directory.Exists(player) && Layout.Of(Path.GetFullPath(player)).Platform != null;
+                if (ownPlatform)
                 {
-                    if (keyFile != null) throw new ArgumentException("A macOS package has its own content key: give --mac-key <file>, not --key. A Windows key file is never used for it.");
-                    if (macKey == null) throw new ArgumentException("Need --mac-key <file>: the macOS package's own content key (the packer creates the file on first use).");
-                    keyFile = macKey;
+                    if (keyFile != null) throw new ArgumentException("A " + OsName + " package has its own content key: give " + KeyOption + " <file>, not --key. A Windows key file is never used for it.");
+                    if (ownKey == null) throw new ArgumentException("Need " + KeyOption + " <file>: the " + OsName + " package's own content key (the packer creates the file on first use).");
+                    keyFile = ownKey;
                 }
-                else if (macKey != null) throw new ArgumentException("--mac-key is for a macOS player (a folder that holds BattleTech.app).");
+                else if (ownKey != null) throw new ArgumentException(KeyOption + " is for a " + OsName + " player, and --player isn't one.");
 #endif
                 if (player == null || retail == null || output == null || keyFile == null) throw new ArgumentException("Need --player, --retail, --key and --out");
                 if (Directory.Exists(output)) throw new IOException("Output exists: " + output);
@@ -250,7 +258,7 @@ namespace ReleaseGate
                 if (newKey && previous == null) throw new ArgumentException("--new-key goes with --previous");
                 byte[] master = masterFile == null ? null : LoadMaster(masterFile, output);
 #if UCU_MAC
-                PackResult r = Run(player, retail, output, LoadKey(keyFile, output, Console.WriteLine, macPlayer), extra, new PackProgress(), CancellationToken.None, master, unlockUrl, unity, gog, previous, newKey);
+                PackResult r = Run(player, retail, output, LoadKey(keyFile, output, Console.WriteLine, ownPlatform), extra, new PackProgress(), CancellationToken.None, master, unlockUrl, unity, gog, previous, newKey);
 #else
                 PackResult r = Run(player, retail, output, LoadKey(keyFile, output, Console.WriteLine), extra, new PackProgress(), CancellationToken.None, master, unlockUrl, unity, gog, previous, newKey);
 #endif
@@ -281,28 +289,27 @@ namespace ReleaseGate
 
 #if UCU_MAC
         /// <summary>
-        /// A macOS package's own content key: a file of "mac:" and 64 hex digits, created on first use. A file in the Windows format
-        /// (the hex alone) is refused, and a Windows packer can't read this one, so one key never serves both platforms.
+        /// A macOS or Linux package's own content key: a file of KeyTag and 64 hex digits, created on first use. A file in another
+        /// platform's format is refused, and the other packers can't read this one, so one key never serves two platforms.
         /// </summary>
-        public static byte[] LoadKey(string keyFile, string output, Action<string> log, bool mac)
+        public static byte[] LoadKey(string keyFile, string output, Action<string> log, bool ownPlatform)
         {
-            if (!mac) return LoadKey(keyFile, output, log);
+            if (!ownPlatform) return LoadKey(keyFile, output, log);
             keyFile = Path.GetFullPath(keyFile);
             if (keyFile.StartsWith(Path.GetFullPath(output).TrimEnd('\\', '/') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("Keep the key file outside the package");
-            const string Tag = "mac:";
             if (File.Exists(keyFile))
             {
                 string text = File.ReadAllText(keyFile).Trim();
-                if (!text.StartsWith(Tag, StringComparison.Ordinal))
-                    throw new ArgumentException("That key file isn't a macOS content key (it is in the Windows format): a macOS package has its own key. Give a new path with --mac-key and the packer creates it.");
-                byte[] k = FromHex(text.Substring(Tag.Length));
+                if (!text.StartsWith(KeyTag, StringComparison.Ordinal))
+                    throw new ArgumentException("That key file isn't a " + OsName + " content key (it is in another platform's format): a " + OsName + " package has its own key. Give a new path with " + KeyOption + " and the packer creates it.");
+                byte[] k = FromHex(text.Substring(KeyTag.Length));
                 if (k.Length != 32) throw new InvalidDataException("The key file doesn't hold a 32-byte hex key: " + keyFile);
                 return k;
             }
             byte[] made = Gate.Random(32);
-            File.WriteAllText(keyFile, Tag + Gate.Hex(made));
-            log("Created a new macOS content key at " + keyFile + ". Keep it for every later macOS release; it is not the Windows key.");
+            File.WriteAllText(keyFile, KeyTag + Gate.Hex(made));
+            log("Created a new " + OsName + " content key at " + keyFile + ". Keep it for every later " + OsName + " release; it is not the Windows key.");
             return made;
         }
 
@@ -378,12 +385,17 @@ namespace ReleaseGate
             // The player's layout decides the platform; the retail install must be the same one, and everything that follows
             // (vault magic, file names, fingerprint, retail paths) follows Gate.Use.
             Layout lay = Layout.Of(Path.GetFullPath(player));
+#if UCU_LINUX
+            // This build's share label and file names are Linux's for every platform, so it packs nothing else.
+            if (lay != Layout.Linux) throw new ArgumentException("This packer packs Linux players only (a folder that holds " + Layout.LinuxPlayerExe + "), and --player is a " + lay.Name + " build.");
+            if (!File.Exists(Path.Combine(Path.GetFullPath(retail), lay.Exe))) throw new ArgumentException("--retail has no " + lay.Exe + " executable: it isn't a retail Linux install.");
+#endif
             if (Layout.Of(Path.GetFullPath(retail)) != lay)
                 throw new ArgumentException("The player is a " + lay.Name + " build but --retail is a " + Layout.Of(Path.GetFullPath(retail)).Name + " install: pack a player with the retail install of its own platform.");
             Gate.Use(lay.Platform);
             if (lay.Platform != null && gog != null && Layout.Of(Path.GetFullPath(gog)) != lay)
                 throw new ArgumentException("--gog must be a GOG install of the player's own platform (" + lay.Name + "): " + gog);
-            if (lay.Platform != null && (masterSecret == null || unlockUrl == null)) throw new ArgumentException("A macOS package is always locked: give --master-secret and --unlock-url.");
+            if (lay.Platform != null && (masterSecret == null || unlockUrl == null)) throw new ArgumentException("A " + OsName + " package is always locked: give --master-secret and --unlock-url.");
 #endif
             if (gog != null)
             {
@@ -396,12 +408,16 @@ namespace ReleaseGate
             // A package is never written over another: the old one's blobs, vault and installer would mix with the new.
             if (Directory.Exists(output)) throw new OutputExistsException(Path.GetFullPath(output));
 #if UCU_MAC
-            if (lay.Platform != null)
+            if (lay == Layout.Mac)
             {
                 string executable = CodeResources.PlayerExecutable(Path.Combine(player, "BattleTech.app", "Contents"));
                 if (executable == null) throw new FileNotFoundException("The player's Info.plist has no safe CFBundleExecutable naming a file in MacOS/. See Package a release in the README.");
             }
+#if UCU_LINUX
+            else if (!File.Exists(Path.Combine(player, Layout.LinuxPlayerExe))) throw new FileNotFoundException("The player has no " + Layout.LinuxPlayerExe + ". See Package a release in the README.");
+#else
             else if (!File.Exists(Path.Combine(player, lay.Exe))) throw new FileNotFoundException("The player has no " + lay.Exe + ". See Package a release in the README.");
+#endif
 #else
             if (!File.Exists(Path.Combine(player, "BattleTech.exe"))) throw new FileNotFoundException("The player has no BattleTech.exe. See Package a release in the README.");
 #endif
@@ -467,7 +483,7 @@ namespace ReleaseGate
                 if (Ships(rel)) files.Add(rel);
             }
 #if UCU_MAC
-            if (lay.Platform != null)
+            if (lay == Layout.Mac)
             {
                 // The installer writes the player's own bytes and never signs: its seal must hold as built.
                 int hashed, nested;
@@ -602,7 +618,7 @@ namespace ReleaseGate
                 stores = new Dictionary<string, List<Entry>> { { Gate.Gog, section } };
             }
 #if UCU_MAC
-            bool u7 = lay.Platform == null ? Directory.Exists(Path.Combine(player, "CoreCLR")) : IsCoreClrMacApp(Path.Combine(player, "BattleTech.app"));
+            bool u7 = lay != Layout.Mac ? Directory.Exists(Path.Combine(player, "CoreCLR")) : IsCoreClrMacApp(Path.Combine(player, "BattleTech.app"));
 #else
             bool u7 = Directory.Exists(Path.Combine(player, "CoreCLR"));
 #endif
@@ -715,11 +731,11 @@ namespace ReleaseGate
         static readonly string[] GogNatives = { "Galaxy64.dll", "GalaxyCSharpGlue.dll" };
 
         /// <summary>
-        /// A macOS package's GOG section: GOG's Galaxy.bundle is Intel-only and the Mac player loads no Galaxy (D-20261126-4 B), so
-        /// no natives are added; and the installed app's seal (CodeResources) lists the player's own bytes, so a file whose GOG copy
-        /// differs is always installed from the player's bytes, never GOG's (gog-accept.tsv doesn't apply).
+        /// A macOS or Linux package's GOG section adds no natives: GOG's Galaxy.bundle is Intel-only and the Mac player loads no Galaxy
+        /// (D-20261126-4 B), and GOG's Linux game ships none. On a Mac the installed app's seal (CodeResources) also lists the player's
+        /// own bytes, so there a file whose GOG copy differs is always installed from the player's bytes (gog-accept.tsv doesn't apply).
         /// </summary>
-        static bool MacGog
+        static bool NoGalaxy
         {
 #if UCU_MAC
             get { return Gate.Platform != null; }
@@ -757,7 +773,12 @@ namespace ReleaseGate
             Func<string, string, List<RangePiece>, string, string> sealOnce, CancellationToken stop, ConcurrentDictionary<string, List<RangePiece>> gogRanged,
             PreviousPack previous, ConcurrentDictionary<string, string> gogReuse, out List<ManifestRow> gogRows, out string summary)
         {
-            HashSet<string> accept = MacGog ? new HashSet<string>() : GogAccept();
+            // Not on a Mac: the app's seal lists the player's bytes. Linux's differing data files are the pairs Windows accepts.
+#if UCU_MAC
+            HashSet<string> accept = Gate.Platform == Gate.MacPlatform ? new HashSet<string>() : GogAccept();
+#else
+            HashSet<string> accept = GogAccept();
+#endif
             var section = new ConcurrentBag<Entry>();
             var newRows = new ConcurrentDictionary<string, ManifestRow>(StringComparer.OrdinalIgnoreCase);
             var byPath = entries.ToDictionary(e => e.Path, StringComparer.OrdinalIgnoreCase);
@@ -803,7 +824,7 @@ namespace ReleaseGate
                 Interlocked.Increment(ref ranged);
             });
             var list = section.ToList();
-            string[] natives = MacGog ? new string[0] : GogNatives;
+            string[] natives = NoGalaxy ? new string[0] : GogNatives;
             foreach (string n in natives)
             {
                 string g = Path.Combine(gog, n), sha, sha512;

@@ -345,6 +345,7 @@ namespace ReleaseGate
             return GitHub.Assets(r).Any(a =>
                 string.Equals(a["name"] as string, Gate.U7VaultName, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(a["name"] as string, Gate.U7MacVaultName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(a["name"] as string, Gate.LinuxVaultName, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(a["name"] as string, Remote.U7BuildName, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(a["name"] as string, PublicManifest.U7FileName, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(a["name"] as string, "ucu-macos-arm64-u7", StringComparison.OrdinalIgnoreCase));
@@ -423,19 +424,19 @@ namespace ReleaseGate
         }
 
 #if PUBLISH_CLI
-        internal static string PublishBoth(GitHub main, GitHub data, string mainName, string dataName, string tag, Action<string> log, bool prune = true, bool mac = false)
+        internal static string PublishBoth(GitHub main, GitHub data, string mainName, string dataName, string tag, Action<string> log, bool prune = true, Os os = Os.Windows)
 #else
         internal static string PublishBoth(GitHub main, GitHub data, string mainName, string dataName, string tag, Action<string> log, bool prune = true)
 #endif
         {
             var d = data.FindRelease(tag);
 #if PUBLISH_CLI
-            // A Mac release's visible page is the Windows release of the same version (Sam, 2026-11-29): only its data release
-            // carries the -mac tag.
-            string mainTag = mac ? PublishCli.MainTag(tag, true) : tag;
+            // A Mac or Linux release's visible page is the Windows release of the same version (Sam, 2026-11-29): only its data release
+            // carries the -mac or -linux tag.
+            string mainTag = PublishCli.MainTag(tag, os);
             var m = main.FindRelease(mainTag);
-            if (mac && d != null && (m == null || true.Equals(m["draft"])))
-                throw new IOException("The Windows release " + mainTag + " in " + mainName + " isn't published. Publish it first: the Mac tools are on its page. Nothing was published.");
+            if (os != Os.Windows && d != null && (m == null || true.Equals(m["draft"])))
+                throw new IOException("The Windows release " + mainTag + " in " + mainName + " isn't published. Publish it first: the " + os + " tools are on its page. Nothing was published.");
 #else
             var m = main.FindRelease(tag);
 #endif
@@ -443,13 +444,10 @@ namespace ReleaseGate
                 throw new IOException("There's no release " + tag + " in " + (d == null ? dataName : mainName) + " to publish. Press Upload to GitHub first: it creates " +
                     "both releases and the tag (as drafts while Draft is ticked), then Publish makes them public. Nothing was published.");
 #if PUBLISH_CLI
-            bool hasVault = mac
-                ? GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, Gate.MacVaultName, StringComparison.OrdinalIgnoreCase)
-                    || (IsPrerelease(d) && string.Equals(a["name"] as string, Gate.U7MacVaultName, StringComparison.OrdinalIgnoreCase)))
-                : GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, Gate.VaultName, StringComparison.OrdinalIgnoreCase)
-                    || (IsPrerelease(d) && string.Equals(a["name"] as string, Gate.U7VaultName, StringComparison.OrdinalIgnoreCase)));
-            if (!hasVault)
-                throw new IOException("The data release has no " + (mac ? (IsPrerelease(d) ? Gate.U7MacVaultName + " or " + Gate.MacVaultName : Gate.MacVaultName) : (IsPrerelease(d) ? Gate.U7VaultName + " or " + Gate.VaultName : Gate.VaultName)) + " yet: its upload didn't finish. Upload again; nothing was published.");
+            string[] vaults = PublishCli.VaultNames(os, IsPrerelease(d));
+            if (vaults.Length == 0) throw new IOException("The " + os + " data release " + tag + " isn't a pre-release. Nothing was published.");
+            if (!GitHub.Assets(d).Any(a => vaults.Contains(a["name"] as string, StringComparer.OrdinalIgnoreCase)))
+                throw new IOException("The data release has no " + string.Join(" or ", vaults) + " yet: its upload didn't finish. Upload again; nothing was published.");
 #else
             bool hasVault = GitHub.Assets(d).Any(a => string.Equals(a["name"] as string, Gate.VaultName, StringComparison.OrdinalIgnoreCase)
                 || (IsPrerelease(d) && string.Equals(a["name"] as string, Gate.U7VaultName, StringComparison.OrdinalIgnoreCase)));
@@ -459,7 +457,7 @@ namespace ReleaseGate
             // Data first: the installer reads the data release, and a player who opens the main release should find it ready.
             if (true.Equals(d["draft"])) { d = data.Publish(d, IsPrerelease(d)); log("Published " + tag + " in " + dataName); }
 #if PUBLISH_CLI
-            if (true.Equals(m["draft"])) { m = main.Publish(m, mac || IsPrerelease(m)); log("Published " + tag + " in " + mainName); }
+            if (true.Equals(m["draft"])) { m = main.Publish(m, os != Os.Windows || IsPrerelease(m)); log("Published " + tag + " in " + mainName); }
 #else
             if (true.Equals(m["draft"])) { m = main.Publish(m, IsPrerelease(m)); log("Published " + tag + " in " + mainName); }
 #endif

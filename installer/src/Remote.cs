@@ -83,7 +83,9 @@ namespace ReleaseGate
         /// of the installer. The main repository's releases carry only the installer, for players. The installer goes here
         /// when no package sits beside it, or with --remote.
         /// </summary>
-#if UCU_MAC
+#if UCU_LINUX
+        public const string DefaultSource = "github:BATTLETECH-Unofficial-Community-Update/BattleTech-UCU-linux-data";
+#elif UCU_MAC
         public const string DefaultSource = "github:BATTLETECH-Unofficial-Community-Update/BattleTech-UCU-mac-data";
 #else
         public const string DefaultSource = "github:BATTLETECH-Unofficial-Community-Update/BattleTech-UCU-data";

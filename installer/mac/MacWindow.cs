@@ -63,9 +63,9 @@ namespace ReleaseGate
 
         // Install / Update
 #if UCU_LINUX
-        readonly TextBox _retail = new TextBox { Watermark = "Found in your Steam library (the Linux depot)" };
+        readonly TextBox _retail = new TextBox { Watermark = "Found in your Steam library, else in GOG Games" };
         readonly TextBox _dest = new TextBox();
-        readonly CheckBox _mods = new CheckBox { Content = "Mod support", IsChecked = false, IsVisible = false };   // hidden: mod support comes with the Unity 7 release
+        readonly CheckBox _mods = new CheckBox { Content = "Mod support: install UCU's ModTek and load mods from the install's Mods folder", IsChecked = true };
 #else
         readonly TextBox _retail = new TextBox { Watermark = "Found in your Steam library, else GOG's in Applications" };
         readonly TextBox _dest = new TextBox();
@@ -77,11 +77,7 @@ namespace ReleaseGate
         readonly TextBox _log = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 150, FontSize = 11 };
         // Official mods (SCOPE.md entry 16, ../src/OfficialMods.cs; Sam, 2026-12-03: "We need the Mac installer to include this as
         // well"): the window's choice goes to ucu as --official-mods, or to ucu official-mods for an existing install.
-#if UCU_LINUX
-        readonly Button _official = new Button { Content = "Official mods...", IsVisible = false };   // with mod support, in the Unity 7 release
-#else
         readonly Button _official = new Button { Content = "Official mods..." };
-#endif
         readonly TextBlock _officialNote = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 460 };
         HashSet<string> _officialChosen;    // the dialog's last OK, or null: the install keeps its record
         List<OfficialMod> _officialIndex;
@@ -178,9 +174,15 @@ namespace ReleaseGate
             if (start != null && Lines.Fits(start)) install = dest = start;
             _dest.Text = install ?? (_settings.Install.Length > 0 ? _settings.Install : dest);
             if (install != null) _mods.IsChecked = Installer.ModsWanted(install);
+#if UCU_LINUX
+            // Linux has no launcher bundle: running ucu again is how an install is opened, so a known one opens on Home.
+            bool openHome = install != null;
+#else
             // The launcher in an install (or one opened on an install) opens on Home; the setup app and ucu open on the steps,
             // aimed at the remembered install when there is one, so running a new download updates it.
-            if (install != null && (start != null || MacLauncher.InInstalledLauncher || MacLines.NotHere(Lines.Current) != null)) ShowTabs(_homeTab);
+            bool openHome = install != null && (start != null || MacLauncher.InInstalledLauncher || MacLines.NotHere(Lines.Current) != null);
+#endif
+            if (openHome) ShowTabs(_homeTab);
             else ShowStep(Step.Validate);
             ShowLine();
             _dest.TextChanged += (s, e) => { ShowPlace(); RefreshInstallButtons(); ShowOfficial(); QueueHome(); };
@@ -255,11 +257,16 @@ namespace ReleaseGate
 
         void QueueHome() { _homeSettle.Stop(); _homeSettle.Start(); }
 
-        /// <summary>A Mac data release is tagged v&lt;version&gt;-mac; the player's label and the release page carry v&lt;version&gt;.</summary>
+        /// <summary>A Mac data release is tagged v&lt;version&gt;-mac, a Linux one -linux; the player's label and the release page carry v&lt;version&gt;.</summary>
         static string MacTag(string tag)
         {
             string t = ReleaseGate.Launcher.Bare(tag);
-            return t.EndsWith("-mac", StringComparison.OrdinalIgnoreCase) ? t.Substring(0, t.Length - 4) : t;
+#if UCU_LINUX
+            const string suffix = "-linux";
+#else
+            const string suffix = "-mac";
+#endif
+            return t.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ? t.Substring(0, t.Length - suffix.Length) : t;
         }
 
         Task<bool> Ask(string text, string yes = "Yes", string no = "No")
@@ -358,12 +365,13 @@ namespace ReleaseGate
                 ShowLatest(null);
                 return;
             }
+            if (!_busy) ReleaseGate.Launcher.DefaultCombatSaves(dest);
             Show(_homeInstall, dest, Plain);
 #if UCU_LINUX
-            Show(_homeMods, Gate.U7 ? "Mod support on Linux comes with the Unity 7 release." : "This is the Windows version. Start it with its own launcher, under Proton.", Plain);
-#else
-            Show(_homeMods, "Mod support " + (Installer.ModsWanted(dest) ? "on" : "off") + (MacLauncher.PlaysModded(dest) ? ": Play starts the game with mods." : "."), Plain);
+            if (!MacMods.Native(dest)) Show(_homeMods, "This is the Windows version. Start it with its own launcher, under Proton.", Plain);
+            else
 #endif
+            Show(_homeMods, "Mod support " + (Installer.ModsWanted(dest) ? "on" : "off") + (MacLauncher.PlaysModded(dest) ? ": Play starts the game with mods." : "."), Plain);
             Show(_homeVersion, "Installed version: reading...", Plain);
             Task.Run(() => ReleaseGate.Launcher.InstalledVersion(dest)).ContinueWith(t =>
             {
@@ -399,11 +407,7 @@ namespace ReleaseGate
         /// <summary>The update check: the newest Mac release's tag (Remote.Peek), then this tool's own newer build, if any.</summary>
         void CheckLatest()
         {
-#if UCU_LINUX
-            _latestProblem = MacLines.NotHere(Lines.Current) ?? "There is no Linux release yet: it comes with the Unity 7 release.";   // nothing is asked online
-            QueueHome();
-            return;
-#endif
+            if (MacLines.NotHere(Lines.Current) is string notHere) { _latestProblem = notHere; QueueHome(); return; }   // nothing is asked online
             _homeUpdate.IsEnabled = false;
             int line = _lineId;
             Show(_homeLatest, "Looking for the newest release...", Plain);
@@ -507,10 +511,10 @@ namespace ReleaseGate
         }
 
 #if UCU_LINUX
-        /// <summary>Play on Linux: the install's own BattleTech player, started by the shell with its output in the play log. Phase A ships no player, so a missing one is said plainly.</summary>
+        /// <summary>Play on Linux: the install's own BattleTech player, with mods when they are on, started by the shell with its output in the play log.</summary>
         async Task PlayLinux(string dest)
         {
-            if (!File.Exists(Path.Combine(dest, "BattleTech"))) { Show(_homeStatus, "This install has no Linux player yet: it comes with the Unity 7 release.", Bad); return; }
+            if (!MacMods.Native(dest)) { Show(_homeStatus, "This is the Windows version. Start it with its own launcher, under Proton.", Bad); return; }
             Process p;
             try { p = MacLauncher.StartGame(dest, _settings) ?? throw new InvalidOperationException("no process was started."); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException || e is UnauthorizedAccessException)
@@ -860,11 +864,10 @@ namespace ReleaseGate
             _loading = false;
             if (!installed) Show(_modsNote, "Install UCU first; the choice here is then applied to it. Until then it is the install steps' setting.", Plain);
 #if UCU_LINUX
-            else Show(_modsNote, PackLinker.Problem(dest) == null ? "A Windows install run under Proton: linking a mod pack below sets up mod support." : "Mod support on Linux comes with the Unity 7 release.", Plain);
-#else
-            else if (!hasSupport) Show(_modsNote, "This release has no macOS mod loader in its ModSupport folder, so mod support can't be turned on here.", Bad);
-            else Show(_modsNote, "Takes effect the next time the game starts.", Plain);
+            else if (!MacMods.Native(dest)) Show(_modsNote, "A Windows install run under Proton: linking a mod pack below sets up mod support.", Plain);
 #endif
+            else if (!hasSupport) Show(_modsNote, "This release has no mod loader for this system in its ModSupport folder, so mod support can't be turned on here.", Bad);
+            else Show(_modsNote, "Takes effect the next time the game starts.", Plain);
             RefreshPack();
             bool canSaves = installed && hasSupport && Installer.ModsWanted(dest) && !_busy;
             _combatSaves.IsEnabled = canSaves;
@@ -885,11 +888,7 @@ namespace ReleaseGate
                 return;
             }
             string m = MacMods.Apply(dest, _modsOn.IsChecked == true);
-#if UCU_LINUX
-            Show(_modsNote, "Mod support on Linux comes with the Unity 7 release.", Bad);
-#else
-            Show(_modsNote, m ?? "This release has no macOS mod loader in its ModSupport folder: update UCU, then try again.", m != null && !m.StartsWith("Mod support couldn't", StringComparison.Ordinal) ? Good : Bad);
-#endif
+            Show(_modsNote, m ?? "This install has no mod loader for this system in its ModSupport folder: update UCU, then try again.", m != null && !m.StartsWith("Mod support couldn't", StringComparison.Ordinal) ? Good : Bad);
             string keep = _modsNote.Text;
             IBrush colour = _modsNote.Foreground;
             RefreshMods();
@@ -1025,9 +1024,10 @@ namespace ReleaseGate
         {
             button.IsEnabled = false;
             Show(_toolsStatus, "Collecting logs...", Plain);
-            string install = CurrentInstall();
+            BugReport.Pick target = BugReport.Choose(new[] { CurrentInstall(), _home, KnownInstall(Lines.Three), KnownInstall(Lines.Two) }, _settings);
+            string from = target.Install == null ? "No UCU install was found, so it holds only the game's own logs." : "Logs are from " + Lines.Name(target.Line) + " in " + target.Install + ".";
             string desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Desktop");
-            Task.Run(() => BugReport.Collect(install, _settings, desktop)).ContinueWith(async t =>
+            Task.Run(() => BugReport.Collect(target, desktop)).ContinueWith(async t =>
             {
                 button.IsEnabled = !_busy;
                 if (t.IsFaulted) { Show(_toolsStatus, "The bug report couldn't be made: " + t.Exception.GetBaseException().Message, Bad); return; }
@@ -1035,10 +1035,10 @@ namespace ReleaseGate
                 bool copied = MacLauncher.Copy(zip);
                 long size = new FileInfo(zip).Length;
                 bool big = size > BugReport.GitHubLimit;
-                Show(_toolsStatus, "Saved " + zip + " (" + Math.Max(1, size >> 10) + " KB)" + (copied ? "; the path is on the clipboard." : ".") +
+                Show(_toolsStatus, "Saved " + zip + " (" + Math.Max(1, size >> 10) + " KB)" + (copied ? "; the path is on the clipboard. " : ". ") + from +
                     (big ? " It is over GitHub's 25 MB attachment limit: share it through a file host instead." : ""), big ? Bad : Good);
                 MacLauncher.Reveal(zip);
-                if (await Ask("Your bug report is on the Desktop:\n" + zip + "\n\nIt holds the game's and your mods' logs, with your home folder's path blanked out." + (copied ? " Its path is on the clipboard." : "") + " Open GitHub to describe the problem and attach the file?"))
+                if (await Ask("Your bug report is on the Desktop:\n" + zip + "\n\n" + from + "\n\nIt holds the game's and your mods' logs, with your home folder's path blanked out." + (copied ? " Its path is on the clipboard." : "") + " Open GitHub to describe the problem and attach the file?"))
                     ReleaseGate.Launcher.Open(ReleaseGate.Launcher.IssuesPage);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }

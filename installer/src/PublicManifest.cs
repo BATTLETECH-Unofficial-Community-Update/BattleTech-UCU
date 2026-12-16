@@ -40,13 +40,23 @@ namespace ReleaseGate
             return Gate.Platform != null && path.Replace('\\', '/').EndsWith("/_CodeSignature/CodeResources", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>A Mach-O executable, library or fat file, by its first four bytes.</summary>
-        public static bool IsMachO(byte[] b, int n)
+#if UCU_LINUX
+        const string PlatformLine = "# platform: linux\n", ExecText = "a Linux ELF executable or library, or a managed assembly (a PE file)";
+#else
+        const string PlatformLine = "# platform: macos\n", ExecText = "a macOS Mach-O executable or library, or a managed assembly (a PE file)";
+#endif
+
+        /// <summary>This platform's own executable or library, by its first four bytes: Mach-O or a fat file on macOS, ELF on Linux.</summary>
+        public static bool IsNativeCode(byte[] b, int n)
         {
             if (n < 4) return false;
             uint be = (uint)(b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]);
+#if UCU_LINUX
+            return be == 0x7F454C46u;
+#else
             return be == 0xFEEDFACEu || be == 0xFEEDFACFu || be == 0xCEFAEDFEu || be == 0xCFFAEDFEu
                 || be == 0xCAFEBABEu || be == 0xCAFEBABFu || be == 0xBEBAFECAu || be == 0xBFBAFECAu;
+#endif
         }
 #else
         public static string FileName { get { return FileNameForUnity7(Gate.U7); } }
@@ -70,14 +80,18 @@ namespace ReleaseGate
         public const string U7MacGogFileName = "ucu-manifest-mac-u7-gog.tsv";
         public static string FileNameForUnity7(bool unity7)
         {
-#if UCU_MAC
+#if UCU_LINUX
+            if (Gate.Platform != null) return LinuxFileName;
+#elif UCU_MAC
             if (Gate.Platform != null) return unity7 ? U7MacFileName : U6MacFileName;
 #endif
             return unity7 ? U7FileName : U6FileName;
         }
         public static string GogFileNameForUnity7(bool unity7)
         {
-#if UCU_MAC
+#if UCU_LINUX
+            if (Gate.Platform != null) return LinuxGogFileName;
+#elif UCU_MAC
             if (Gate.Platform != null) return unity7 ? U7MacGogFileName : U6MacGogFileName;
 #endif
             return unity7 ? U7GogFileName : U6GogFileName;
@@ -113,7 +127,7 @@ namespace ReleaseGate
                     {
                         exec = n >= 2 && buf[0] == (byte)'M' && buf[1] == (byte)'Z';
 #if UCU_MAC
-                        if (Gate.Platform != null) exec = exec || IsMachO(buf, n);   // our managed assemblies are code too, so they are listed as such
+                        if (Gate.Platform != null) exec = exec || IsNativeCode(buf, n);   // our managed assemblies are code too, so they are listed as such
 #endif
                         first = false;
                     }
@@ -146,8 +160,8 @@ namespace ReleaseGate
             var s = new StringBuilder();
             s.Append(Header).Append('\n');
 #if UCU_MAC
-            if (Gate.Platform != null) s.Append("# platform: macos\n");
-            string execText = Gate.Platform != null ? "a macOS Mach-O executable or library, or a managed assembly (a PE file)" : "a Windows executable or DLL";
+            if (Gate.Platform != null) s.Append(PlatformLine);
+            string execText = Gate.Platform != null ? ExecText : "a Windows executable or DLL";
 #endif
             s.Append("# ").Append(list.Count).Append(" files. Columns: path, size, SHA-512, origin (")
              .Append(Retail).Append(" = byte-equal to your own retail file, copied from it at install; ")
@@ -171,7 +185,7 @@ namespace ReleaseGate
             string text = new UTF8Encoding(false).GetString(bytes);
             if (!text.StartsWith(Header + "\n", StringComparison.Ordinal)) throw new InvalidDataException("Not a BattleTech UCU public manifest.");
 #if UCU_MAC
-            if (text.Contains("\n# platform: macos\n") != (Gate.Platform != null)) throw new InvalidDataException("This manifest is for another platform.");
+            if (text.Contains("\n" + PlatformLine) != (Gate.Platform != null)) throw new InvalidDataException("This manifest is for another platform.");
 #endif
             var d = new Dictionary<string, ManifestRow>(StringComparer.OrdinalIgnoreCase);
             foreach (string line in text.Split('\n'))
@@ -238,6 +252,11 @@ namespace ReleaseGate
             @"Editor\Data\PlaybackEngines\MacStandaloneSupport\Variations\macos_arm64_player_nondevelopment_coreclr\UnityPlayer.app\Contents",
             @"Editor\Data\PlaybackEngines\MacStandaloneSupport\Variations\coreclr",
             @"Editor\Data\PlaybackEngines\MacStandaloneSupport\Variations\CoreCLRShared",
+#endif
+#if UCU_LINUX
+            @"Editor\Data\PlaybackEngines\LinuxStandaloneSupport\Variations\linux64_player_nondevelopment_coreclr",
+            @"Editor\Data\PlaybackEngines\LinuxStandaloneSupport\Variations\coreclr",
+            @"Editor\Data\PlaybackEngines\LinuxStandaloneSupport\Variations\CoreCLRShared",
 #endif
         };
 

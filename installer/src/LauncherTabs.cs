@@ -180,6 +180,7 @@ namespace ReleaseGate
             int id = ++_homeId;
             ShowLine();
             _play.Enabled = installed && !_installing && !Linking;
+            if (installed && !_installing) Launcher.DefaultCombatSaves(dest);
             if (!installed)
             {
                 Show(_homeInstall, Lines.Name(Lines.Current) + " isn't installed" + (dest != null && Lines.Fits(dest) ? " in " + dest : "") + " yet. Install sets it up.", SystemColors.ControlText);
@@ -760,9 +761,10 @@ namespace ReleaseGate
         {
             button.Enabled = false;
             Show(_toolsStatus, "Collecting logs...", SystemColors.ControlText);
-            string install = CurrentInstall();
+            BugReport.Pick target = BugReport.Choose(new[] { CurrentInstall(), _home, KnownInstall(Lines.Three), KnownInstall(Lines.Two) }, _settings);
+            string from = target.Install == null ? "No UCU install was found, so it holds only the game's own logs." : "Logs are from " + Lines.Name(target.Line) + " in " + target.Install + ".";
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            Task.Run(() => BugReport.Collect(install, _settings, desktop)).ContinueWith(t =>
+            Task.Run(() => BugReport.Collect(target, desktop)).ContinueWith(t =>
             {
                 if (IsDisposed) return;
                 button.Enabled = true;
@@ -776,10 +778,10 @@ namespace ReleaseGate
                 try { Clipboard.SetText(zip); } catch (System.Runtime.InteropServices.ExternalException) { }
                 long size = new FileInfo(zip).Length;
                 bool big = size > BugReport.GitHubLimit;
-                Show(_toolsStatus, "Saved " + zip + " (" + Math.Max(1, size >> 10) + " KB); the path is on the clipboard." +
+                Show(_toolsStatus, "Saved " + zip + " (" + Math.Max(1, size >> 10) + " KB); the path is on the clipboard. " + from +
                     (big ? " It is over GitHub's 25 MB attachment limit: share it through a file host instead." : ""), big ? Bad : Good);
                 try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + zip + "\""); } catch (System.ComponentModel.Win32Exception) { }
-                if (MessageBox.Show(this, "Your bug report is on the Desktop:\n" + zip + "\n\nIt holds the game's and your mods' logs, with your Windows user folder name blanked out. Its path is on the clipboard. Open GitHub to describe the problem and attach the file?",
+                if (MessageBox.Show(this, "Your bug report is on the Desktop:\n" + zip + "\n\n" + from + "\n\nIt holds the game's and your mods' logs, with your Windows user folder name blanked out. Its path is on the clipboard. Open GitHub to describe the problem and attach the file?",
                         Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                     Launcher.Open(Launcher.IssuesPage);
             }, TaskScheduler.FromCurrentSynchronizationContext());

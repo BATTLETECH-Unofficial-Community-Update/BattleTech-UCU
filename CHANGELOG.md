@@ -1,6 +1,34 @@
 # Changelog
 
-The most recent public release is [3.0.1-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.1-1B).
+The latest release is [3.0.2-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.2-1B).
+
+## 3.0.2-1B (BTUCU 3.0.2 Beta 1)
+
+The remaining visual issues reported from our 3.0 release, along with some ModTek-UCU updates, and two long-standing retail bugs with the Griffin and the Thunderbolt.
+
+Note that this release was built prior to the BTAU 21.0 update. 3.0.3 will include a pass for BTAU 21.0 compatibility!
+
+- [Mod Adapter] **BTA and BEX salvage pays out again.** Missions where you destroyed an enemy vehicle could end with no salvage at all. ([issue #103](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/103))
+- [Mod Adapter] **BTA no longer sometimes freezes while starting.** The game could hang as it loaded mods, with BTA and other packs that include IRBTModUtils.
+- [UCU Bugfix] **Settings tabs always show their names.** Controls, Video, Audio and, with mods, Mods Settings no longer sometimes appear as blank buttons the first time you open Settings.
+- [Retail Bugfix] **The Griffin now shows your company logo,** on its left torso and left shoulder. ([issue #99](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/99))
+- [Retail Bugfix] **The Thunderbolt now shows its left torso lasers in the Mech Bay.** Blank covers no longer sit over them. ([issue #98](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/98))
+- [UCU Bugfix] **Argo crew hair and eyes.** Crew hair no longer turns frosted in the colour of the planet outside, and eyes no longer turn white or take on the wrong colour. ([issue #100](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/100))
+- [UCU Bugfix] **Frozen lakes look like retail's ice again,** instead of one texture stretched across the whole lake.
+- [UCU Bugfix] **Ground decals follow the slope under them,** so sloped rock under a decal is no longer lit as if it were flat.
+- [UCU Bugfix] **BTA Arrow IV explosions draw properly.** They came out as a white and magenta blob, and now show the flash, fireball and dark smoke. ([issue #101](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/101))
+- [New Feature] **Grunge and scanlines are back** over the ship and battle interface, as in retail. Each has a switch on the Advanced video tab, on by default, and both need High Quality UI.
+- [UI] **Every video option has a short tooltip** in non-technical speak.
+- [Mod Support] **Mods can give the player a vehicle** that you select, move and fire like a 'Mech. Hover units from mods ride on the surface of water.
+- [Mod Support] **Hooks for weapon and munitions mods.** Weapon modes, ammo and traits can change what a weapon does, and mods can add terrain overlays, interception and damage from outside a weapon attack. They do nothing unless a mod uses them.
+- [Mod Adapter] **Mods that change a vehicle's jump distance work again.**
+- [Mod Adapter] **Units that ignore terrain, such as some mod VTOLs,** can no longer move off the edge of the map.
+- [Mod Adapter] **Saves no longer break in long BTA and BEX sessions.** After about 30 saves without restarting, autosaves included, new saves could be written wrong and go missing from the load list. 
+- [Launcher] **Combat Saves** are now enabled by default for modpacks that disable them.
+- [Launcher] **Linux and macOS:** typing or browsing to your BATTLETECH folder now fills in "Install to", so the Install button works.
+- [Launcher] **Linux:** `ucu` opens on Home once UCU is installed. If only the Windows (Proton) version of BATTLETECH is installed, it says so and explains how to get the Linux version.
+- [Launcher] **Collect bug report** now zips the logs of the install the game last ran from, whichever one the window shows. On Linux it includes `Player.log`.
+- [Launcher] **Linux:** UCU now installs from the GOG version of BATTLETECH as well as Steam.
 
 ## 3.0.1-1B (BTUCU 3.0.1 Beta 1)
 
@@ -31,7 +59,7 @@ The BTUCU team is pleased to announce the first beta release of Harebrained Stud
 - Replacing the Mono runtime with CoreCLR -- the single lever with the largest anticipated performance increase of any change we could make.
 - Replacing Unity's deprecated Built-in Rendering Pipeline (BiRP) with the Scriptable Render Pipeline, which leverages a greater selection of graphics settings and may improve the quality and performance of the game's visuals.
 
-[3.0.0-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-1B) is a public beta (a GitHub pre-release) for anyone who owns the game, through Steam, GOG or an access code.
+[3.0.0-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.0-1B) is a public beta for anyone who owns the game, through Steam, GOG or an access code.
 
 ### Saves
 

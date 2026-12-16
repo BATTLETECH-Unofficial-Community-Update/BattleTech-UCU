@@ -14,7 +14,6 @@ Retail release (Steam or GOG) is required to run UCU.
 - [Disclaimers](#disclaimers)
 - [Support and Contact](#support-and-contact)
 - [Current Release](#current-release)
-- [Known Issues](#known-issues)
 - [Mission and Scope](#mission-and-scope)
 - [Linux and MacOS](#linux-and-macos)
 - [Headline Features and Bugfixes](#headline-features-and-bugfixes)
@@ -68,19 +67,15 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 ## Current Release
 
 <!-- release-version -->
-**Version [3.0.1-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.1-1B)** (UCU 3.0.1 Beta 1), a public beta for anyone who owns the game, through Steam, GOG or an access code. This is the current release. ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
+**Version [3.0.2-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.2-1B)** (UCU 3.0.2 Beta 1), a public beta for anyone who owns the game, through Steam, GOG or an access code. This is the latest release. ([Release Notes](CHANGELOG.md)). Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
 
-- **2**: Major release: 2.0 was our first release with Unity 6 feature parity with retail and its DLC along with bugfixes, optimizations, and the multiplayer changes below. 3.0 is our currently supported, Unity7/CoreCLR release.
-- **4**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
-- **7**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
-- **5B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 5' in this example)
+- **3**: Major release. The 3 series runs on Unity 7 and CoreCLR.
+- **0**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
+- **2**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
+- **1B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 1' in this example)
 <!-- /release-version -->
 
-UCU is committed to **zero breaking changes**, meaning that a save from the retail release or 2.x should continue to load in 3.x.
-
-## Known Issues
-
-Known issues with 3.x will go here!
+UCU is committed to **zero breaking changes**, meaning that a save from the retail release or an earlier UCU release should continue to load in the latest release.
 
 ## Mission and Scope
 
@@ -92,7 +87,7 @@ We are not game designers and we are not here to impose our vision upon BATTLETE
 
 Linux (Proton) is supported via Proton and a native Linux build with Vulkan support.
 
-The MacOS build supports ARM64/Apple Silicon. Rosetta is deprecated and Apple Intel users must use the last 2.x release.
+The MacOS build supports ARM64/Apple Silicon. Intel Macs aren't supported.
 
 ### Mods on Apple silicon (arm64)
 
@@ -101,11 +96,11 @@ Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.c
 ## Headline Features and Bugfixes
 
 - **Campaign/Career multiplayer.** Career and campaign mode support the host inviting up to three other players and assigning permissions for each guest (mech bay, store, hiring, barracks, etc). Everyone sees the Argo, and each player controls the 'Mechs assigned to them. On a mission with fewer 'Mechs than players, anyone not assigned to a 'mech is an observer. 
-- **Native Mac arm64 & Metal shader support and Vulkan support for Linux and Windows**. (native Linux & Vulkan support in the 3.x Unity 7 release)
-- **Faster loading and turn processing.** Saves load between 25 and 50 percent faster on Unity 6 and up to 70% faster on Unity 7 for some actions. AI thinking time is improved.
+- **Native Mac arm64 & Metal shader support and Vulkan support for Linux and Windows**.
+- **Faster loading and turn processing.** Loading is up to 70% faster for some actions. AI thinking time is improved.
 - **Mech Painter.** MW5-style individual mech painting right from your mech bay.
 - **Retail bugs fixed.** Mechs spawning on non-routable tiles, loud Battlearmor sounds on modpacks, multiplayer deadlocks, mortar strikes that lost their targets or fired twice on other players' screens, and more.
-- **Modpack Compatibility Adapters.** UCU supports ModTek and adapts existing mods to Unity 6/6 and co-op MP support on-the-fly.BTA, BEX:T, Hyades Rim, and xAI are supported (RogueTech is incompatible)
+- **Modpack Compatibility Adapters.** UCU supports ModTek and adapts existing mods to Unity 7 and co-op MP support on-the-fly. BTA, BEX:T, Hyades Rim, and xAI are supported (RogueTech is incompatible)
 - **Direct3D 12 with multicore rendering.** The launcher starts the game on Direct3D 12 with multi-core rendering by default, spreading the rendering work across several CPU cores.
 - **Actual To-Hit Numbers.** The retail game shifts the real to-hit chance away from 50% without changing the number you see. UCU adds an option to remove the retail 'weighting' so that what you see is what you get.
 - **In-Game Quality of Life Options.** Skip travel animations, speed up intra-system travel. 

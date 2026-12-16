@@ -2,6 +2,13 @@
 
 The latest release is [3.0.2-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.2-1B).
 
+## 3.0.3-1B (BTUCU 3.0.3 Beta 1) - 'When [no more] Doves Cry' Release
+
+A compatibility update to accommodate [Battletech Advanced Universe](bta3062.com/) (BTAU) and all its dropship goodness.
+
+- [UCU Bugfix] **BTAU 21.0 careers start normally.** Starting a new career with custom dropships no longer stalls on the spinning planet before character creation.
+- [UCU Bugfix] **No more quirk clash with MechAffinity.** UCU's built-in quirk definitions no longer collide with MechAffinity's pilot quirks when loading BTAU 21.0 and other modpacks that include MechAffinity.
+
 ## 3.0.2-1B (BTUCU 3.0.2 Beta 1)
 
 The remaining visual issues reported from our 3.0 release, along with some ModTek-UCU updates, and two long-standing retail bugs with the Griffin and the Thunderbolt.

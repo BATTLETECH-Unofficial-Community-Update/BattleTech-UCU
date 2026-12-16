@@ -609,7 +609,7 @@ namespace ReleaseGate
             string vaultName = Gate.VaultNameFor(u7);
             string manifestName = PublicManifest.FileNameForUnity7(u7);
             string gogManifestName = PublicManifest.GogFileNameForUnity7(u7);
-            string setupName = u7 ? "BattleTechUCUSetup-u7.exe" : "BattleTechUCUSetup.exe";
+            string setupName = u7 ? "BattleTechUCUSetup-u7.exe" : "BattleTechUCUSetup.exe";   // the build beside this tool; a package holds either as BattleTechUCUSetup.exe
             string vault = Path.Combine(output, vaultName);
             byte[] share = lk == null ? null : Gate.Share(masterSecret, lk.ReleaseId);
             Gate.WriteVault(vault, key, slots, entries.ToList(), lk, share, stores);
@@ -634,7 +634,7 @@ namespace ReleaseGate
             if (setup != null)
             {
 #endif
-            File.Copy(setup, Path.Combine(output, setupName));
+            File.Copy(setup, Path.Combine(output, "BattleTechUCUSetup.exe"));
 #if UCU_MAC
             }
 #endif

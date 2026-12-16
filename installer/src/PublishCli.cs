@@ -232,12 +232,13 @@ namespace ReleaseGate
             if (!File.Exists(setup)) throw new IOException("No installer at " + setup);
             if (!File.Exists(verify)) throw new IOException("No verify script at " + verify);
             bool u7 = Gate.IsU7Package(package);
-            string setupName = Remote.InstallerNameFor(u7);
+            string setupName = Remote.InstallerName;
             string vaultName = Gate.VaultNameFor(u7);
             string manifestName = PublicManifest.FileNameForUnity7(u7);
             string gogManifestName = PublicManifest.GogFileNameForUnity7(u7);
             Directory.CreateDirectory(outDir);
             File.Copy(setup, Path.Combine(outDir, setupName));
+            if (u7) File.Copy(setup, Path.Combine(outDir, Remote.U7BuildName));
             File.Copy(Path.Combine(package, vaultName), Path.Combine(outDir, vaultName));
             foreach (string m in new[] { manifestName, gogManifestName })
                 if (File.Exists(Path.Combine(package, m))) File.Copy(Path.Combine(package, m), Path.Combine(outDir, m));
@@ -341,7 +342,7 @@ namespace ReleaseGate
                 : new[] { MacToolArm64, MacToolX64, SetupAppArm64, SetupAppX64, MacManifestName, MacGogManifestName };
             return files.Where(f => (mac
                 ? macNames
-                : new[] { Remote.InstallerNameFor(u7), PublicManifest.FileNameForUnity7(u7), PublicManifest.GogFileNameForUnity7(u7), ManagerForm.VerifyScript })
+                : new[] { Remote.InstallerName, PublicManifest.FileNameForUnity7(u7), PublicManifest.GogFileNameForUnity7(u7), ManagerForm.VerifyScript })
                 .Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)).ToList();
         }
 
@@ -476,7 +477,7 @@ namespace ReleaseGate
             var exeOnly = MainAssets(files, mac, u7);
             var dataFiles = DataAssets(files, mac);
             if (mac) RequireMacAssets(files, u7);
-            string setupName = Remote.InstallerNameFor(u7);
+            string setupName = Remote.InstallerName;
             string manifestName = mac ? (u7 ? MacU7ManifestName : MacManifestName) : PublicManifest.FileNameForUnity7(u7);
             string gogManifestName = mac ? (u7 ? MacU7GogManifestName : MacGogManifestName) : PublicManifest.GogFileNameForUnity7(u7);
             string manifestFile = Path.Combine(assets, manifestName);
@@ -516,6 +517,8 @@ namespace ReleaseGate
                 if (!main.HasAttestation(setupSha))
                     throw new IOException("The installer in the assets folder (SHA-256 " + setupSha + ") has no build attestation in " + mainName + ". Nothing was uploaded.");
                 log("Installer SHA-256 " + setupSha + " is attested by " + mainName + "'s CI.");
+                string unsigned = Signing.Problem(setupFile, Signing.Publisher);
+                if (unsigned != null) throw new IOException("The installer in the assets folder can't be released: " + unsigned + ". Use the signed-installer artifact of the Installer workflow. Nothing was uploaded.");
             }
             var sent = progress ?? new long[1];
             Action<string> current = onFile ?? (fn => { });

@@ -135,10 +135,10 @@ jobs:
       - name: Download, check and zip the launcher
         run: |
           echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern BattleTechUCUSetup-u7.exe
-          gh attestation verify BattleTechUCUSetup-u7.exe --repo "$GITHUB_REPOSITORY"
-          sha256sum BattleTechUCUSetup-u7.exe
-          zip BattleTechUCUSetup-u7.zip BattleTechUCUSetup-u7.exe
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern BattleTechUCUSetup.exe
+          gh attestation verify BattleTechUCUSetup.exe --repo "$GITHUB_REPOSITORY"
+          sha256sum BattleTechUCUSetup.exe
+          zip BattleTechUCUSetup.zip BattleTechUCUSetup.exe
 
       - name: Upload the 3.x launcher
         if: ${{ inputs.dry_run != true }}
@@ -146,7 +146,7 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
           file_id: "8497590"   # "BattleTechUCUSetup"
-          filename: BattleTechUCUSetup-u7.zip
+          filename: BattleTechUCUSetup.zip
           version: ${{ env.VERSION }}
           display_name: BattleTechUCUSetup
           description: Windows BTUCU Installer for the 3.x public beta. It also manages 2.x installs.

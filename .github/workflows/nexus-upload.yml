@@ -1,13 +1,11 @@
 # Pushes a published release's installers to the UCU page on Nexus Mods (https://www.nexusmods.com/battletech/mods/794) as new
 # versions of the two files already on it. Nexus hosts only the installers: the encrypted package stays on GitHub
 # (Nexus staff agreed to that bound, Sam, 2026-12-01). Prereleases are skipped.
-# Source of truth: tools/release-gate/ci/nexus-upload.yml in the development repository, published as
-# .github/workflows/nexus-upload.yml (public-docs.tsv, standing set). The repository secret NEXUSMODS_API_KEY is a Nexus
+# The repository secret NEXUSMODS_API_KEY is a Nexus
 # API key of an account on the mod page's team. Run it by hand (Actions > Run workflow) with dry_run on to see the zips
-# it would upload; the Nexus steps are skipped then. Mac assets uploaded after the release was published are not seen by
-# the automatic run: run it by hand with mac_only on, which leaves the Windows file alone.
-# The page's Windows file is the 3.x launcher, which also manages 2.x installs: run this by hand with a 3.x tag to update it.
-# A 2.x release updates only the Mac file and the changelog.
+# it would upload; the Nexus steps are skipped then.
+# The page's Windows and Mac files are the 3.x launchers: run this by hand with a 3.x tag to update them (mac_only and
+# windows_only pick one). A 2.x release posts only its changelog.
 name: Upload to Nexus Mods
 
 on:
@@ -26,8 +24,8 @@ on:
         description: Upload only the macOS file
         type: boolean
         default: false
-      changelog_only:
-        description: Post only the changelog, no files
+      windows_only:
+        description: Upload only the Windows file
         type: boolean
         default: false
 
@@ -41,34 +39,8 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
-      WINDOWS_FILE: "8497590"   # "BattleTechUCUSetup"
-      MAC_FILE: "8497620"       # "MacOS Installers (Intel and arm64)."
     steps:
-      - name: Download and zip the installers
-        run: |
-          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern BattleTechUCUSetup.exe
-          zip BattleTechUCUSetup.zip BattleTechUCUSetup.exe
-          # The Mac download is the notarized setup app, one zip per CPU, each holding an app of the same name: unpack them
-          # side by side (a zip of zips is quarantined). A release without them leaves the Mac file on Nexus as it is.
-          if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'ucu-setup-macos-*.zip'; then
-            mkdir mac   # unzip -d creates only the last folder of its path
-            unzip -q ucu-setup-macos-arm64.zip -d mac/apple-silicon
-            unzip -q ucu-setup-macos-intel.zip -d mac/intel
-            (cd mac && zip -qry ../BattleTechUCU-macOS.zip apple-silicon intel)
-            echo "MAC=true" >> "$GITHUB_ENV"
-          fi
-          for z in BattleTech*.zip; do unzip -Z "$z"; done
-
-      # A wrong key or file ID stops the run before anything is uploaded. The list is where the file IDs come from.
-      - name: Check the key and the file IDs
-        env:
-          NEXUS_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
-        run: |
-          nexus() { curl -sS --fail-with-body -H "apikey: $NEXUS_KEY" "https://api.nexusmods.com/v3/$1"; echo; }
-          nexus mods/10256381903642/files   # mod 794
-          nexus "mod-files/$WINDOWS_FILE"
-          nexus "mod-files/$MAC_FILE"
+      - run: echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
 
       # One entry per line, as plain text: the link to the full history, then the release's change bullets (the one list
       # for every OS, so the macOS section and any known issues are left out).
@@ -94,22 +66,8 @@ jobs:
           PY
           if [ -f changelog.txt ]; then cat changelog.txt; echo; fi
 
-      # Pinned by commit: the action is a beta that receives the API key.
-      - name: Upload the macOS installers
-        if: ${{ inputs.dry_run != true && inputs.changelog_only != true && env.MAC == 'true' }}
-        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
-        with:
-          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
-          file_id: ${{ env.MAC_FILE }}
-          filename: BattleTechUCU-macOS.zip
-          version: ${{ env.VERSION }}
-          display_name: MacOS Installers (Intel and arm64).
-          description: BattleTech UCU Setup app. Open the folder for your Mac, apple-silicon or intel.
-          archive_existing_version: true
-          allow_mod_manager_download: false
-
       # Posting only appends, so a version whose files already show a changelog is left alone. Nexus shows a changelog
-      # only through a version's files: a version with none (changelog_only for one never uploaded) is posted every run.
+      # only through a version's files: a version with none is posted every run.
       - name: Post the changelog
         if: ${{ inputs.dry_run != true }}
         env:
@@ -125,23 +83,27 @@ jobs:
             curl -sS --fail-with-body -X POST https://api.nexusmods.com/v3/mods/10256381903642/changelogs \
               -H "apikey: $NEXUS_KEY" -H 'Content-Type: application/json' -d @-
 
-  windows-3x:
+  launchers-3x:
     if: github.event_name == 'workflow_dispatch' && startsWith(inputs.tag, 'v3.')
     runs-on: ubuntu-latest
     env:
       TAG: ${{ inputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Download, check and zip the launcher
+      - name: Download, check and zip the launchers
         run: |
           echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          # The notarized Mac setup app's own zip, unchanged: a zip of zips is quarantined.
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern ucu-setup-macos-arm64-u7.zip
+          sha256sum ucu-setup-macos-arm64-u7.zip
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern BattleTechUCUSetup.exe
           gh attestation verify BattleTechUCUSetup.exe --repo "$GITHUB_REPOSITORY"
           sha256sum BattleTechUCUSetup.exe
           zip BattleTechUCUSetup.zip BattleTechUCUSetup.exe
 
+      # Pinned by commit: the action is a beta that receives the API key.
       - name: Upload the 3.x launcher
-        if: ${{ inputs.dry_run != true }}
+        if: ${{ inputs.dry_run != true && inputs.mac_only != true }}
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
@@ -152,3 +114,16 @@ jobs:
           description: Windows BTUCU Installer for the 3.x public beta. It also manages 2.x installs.
           archive_existing_version: true
           update_mod_version: true
+
+      - name: Upload the macOS 3.x launcher
+        if: ${{ inputs.dry_run != true && inputs.windows_only != true }}
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: "8497620"   # the Mac file
+          filename: ucu-setup-macos-arm64-u7.zip
+          version: ${{ env.VERSION }}
+          display_name: MacOS Installer (Apple silicon)
+          description: macOS BTUCU Installer for the 3.x public beta. Apple silicon, macOS 14 or later.
+          archive_existing_version: true
+          allow_mod_manager_download: false

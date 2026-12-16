@@ -1,0 +1,36 @@
+# Asks for a log when a new bug report has none attached and its launcher box is not ticked. Issue forms cannot make
+# one field depend on another, so this runs after the issue is opened. Screenshots (user-attachments/assets) don't count.
+name: Ask for a log
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  ask:
+    if: >-
+      contains(github.event.issue.labels.*.name, 'bug') &&
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          # An attached file or a file-host link.
+          if grep -qiE 'user-attachments/files/|github\.com/[^ )]+/files/[0-9]+/|drive\.google\.com|dropbox\.com|1drv\.ms|onedrive\.live\.com|mediafire\.com|mega\.nz|pastebin\.com|gist\.github\.com' <<<"$BODY"; then exit 0; fi
+          # The launcher box is ticked.
+          if grep -qiE '^- \[x\] This is a problem with the launcher' <<<"$BODY"; then exit 0; fi
+          gh issue comment "$ISSUE" --body-file - <<'MSG'
+          Thanks for the report. There's no Player.log or bug report zip attached. Which of these fits?
+
+          - **The problem is with the launcher itself.** Reply to say so; no Player.log is needed.
+          - **The problem is in the game.** In the launcher, open the **Tools** tab, click **Collect bug report**, and drag the zip from your Desktop into a comment here.
+
+          _This is an automatic message._
+          MSG

@@ -1,6 +1,22 @@
 # Changelog
 
-The latest release is [3.0.3-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.3-1B).
+The latest release is [3.0.4-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.4-1B).
+
+## 3.0.4-1B (BTUCU 3.0.4 Beta 1)
+
+A maintenance and bugfix release addressing some D3D12 visual issues and MacOS mod loading.
+
+- [UCU Bugfix] **The campaign tutorial no longer gets stuck after your first move.** The prompt to fire never appeared. One story mission and three Restoration missions also played the wrong dialogue. ([issue #106](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/106))
+- [Mod Adapter] **Linux: BattleTech Advanced no longer crashes as its mods finish loading.** The Linux and Mac versions were missing four .NET files that the Windows version already had. ([issue #107](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/107))
+- [Mod Adapter] **Mac: the game starts with mods turned on.** It stopped on a black screen before the main menu. ([issue #105](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/105))
+- [UCU Bugfix] **Windows: UCU no longer crashes at launch because of another program's SQLite,** such as the one the AWS command line tools install. ([issue #104](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/104))
+- [UCU Bugfix] **Customize Company and the Mech Painter no longer slow the game down.** With Direct3D 12, opening either one left every screen on the ship at a low frame rate afterwards.
+- [UCU Bugfix] **See-through crew hair keeps its color.** The outer layer of some crew members' hair could still take on the light of a star from an earlier scene. ([issue #100](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/100))
+- [UCU Bugfix] **Rocks and city tree shadows fade when their level of detail changes,** as in retail, instead of switching in one step.
+- [Enhancement] **Distant rocks keep their shadows** on High and Ultra shadow quality.
+- [Enhancement] **The Mech Painter can paint 'Mechs that are being refitted, repaired or readied.**
+- [Removed] **COMBAT RT GI is gone from the video settings.** It cut the frame rate by up to half, made city maps darker at night and drew dashed lines on the ground near the camera. Ray traced shadows and reflections are unchanged.
+- [Mod Support] **Mods can override more of a unit's behavior.** A mod's own unit class can now override 41 more members of `Mech`, `Vehicle` and `Turret`, such as armor, location damage, heat and stability, without Harmony. Nothing changes for units that don't use it.
 
 ## 3.0.3-1B (BTUCU 3.0.3 Beta 1) - 'When [no more] Doves Cry' Release
 

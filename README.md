@@ -30,6 +30,8 @@ Retail release (Steam or GOG) is required to run UCU.
 
 ## What Our Users Say
 
+"This has to be in the top 3 best things I ever found on reddit. Thank you OP for making this game fun again!" -- /u/Mogymog
+
 "UCU that is so incredibly awesome ... seems to work flawlessly with BEX... The game is most crisp, *vastly* more fluid than the OG, and everything is snappier, quicker, more responsive."  -- iomega86
 
 "Just wanted to say thanks for making this! Been using it the past two days on stream and have noticed the improvements!" -- [No Guts No Galaxy](https://www.twitch.tv/ngngtv)

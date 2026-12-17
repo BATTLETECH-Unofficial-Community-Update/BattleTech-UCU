@@ -223,6 +223,7 @@ BTUCU is entirely volunteer-driven.
 * [InternetDadCo](https://github.com/InternetDadCo), project lead and founder
 * [Wyaeld](https://github.com/wyaeld), project developer
 * [gkirkpatrick](https://github.com/gkirkpatrick), project developer
+* [Blacknova](mattacma-cloud), project developer and content creator
 * [drewpi](https://github.com/drewpi), project advisor, content creator
 
 ## Credits

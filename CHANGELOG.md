@@ -1,6 +1,22 @@
 # Changelog
 
-The latest release is [3.0.4-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.4-1B).
+The latest release is [3.0.5-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.5-1B).
+
+## 3.0.5-1B (BTUCU 3.0.5 Beta 1)
+
+A maintenance and bugfix release addressing Unity7 issues on some machines.
+
+- [UCU Bugfix] **Global Illumination is off without full hardware ray tracing** as 'because it can' does not always mean 'it should.' This affects GPUs that are primarily D3D11 cards which have some (but not always full) D3D12 support. The setting is greyed out. ([issue #109](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/109))
+- [UCU Bugfix] **Mac: the Music and Master volume sliders work on music that is already playing.** A saved music volume now also applies to music that starts very early. ([issue #110](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/110))
+- [UCU Bugfix] **Mac: a shader for lit particle effects that failed to compile is fixed.** ([issue #111](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/111))
+- [UCU Bugfix] **V-Sync and the frame cap stay in place while data loads in menus or combat,** and now drop only behind a loading screen. Their switching is a possible cause of screen flicker on G-Sync and FreeSync displays. ([issue #113](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/113))
+- [UCU Bugfix] **Clouds dim the sun again.** Overcast and rainy missions no longer draw blown-out white ground. ([issue #115](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/115))
+- [UCU Bugfix] **Linux and macOS: pilot and mod voice lines now play.** Some gave only radio static or nothing at all, and only the first of a modpack's sound banks loaded. ([issue #116](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/116))
+- [UCU Bugfix] **Rocks and buildings blend into snow and ground again,** and rock surfaces show their full relief, as in the original game.
+- [Retail Bugfix] **Saves keep a travel contract's details when a mod has changed the contract.** Losing them could leave a save that wouldn't load. Saves already damaged this way can load again. ([issue #114](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/114))
+- [Mod Adapter] **Mac: BT Advanced Core loads in BTA and BTAU.** One of its mods was marked for Intel processors and failed to load, which turned off BT Advanced Core and every mod that needs it. ([issue #108](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/108))
+- [Mod Adapter] **Attack Improvement Mod logs hits on buildings again.** ([issue #108](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/108))
+- [Enhancement] **macOS now sees UCU as a game,** so Game Mode can turn on when you play in full screen.
 
 ## 3.0.4-1B (BTUCU 3.0.4 Beta 1)
 

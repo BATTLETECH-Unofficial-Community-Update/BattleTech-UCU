@@ -67,7 +67,7 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 ## Current Release
 
 <!-- release-version -->
-**Version [3.0.4-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.4-1B)** (UCU 3.0.4 Beta 1), available to anyone who owns a retail copy through Steam or GOG. See ([Release Notes](CHANGELOG.md)) for details. Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
+**Version [3.0.5-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.5-1B)** (UCU 3.0.5 Beta 1), available to anyone who owns a retail copy through Steam or GOG. See ([Release Notes](CHANGELOG.md)) for details. Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
 
 - **3**: Major release. The 3 series runs on Unity 7 and CoreCLR.
 - **0**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
@@ -85,7 +85,7 @@ We are not game designers and we are not here to impose our vision upon BATTLETE
 
 ## Linux and MacOS
 
-Linux (Proton) is supported via Proton and a native Linux build with Vulkan support.
+UCU may be run under Linux through a native Linux build with Vulkan support or through the Windows version under Proton.
 
 The MacOS build supports ARM64/Apple Silicon. Intel Macs aren't supported.
 
@@ -151,6 +151,11 @@ Good to know:
 - **After a modpack update**, UCU detects updates after they're made. If the pack added or removed a mod, run Link mods again. For linked installs, add mods to your modpack folder -- only add them to UCU if you copied rather than linked the modpack.
 - **Back to unmodded UCU:** Use the un-link button on our launcher.
 - **Mods didn't load?** Use the launcher option to report a bug and collect logs, and send them to issues.btucu.org. 
+- **Windows version under Proton:** the *Mods* tab doesn't link packs yet. Close the game and the launcher, run the command below in a Linux terminal with your UCU and BTA folders, and add `WINEDLLOVERRIDES="winhttp=n,b" %command%` to the launch options of the Steam entry that starts the game. The optional Mech Painter step is in [issue #118](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/118).
+
+  ```bash
+  bash "<UCU>/ModSupport/link-mods.sh" --ucu "<UCU>" --bta "<BTA>"
+  ```
 
 ### BTAU on Apple silicon (native ARM64 setup)
 

@@ -14,7 +14,7 @@ body:
     attributes:
       label: Version
       description: The version line on the title screen.
-      placeholder: 3.0.4-1B (Unofficial Community Update)
+      placeholder: 3.0.5-1B (Unofficial Community Update)
     validations:
       required: true
   - type: dropdown

@@ -5,7 +5,7 @@
 # API key of an account on the mod page's team. Run it by hand (Actions > Run workflow) with dry_run on to see the zips
 # it would upload; the Nexus steps are skipped then.
 # The page's Windows and Mac files are the 3.x launchers: run this by hand with a 3.x tag to update them (mac_only and
-# windows_only pick one). A 2.x release posts only its changelog.
+# windows_only pick one). The Windows file is left alone while its exe is unchanged. A 2.x release posts only its changelog.
 name: Upload to Nexus Mods
 
 on:
@@ -25,7 +25,7 @@ on:
         type: boolean
         default: false
       windows_only:
-        description: Upload only the Windows file
+        description: Upload only the Windows file, even if its exe is unchanged
         type: boolean
         default: false
 
@@ -101,9 +101,28 @@ jobs:
           sha256sum BattleTechUCUSetup.exe
           zip BattleTechUCUSetup.zip BattleTechUCUSetup.exe
 
+      # Nexus reviews every upload of an .exe again, and each upload archives the file before it, so an exe Nexus already
+      # holds isn't sent again (a launcher from an older release offers itself the newer one). The page's Windows file
+      # names the release it came from. windows_only uploads it regardless.
+      - name: Skip the Windows file when Nexus already has this exe
+        if: ${{ inputs.mac_only != true && inputs.windows_only != true }}
+        run: |
+          set -o pipefail
+          held=$(curl -sS --fail-with-body https://api.nexusmods.com/v2/graphql -H 'Content-Type: application/json' \
+            -d '{"query":"{ modFiles(modId: 794, gameId: 2388) { name version category date } }"}' |
+            jq -r '[.data.modFiles[] | select(.name == "BattleTechUCUSetup" and .category == "MAIN")] | sort_by(.date) | last | .version // empty')
+          [ -n "$held" ] || exit 0
+          # A release that is gone or has no digest leaves this empty, and the file is uploaded.
+          digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$held" \
+            --jq '.assets[] | select(.name == "BattleTechUCUSetup.exe") | .digest') || digest=
+          if [ "$digest" = "sha256:$(sha256sum BattleTechUCUSetup.exe | cut -d' ' -f1)" ]; then
+            echo "WINDOWS_UNCHANGED=true" >> "$GITHUB_ENV"
+            echo "::notice::Nexus already has this exe (from $held); the Windows file is left as it is"
+          fi
+
       # Pinned by commit: the action is a beta that receives the API key.
       - name: Upload the 3.x launcher
-        if: ${{ inputs.dry_run != true && inputs.mac_only != true }}
+        if: ${{ inputs.dry_run != true && inputs.mac_only != true && env.WINDOWS_UNCHANGED != 'true' }}
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
@@ -126,4 +145,5 @@ jobs:
           display_name: MacOS Installer (Apple silicon)
           description: macOS BTUCU Installer for the 3.x public beta. Apple silicon, macOS 14 or later.
           archive_existing_version: true
+          update_mod_version: true   # the page's version still moves when the Windows file is skipped
           allow_mod_manager_download: false

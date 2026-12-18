@@ -2,6 +2,38 @@
 
 The latest release is [3.0.5-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.5-1B).
 
+## 3.1.0-2B (BTUCU 3.1.0 Beta 2)
+
+Co-op parties, dithering and film grain switches, launcher changes, and fixes for problems reported since 3.0.5-1B.
+
+- [Multiplayer] **Co-op: host a party from the main menu.** Go to Campaign or Career > Multiplayer > HOST PARTY and invite friends on Steam or GOG. They wait, and join when you load a campaign or career, which is also when Multiplayer shows the party's address. Based on [mindattic](https://github.com/mindattic/Mods.BattletechUCU.SeamlessCoop)'s SeamlessCoop mod.
+- [Multiplayer] **Co-op: the party stays together.** Invited friends join without approval unless you've kicked or banned them, their permissions carry from save to save, and guests who lose you rejoin by themselves. 
+- [Multiplayer] **Co-op: see what the others are doing in battle.** The action another player is preparing shows under their name, a pulsing ring in their color marks the target, and everyone is told when a player is waiting to join.
+- [Multiplayer] **Co-op: see who is editing a 'Mech or MechWarrior** on the Mech Bay and Barracks cards. A MechWarrior is locked to whoever has their page open, and the host can release the lock.
+- [UCU Bugfix] **Co-op: Mech Lab and joining fixes.** A part in another player's open Mech Lab can't be scrapped, the host's Mech Lab pop-ups show in your language, and joining on the ship no longer replays a finished conversation.
+- [New Feature] **Dithering and film grain switches** on the Advanced video tab. Dithering, on by default, reduces bands in smooth color gradients. Film grain is off by default.
+- [UCU Bugfix] **Ray Traced Shadows work again.** With the option on, the sun cast no shadow, so a low sun made rock edges and crevices glow.
+- [UCU Bugfix] **Crew hair in scenes no longer looks white or frosted.** It matches their portraits again.
+- [UCU Bugfix] **Menu panels and buttons have their original borders again** instead of stretching.
+- [UCU Bugfix] **The glow around bright text and buttons is back aboard the Argo.** The UI Bloom switch controls it.
+- [UCU Bugfix] **Turning Bloom off now works in every scene.** Some scenes kept their glow.
+- [UCU Bugfix] **Moss grows on rocks again** in mossy biomes, as in the original game.
+- [UCU Bugfix] **The Mech Painter's card shows the unit's own tonnage and icon.** It used to read 100 tons.
+- [UCU Bugfix] **Tooltips and panels no longer show long decimals** such as "take 10.000002% less damage".
+- [Retail Bugfix] **Escort missions can finish when an ally spotted the enemy first.** The evac zone never opened, and the escorted lance waited forever. A save already stuck recovers on a move once that enemy lance is destroyed. ([issue #119](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/119))
+- [Retail Bugfix] **Travel contracts changed by a mod start when you arrive,** even after you load a save. Saves that had already lost track of the contract recover. ([issue #114](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/114))
+- [Mod Adapter] **Mod contracts, weapons and events that went missing come back,** such as BTA's "Failed to load Operation Stiletto" on Apple silicon Macs. ModTek 5.0.18 rebuilds its database once, so the first start takes longer. ([issue #120](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/120))
+- [Mod Adapter] **Changes to mod files are noticed in timezones behind UTC,** such as the Americas. You no longer need to delete `Mods/.modtek`.
+- [Launcher] **The launcher now installs only UCU 3.x.** If you have UCU 2.x, it offers to update that folder in place. Intel Macs can still manage an existing 2.x install.
+- [Launcher] **New Graphics API choice: *DirectX 12 without multi-core rendering*.** Worth trying on the *Settings* tab if your screen flickers. Multi-core rendering stays the default. ([issue #113](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/113))
+- [Launcher] **Linux (Proton): the Windows launcher's *Mods* tab now links mod packs,** and Play loads them without extra launch options. ([issue #118](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/118))
+- [Launcher] **Linux: UCU keeps its sound if you switch retail BATTLETECH to Proton.** The launcher warns you if the sound file goes missing. ([issue #117](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/117))
+- [Launcher] **Choosing a mod pack's own `Mods` folder now brings its saves and music too.**
+- [Launcher] **Before linking a mod pack, the launcher asks you to confirm where to get support:** UCU's Discord or issues.btucu.org, not the pack's maintainers.
+- [Launcher] **Mac: the setup app is the only download you need.**
+- [Performance] **Missions prepare faster with large modpacks (e.g. BTA 21.0).** Shaved several more seconds off mission load time.
+- [Enhancement] **UCU now runs on Unity 7 beta 2.**
+
 ## 3.0.5-1B (BTUCU 3.0.5 Beta 1)
 
 A maintenance and bugfix release addressing Unity7 issues on some machines.
@@ -9,7 +41,7 @@ A maintenance and bugfix release addressing Unity7 issues on some machines.
 - [UCU Bugfix] **Global Illumination is off without full hardware ray tracing** as 'because it can' does not always mean 'it should.' This affects GPUs that are primarily D3D11 cards which have some (but not always full) D3D12 support. The setting is greyed out. ([issue #109](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/109))
 - [UCU Bugfix] **Mac: the Music and Master volume sliders work on music that is already playing.** A saved music volume now also applies to music that starts very early. ([issue #110](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/110))
 - [UCU Bugfix] **Mac: a shader for lit particle effects that failed to compile is fixed.** ([issue #111](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/111))
-- [UCU Bugfix] **V-Sync and the frame cap stay in place while data loads in menus or combat,** and now drop only behind a loading screen. Their switching is a possible cause of screen flicker on G-Sync and FreeSync displays. ([issue #113](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/113))
+- [UCU Bugfix] **V-Sync and the frame cap stay in place while data loads in menus or combat,** and now drop only behind a loading screen.
 - [UCU Bugfix] **Clouds dim the sun again.** Overcast and rainy missions no longer draw blown-out white ground. ([issue #115](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/115))
 - [UCU Bugfix] **Linux and macOS: pilot and mod voice lines now play.** Some gave only radio static or nothing at all, and only the first of a modpack's sound banks loaded. ([issue #116](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/116))
 - [UCU Bugfix] **Rocks and buildings blend into snow and ground again,** and rock surfaces show their full relief, as in the original game.

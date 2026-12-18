@@ -36,7 +36,7 @@ Retail release (Steam or GOG) is required to run UCU.
 
 "Just wanted to say thanks for making this! Been using it the past two days on stream and have noticed the improvements!" -- [No Guts No Galaxy](https://www.twitch.tv/ngngtv)
 
-"Just wanted to say this UCU project is absolutely amazing! … It's incredible to see the community bringing BATTLETECH to Unity 6 and adding co-op after all these years. … Really appreciate the work you're putting into this project. Keep it up!" -- Gil
+"Just wanted to say this UCU project is absolutely amazing! … It's incredible to see the community bringing BATTLETECH to Unity [7] and adding co-op after all these years. … Really appreciate the work you're putting into this project. Keep it up!" -- Gil
 
 "You've already delivered an incredible holy grail with the performance uplift." -- sherpa
 

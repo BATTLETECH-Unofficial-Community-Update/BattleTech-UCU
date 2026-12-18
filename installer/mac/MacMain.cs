@@ -58,7 +58,13 @@ namespace ReleaseGate
         {
             // Finder passes -psn_... to an app on older systems; the bundle started with nothing else opens the window.
             string[] real = a.Where(x => !x.StartsWith("-psn_", StringComparison.Ordinal)).ToArray();
-            if (real.Length > 0 && real[0] == "launcher" || real.Length == 0 && MacLauncher.InBundle)
+#if UCU_LINUX
+            // A file manager starts the download with nothing after it: on a desktop that opens the window, without a display it prints the usage.
+            bool alone = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"));
+#else
+            bool alone = MacLauncher.InBundle;
+#endif
+            if (real.Length > 0 && real[0] == "launcher" || real.Length == 0 && alone)
             {
 #if UCU_LINUX
                 Gate.Use(Gate.LinuxPlatform);

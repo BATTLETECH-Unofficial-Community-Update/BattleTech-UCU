@@ -114,8 +114,21 @@ chk "control: no label of the Windows or Mac layout (no .exe, no .app)" "! grep 
 # 6. the rest of the tool's surface
 run "$UCU" mods on --dest "$W/nodest"
 chk "ucu mods on a folder with no install: refused ($CODE), nothing made" "[ $CODE != 0 ] && [ ! -e '$W/nodest' ]"
-run "$UCU"
-chk "ucu with no command: usage, exit 64 ($CODE), check-report named" "[ $CODE = 64 ] && has 'check-report'"
+run env -u DISPLAY "$UCU"
+chk "ucu with no command and no display: usage, exit 64 ($CODE), check-report named" "[ $CODE = 64 ] && has 'check-report'"
+# With a display and no command (a double-click in a file manager) it is the launcher window. Needs Xvfb and xdotool.
+if command -v Xvfb >/dev/null && command -v xdotool >/dev/null; then
+    Xvfb :78 -screen 0 1280x800x24 >/dev/null 2>&1 & X=$!; sleep 2
+    win78() { DISPLAY=:78 xdotool search --name 'UCU\) Launcher' 2>/dev/null | head -1; }
+    chk "control: no launcher window before the tool starts" "[ -z \"\$(win78)\" ]"
+    mkdir -p "$W/home"; HOME="$W/home" DISPLAY=:78 "$UCU" > "$W/logs/gui.txt" 2>&1 < /dev/null & G=$!
+    ID=; for i in $(seq 1 60); do ID=$(win78); [ -n "$ID" ] && break; sleep 0.5; done
+    chk "ucu with no command on a display: the launcher window opens ($ID)" "[ -n '$ID' ]"
+    sleep 2; command -v import >/dev/null && DISPLAY=:78 import -window root "$W/logs/gui.png" 2>/dev/null
+    kill $G 2>/dev/null; wait $G 2>/dev/null; kill $X 2>/dev/null; wait $X 2>/dev/null
+else
+    echo "info: no Xvfb or xdotool: the no-command window check was not run"
+fi
 # install: a package of another platform is refused before the retail files are read for a key and before any server is asked. The package
 # beside the tool is a Mac or Windows vault from mac-synth.ps1 (the optional fixtures folder).
 if [ -n "$FIX" ]; then

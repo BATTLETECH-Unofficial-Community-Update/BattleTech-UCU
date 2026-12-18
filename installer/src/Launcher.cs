@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Web.Script.Serialization;
 
@@ -16,7 +17,7 @@ namespace ReleaseGate
     /// <summary>The launcher's own settings, per Windows user: %APPDATA%\BattleTechUCU\launcher.ini, key=value lines.</summary>
     public sealed class LauncherSettings
     {
-        public const string D3D11 = "d3d11", D3D12 = "d3d12";
+        public const string D3D11 = "d3d11", D3D12 = "d3d12", D3D12NoJobs = "d3d12-nojobs";
         public const string DlssOff = "off", DlssDlaa = "dlaa";
         public string Install = "";             // the install the launcher last managed
         public string RetailFolder = "";        // the BATTLETECH folder the player last used for an install or update; changed only when the player changes it
@@ -24,7 +25,7 @@ namespace ReleaseGate
         public string OfficialChosen = "";      // official mods: ids the player left ticked then (comma list)
         public bool CheckOnStart = true;        // look for a newer release when the window opens
         public bool CloseOnPlay = true;         // close the launcher once the game has started
-        public string GraphicsApi = D3D12;      // d3d12 (DirectX 12 with split graphics jobs, the default) or d3d11; a saved "default" reads as d3d12
+        public string GraphicsApi = D3D12;      // d3d12 (DirectX 12 with split graphics jobs, the default), d3d12-nojobs or d3d11; a saved "default" reads as d3d12
         public int AiThinking = 30;             // the AI's influence-map think time per frame in ms: 30 (the default) or 20 (retail)
         public bool WeightedHitNumbers;         // false (the default): hit rolls match the chance shown; true: retail's hidden weighting (patch 255)
         public string Dlss = DlssOff;           // off (retail's TAA) or dlaa (NVIDIA DLAA in its place, RTX GPUs; patch 246)
@@ -35,8 +36,7 @@ namespace ReleaseGate
         public bool PackNoSaves;                // leave the pack's saves (BTASaves, ModSaves) out
         public bool CombatSavesEnabled = true;  // the UCU combat-save shim: on unless unticked; the install's marker files decide (DefaultCombatSaves)
 
-        public int OpenLine;                    // the line the launcher in this line's install opens on (2 or 3); 0: its own
-        readonly bool _u7 = Gate.U7;            // the line these settings belong to; a save after a switch still goes to its own file
+        readonly bool _u7 = Gate.U7;            // the line these settings belong to
 
         /// <summary>Each line keeps its own settings: BattleTechUCU (2.x) and BattleTechUCU-U7 (3.x).</summary>
         public static string Folder { get { return FolderFor(Gate.U7); } }
@@ -76,7 +76,6 @@ namespace ReleaseGate
             }
             s = Read(Path.Combine(FolderFor(!Gate.U7), IniName));
             if (Lines.Of(s.Install) != Lines.Current) s.Install = "";
-            s.OpenLine = 0;
             s.CombatSavesEnabled = true;        // a setting of one install, not a preference
             return s;
         }
@@ -98,13 +97,12 @@ namespace ReleaseGate
                     switch (k)
                     {
                         case "Install": s.Install = v; break;
-                        case "OpenLine": s.OpenLine = Lines.Parse(v); break;
                         case "RetailFolder": s.RetailFolder = v; break;
                         case "OfficialKnown": s.OfficialKnown = v; break;
                         case "OfficialChosen": s.OfficialChosen = v; break;
                         case "CheckOnStart": s.CheckOnStart = v != "0"; break;
                         case "CloseOnPlay": s.CloseOnPlay = v != "0"; break;
-                        case "GraphicsApi": s.GraphicsApi = v == D3D11 ? D3D11 : D3D12; break;
+                        case "GraphicsApi": s.GraphicsApi = v == D3D11 || v == D3D12NoJobs ? v : D3D12; break;
                         case "AiThinking": s.AiThinking = v == "20" ? 20 : 30; break;
                         case "WeightedHitNumbers": s.WeightedHitNumbers = v == "true"; break;
                         case "Dlss": s.Dlss = v == DlssDlaa ? DlssDlaa : DlssOff; break;
@@ -140,7 +138,6 @@ namespace ReleaseGate
         {
             var b = new StringBuilder();
             b.Append("Install=").Append(Install).Append("\r\n");
-            if (OpenLine != 0) b.Append("OpenLine=").Append(OpenLine).Append("\r\n");
             b.Append("RetailFolder=").Append(RetailFolder ?? "").Append("\r\n");
             if (OfficialKnown != null)
             {
@@ -175,18 +172,12 @@ namespace ReleaseGate
             return Launcher.HasInstall(dir) && Lines.Of(dir) == line ? dir : null;
         }
 
-        /// <summary>The line chosen last in a line's launcher (OpenLine), or 0.</summary>
-        public static int ChosenLine(int line) { return Read(Path.Combine(FolderFor(line == Lines.Three), IniName)).OpenLine; }
-
         /// <summary>An install that is gone, or that became the other line's: the line's settings no longer name it.</summary>
         public static void Forget(int line, string dest)
         {
             string file = Path.Combine(FolderFor(line == Lines.Three), IniName);
             if (string.Equals(Read(file).Install.TrimEnd('\\', '/'), dest.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)) SetKey(file, "Install", "");
         }
-
-        /// <summary>The player switched lines in the launcher of this line's install (home): it opens on that choice next time.</summary>
-        public static void ChooseLine(int home, int open) { SetKey(Path.Combine(FolderFor(home == Lines.Three), IniName), "OpenLine", open == home ? "" : open.ToString()); }
 
         // One key of a line's file, whichever line the window is on; the rest of the file stays as it is.
         static void SetKey(string file, string key, string value)
@@ -217,8 +208,9 @@ namespace ReleaseGate
     public static class Launcher
     {
         /// <summary>The name the launcher keeps in an install folder: a copy of this exe, outside the install record.</summary>
-        public static string FileName { get { return FileNameFor(Gate.U7); } }
-        public static string FileNameFor(bool unity7) { return unity7 ? "BattleTech UCU Unity 7 Launcher.exe" : "BattleTech UCU Launcher.exe"; }
+        public const string FileName = "BattleTech UCU Launcher.exe";
+        /// <summary>The launcher copy's name in a 3.x install from the two-line launcher; updated if present so old shortcuts keep working.</summary>
+        public const string LegacyU7FileName = "BattleTech UCU Unity 7 Launcher.exe";
         public const string LinkMarker = ".mod-link.json";
         /// <summary>The marker's name before the rename (2026-12-09); link-mods.ps1 moves it to LinkMarker when it runs.</summary>
         public const string LegacyLinkMarker = ".bta-link.json";
@@ -249,18 +241,6 @@ namespace ReleaseGate
         {
             string dir = Installer.PackageFolder.TrimEnd('\\');
             return HasInstall(dir) ? dir : null;
-        }
-
-        /// <summary>
-        /// The line to open on: the one the player chose last in this install's launcher (home) while that line still has an
-        /// install, else home's own; with no home, the line this build starts on.
-        /// </summary>
-        public static int OpeningLine(string home)
-        {
-            int own = home == null ? 0 : Lines.Of(home);
-            if (own == 0) return Lines.Current;
-            int want = LauncherSettings.ChosenLine(own);
-            return want != 0 && want != own && LauncherSettings.SavedInstall(want) != null ? want : own;
         }
 
         /// <summary>The installed port version (for example 2.1.4-2B), or null when it can't be read. Reads resources.assets, so call it off the UI thread.</summary>
@@ -336,7 +316,8 @@ namespace ReleaseGate
             // The 2.x build itself ships on D3D11 with graphics jobs off; the launcher's default starts D3D12 with split jobs (the maintainer,
             // 2026-11-30). 3.x ships both APIs' shaders; a -force-d3d11 kept in its Extra launch options from before the setting still wins.
             if (!Gate.U7 || extra.IndexOf("-force-d3d11", StringComparison.OrdinalIgnoreCase) < 0)
-                l.Add(s.GraphicsApi == LauncherSettings.D3D11 ? "-force-d3d11" : "-force-d3d12 -force-gfx-jobs split");
+                l.Add(s.GraphicsApi == LauncherSettings.D3D11 ? "-force-d3d11"
+                    : s.GraphicsApi == LauncherSettings.D3D12NoJobs ? "-force-d3d12 -force-gfx-jobs off" : "-force-d3d12 -force-gfx-jobs split");
             // The game reads ai-thinking=20 or 30 (BattleTech-Unity6 patch 226); anything else is 20 there.
             l.Add("-ai-thinking=" + (s.AiThinking == 20 ? 20 : 30));
             // The game reads use-weighted-hit-numbers=true or false (BattleTech-Unity6 patch 255); anything else is true there.
@@ -351,6 +332,9 @@ namespace ReleaseGate
         public static Process StartGame(string dest, LauncherSettings s)
         {
             DefaultCombatSaves(dest);
+#if !UCU_MAC && !UCU_LINUX
+            PreferNativeLoader(dest);
+#endif
             return Process.Start(new ProcessStartInfo(Path.Combine(dest, "BattleTech.exe"), GameArguments(s)) { WorkingDirectory = dest, UseShellExecute = false });
         }
 
@@ -410,6 +394,61 @@ namespace ReleaseGate
                 return e.Message;
             }
         }
+
+#if !UCU_MAC && !UCU_LINUX
+        // ---- Wine and Proton (public issue 118) ----
+
+        [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
+        [DllImport("kernel32", CharSet = CharSet.Ansi, ExactSpelling = true)] static extern IntPtr GetProcAddress(IntPtr module, string name);
+        [DllImport("kernel32")] static extern IntPtr GetProcessHeap();
+        [DllImport("kernel32")] static extern bool HeapFree(IntPtr heap, uint flags, IntPtr memory);
+        // Exported by Wine's kernel32 only. The host's paths are UTF-8.
+        [DllImport("kernel32", CallingConvention = CallingConvention.Cdecl)] static extern IntPtr wine_get_unix_file_name([MarshalAs(UnmanagedType.LPWStr)] string dos);
+        [DllImport("kernel32", CallingConvention = CallingConvention.Cdecl)] static extern IntPtr wine_get_dos_file_name(byte[] unix);
+
+        /// <summary>True when this Windows launcher runs under Wine or Proton.</summary>
+        public static bool UnderWine { get { return GetProcAddress(GetModuleHandle("ntdll.dll"), "wine_get_version") != IntPtr.Zero; } }
+
+        /// <summary>The host's path for a Windows one, under Wine only.</summary>
+        public static string UnixPath(string dos)
+        {
+            IntPtr p = wine_get_unix_file_name(dos);
+            if (p == IntPtr.Zero) throw new IOException("Wine has no Linux path for " + dos);
+            try
+            {
+                int n = 0;
+                while (Marshal.ReadByte(p, n) != 0) n++;
+                var b = new byte[n];
+                Marshal.Copy(p, b, 0, n);
+                return Encoding.UTF8.GetString(b);
+            }
+            finally { HeapFree(GetProcessHeap(), 0, p); }
+        }
+
+        /// <summary>The Windows path for a host one, under Wine only; null when Wine has none.</summary>
+        public static string DosPath(string unix)
+        {
+            IntPtr p = wine_get_dos_file_name(Encoding.UTF8.GetBytes(unix + "\0"));
+            if (p == IntPtr.Zero) return null;
+            try { return Marshal.PtrToStringUni(p); }
+            finally { HeapFree(GetProcessHeap(), 0, p); }
+        }
+
+        /// <summary>
+        /// Wine loads its own winhttp.dll in place of the mod loader unless told otherwise. Says so for BattleTech.exe in this
+        /// prefix, as WINEDLLOVERRIDES="winhttp=n,b" in the Steam launch options would; that option, when set, still wins.
+        /// </summary>
+        public static void PreferNativeLoader(string dest)
+        {
+            if (!UnderWine || !File.Exists(Path.Combine(dest, "winhttp.dll"))) return;
+            try
+            {
+                using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Wine\AppDefaults\BattleTech.exe\DllOverrides"))
+                    key.SetValue("winhttp", "native,builtin");
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.Security.SecurityException) { }
+        }
+#endif
 
         // ---- mod packs ----
 
@@ -477,6 +516,10 @@ namespace ReleaseGate
                 if (d == null) return l;
                 object v;
                 if (d.TryGetValue("source", out v)) l.Source = v as string;
+#if !UCU_MAC && !UCU_LINUX
+                // link-mods.sh, run under Proton, records the host's path.
+                if (l.Source != null && l.Source.StartsWith("/", StringComparison.Ordinal) && UnderWine) l.Source = DosPath(l.Source) ?? l.Source;
+#endif
                 if (d.TryGetValue("linkedAt", out v)) l.LinkedAt = v as string;
                 // Markers from before junction mode have no "junction" field: those were copy runs (link-mods.ps1).
                 l.Junction = d.TryGetValue("junction", out v) && true.Equals(v);
@@ -549,7 +592,7 @@ namespace ReleaseGate
                 if (!File.Exists(Path.Combine(ucuModTek, "lib", "ModTek.Preloader.dll")))
                     bad.Add(link.Junction && !bundledModTek ? "ModTek can't be reached through the link: the mod pack may have been moved, renamed or uninstalled" : "Mods\\ModTek is missing");
                 else if (bundledModTek && (File.GetAttributes(ucuModTek) & FileAttributes.ReparsePoint) != 0)
-                    bad.Add("Mods\\ModTek is linked to the pack's ModTek instead of UCU's ModTek (CoreCLR)");
+                    bad.Add("Mods\\ModTek is linked to the pack's ModTek instead of UCU's ModTek");
                 // The release's own loader files: the installer updates ModSupport but leaves the root's copies alone.
                 foreach (string f in Installer.LoaderFiles(support))
                 {
@@ -626,15 +669,17 @@ namespace ReleaseGate
         /// <summary>
         /// Keeps a copy of this exe in the install as the launcher, so the player has one place to start from after the
         /// download is gone. Not in the install record: an update leaves it alone, and the launcher refreshes it.
+        /// A 3.x install from the two-line launcher also updates its old launcher copy, so old shortcuts open this one.
         /// Null when it is in place, otherwise why not.
         /// </summary>
         public static string PlaceCopy(string dest)
         {
             string problem = PlaceCopy(dest, CopyPath(dest));
-            // 3.x installed over 2.x: the 2.x launcher there becomes this one too, so shortcuts to it keep working and an old one
-            // can't put 2.x back over the install.
-            string other = Path.Combine(dest, FileNameFor(!Gate.U7));
-            if (File.Exists(other)) problem = problem ?? PlaceCopy(dest, other);
+            if (Gate.U7)
+            {
+                string legacy = Path.Combine(dest, LegacyU7FileName);
+                if (File.Exists(legacy)) problem = problem ?? PlaceCopy(dest, legacy);
+            }
             return problem;
         }
 
@@ -720,8 +765,8 @@ namespace ReleaseGate
             }
         }
 
-        /// <summary>The name of a shortcut to a line's launcher, without .lnk.</summary>
-        public static string ShortcutNameFor(bool unity7) { return unity7 ? "BattleTech UCU (Unity 7)" : "BattleTech UCU"; }
+        /// <summary>The name of a shortcut to the launcher, without .lnk.</summary>
+        public const string ShortcutName = "BattleTech UCU";
 
         /// <summary>What a .lnk file starts, or null when it can't be read.</summary>
         public static string ShortcutTarget(string lnk)

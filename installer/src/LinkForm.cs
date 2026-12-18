@@ -11,6 +11,59 @@ using System.Windows.Forms;
 
 namespace ReleaseGate
 {
+    /// <summary>The support notice the player accepts before a mod pack is linked (SupportNotice, LinkProgress.cs).</summary>
+    sealed class SupportNoticeForm : Form
+    {
+        SupportNoticeForm()
+        {
+            Text = SupportNotice.Title;
+            Font = SystemFonts.MessageBoxFont;
+            AutoScaleDimensions = new SizeF(96, 96);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ClientSize = new Size(480, 380);
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            StartPosition = FormStartPosition.CenterParent;
+            ShowInTaskbar = false;
+            MinimizeBox = MaximizeBox = false;
+
+            var scene = new PaintScene();
+            var art = new LinkForm.SceneBox { Name = "SupportScene", AccessibleName = "A cartoon mech holding a stop sign", Dock = DockStyle.Fill, Scene = scene.StopSign, TabStop = false };
+            var message = new LinkLabel { Name = "SupportText", Text = SupportNotice.Text, AutoSize = true, MaximumSize = new Size(450, 0), Margin = new Padding(3, 10, 3, 10), UseMnemonic = false };
+            message.Links.Clear();
+            foreach (string host in new[] { SupportNotice.Discord, SupportNotice.Issues })
+                message.Links.Add(SupportNotice.Text.IndexOf(host, StringComparison.Ordinal), host.Length, "https://" + host);
+            message.LinkClicked += (s, e) =>
+            {
+                try { Launcher.Open((string)e.Link.LinkData); }
+                catch (Exception x) when (x is System.ComponentModel.Win32Exception || x is IOException || x is InvalidOperationException)
+                {
+                    MessageBox.Show(this, "The page couldn't be opened: " + x.Message + "\n\nType the address into your browser.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            };
+            var yes = new UcuButton { Name = "SupportYes", Text = SupportNotice.Yes, DialogResult = DialogResult.Yes };
+            var no = new UcuButton { Name = "SupportNo", Text = SupportNotice.No, DialogResult = DialogResult.No };
+            var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill };
+            buttons.Controls.AddRange(new Control[] { no, yes });
+            var t = new TableLayoutPanel { ColumnCount = 1, Dock = DockStyle.Fill, Padding = new Padding(12) };
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            t.Controls.AddRange(new Control[] { art, message, buttons });
+            Controls.Add(t);
+            // Escape and the title bar's X are "Huh?".
+            CancelButton = no;
+            AcceptButton = yes;
+            Shown += (s, e) => yes.Focus();
+        }
+
+        /// <summary>True when the player pressed "I Understand".</summary>
+        public static bool Confirm(IWin32Window owner)
+        {
+            using (var f = new SupportNoticeForm()) return f.ShowDialog(owner) == DialogResult.Yes;
+        }
+    }
+
     sealed class LinkForm : Form
     {
         readonly LinkProgress _progress = new LinkProgress();
@@ -26,11 +79,13 @@ namespace ReleaseGate
         readonly Timer _tick = new Timer { Interval = 33 };
         readonly Action<int> _done;
         Process _process;
+        Action _skip;               // ends Mech Painter, while the link runs
+        bool _running;
         string _error;
         bool _skipped;
 
         /// <summary>The link is running, so the window and the launcher stay open.</summary>
-        public bool Running { get { return _process != null; } }
+        public bool Running { get { return _running; } }
 
         /// <param name="done">Gets the script's exit code, on this thread, when it ends.</param>
         public LinkForm(string title, Action<int> done)
@@ -80,9 +135,16 @@ namespace ReleaseGate
             _process = new Process { StartInfo = psi };
             try { _process.Start(); }
             catch { _process.Dispose(); _process = null; throw; }
+            _running = true;
             Show(owner);
             _tick.Start();
             Process p = _process;
+            _skip = () =>
+            {
+                // .NET Framework can't end a process tree; the script's child is the one doing the work.
+                string kill = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "taskkill.exe");
+                using (Process.Start(new ProcessStartInfo(kill, "/T /F /PID " + p.Id) { UseShellExecute = false, CreateNoWindow = true })) { }
+            };
             DataReceivedEventHandler take = (s, e) => { if (e.Data != null) Post(() => Take(e.Data)); };
             p.OutputDataReceived += take;
             p.ErrorDataReceived += take;
@@ -90,6 +152,16 @@ namespace ReleaseGate
             p.BeginErrorReadLine();
             // WaitForExit also waits for both streams' last lines, so they are posted before Ended is.
             Task.Run(() => { p.WaitForExit(); int code = p.ExitCode; Post(() => Ended(code)); });
+        }
+
+        /// <summary>Shows the window and runs the link under Wine or Proton (WineLink.cs).</summary>
+        public void Run(IWin32Window owner, WineLink link)
+        {
+            _running = true;
+            _skip = link.Skip;
+            Show(owner);
+            _tick.Start();
+            Task.Run(() => { int code = link.Run(line => Post(() => Take(line))); Post(() => Ended(code)); });
         }
 
         void Post(Action a)
@@ -127,15 +199,14 @@ namespace ReleaseGate
             if (MessageBox.Show(this, "The pack is linked. Stop preparing the mechs?\n\nMechs the pack adds may have fewer paint jobs until you re-sync the pack.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes || !Running) return;
             _skipped = true;
             _button.Enabled = false;
-            // .NET Framework can't end a process tree; the script's child is the one doing the work.
-            string kill = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "taskkill.exe");
-            using (Process.Start(new ProcessStartInfo(kill, "/T /F /PID " + _process.Id) { UseShellExecute = false, CreateNoWindow = true })) { }
+            _skip();
         }
 
         void Ended(int code)
         {
-            _process.Dispose();
+            if (_process != null) _process.Dispose();
             _process = null;
+            _running = false;
             if (_skipped) { code = 0; _log.AppendText("Skipped preparing the mechs. The pack is linked." + Environment.NewLine); }
             _stageBar.Style = ProgressBarStyle.Continuous;
             if (code == 0)
@@ -159,7 +230,7 @@ namespace ReleaseGate
         }
 
         /// <summary>Fills the scene's polygons, scaled to fit.</summary>
-        sealed class SceneBox : Control
+        internal sealed class SceneBox : Control
         {
             public Func<System.Collections.Generic.List<PaintShape>> Scene;
 

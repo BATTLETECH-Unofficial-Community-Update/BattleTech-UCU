@@ -583,9 +583,9 @@ namespace ReleaseGate
         internal static string DefaultNotes(string version, string changelogPath = null, bool unity7 = false)
         {
             if (unity7) return U7Notes(version, PublicChangelog(changelogPath));
-            string text = "You need two things: the BattleTech UCU launcher (download BattleTechUCUSetup.exe below) and a Steam or GOG install of BATTLETECH. " +
-                "The launcher finds your copy and uses it to install UCU to a new folder. No changes are made to your existing BATTLETECH installation. " +
-                "To update, run the launcher again: it keeps a copy of itself in your install folder as BattleTech UCU Launcher.exe.";
+            string text = "Download the BattleTech UCU launcher for your OS below after installing the retail BATTLETECH from Steam or GOG. " +
+                "The launcher will detect your copy and use it to install UCU into a new folder. No changes are made to your existing BATTLETECH installation. " +
+                "If you already have UCU 3.x, use Check for updates in the launcher.";
             string section = ChangelogSection(PublicChangelog(changelogPath), version);
             text = section.Length == 0 ? text : text + "\r\n\r\n" + section;
             // GitHub's Contributors list on a release page is the accounts @mentioned in its notes, so a release that credits
@@ -1260,7 +1260,8 @@ namespace ReleaseGate
 
         // Every player runs as Steam app 637090, so a test boot collides with an agent's player leg. The project's lease file
         // (AGENTS.md, Tracks and sessions) says who holds the machine; booting is allowed when it reads free or sam.
-        const string LeaseFile = @"F:\Unity-Tools\BattleTech-Unity6\.hermes\reports\editor-lease.txt";
+        // The manager is deployed beside the repository (BuildTab.cs).
+        static readonly string LeaseFile = Path.Combine(Path.GetDirectoryName(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\')) ?? "", @"BattleTech-Unity7\.hermes\reports\editor-lease.txt");
 
         bool LeaseAllowsBoot()
         {

@@ -63,14 +63,6 @@ namespace ReleaseGate
     }
 
     /// <summary>An HTTP status that retrying won't change.</summary>
-#if UCU_MAC
-    /// <summary>A release's macOS tool for one CPU and, when it has one, the notarized app that holds the same tool.</summary>
-    public sealed class ToolRelease
-    {
-        public RemoteAsset Tool, App;
-    }
-#endif
-
     public sealed class RemoteRefusedException : IOException
     {
         public RemoteRefusedException(string message) : base(message) { }
@@ -594,20 +586,14 @@ namespace ReleaseGate
         }
 
 #if UCU_MAC
-        /// <summary>Where the macOS tools are published: the main repository's release pages (PublishCli), not the Mac data repository.</summary>
+        /// <summary>Where the macOS setup app is published: the main repository's release pages (PublishCli), not the Mac data repository.</summary>
         public const string ToolRepo = "BATTLETECH-Unofficial-Community-Update/BattleTech-UCU";
 
 #if UCU_UNITY7
-        /// <summary>The release asset of the Unity 7 macOS tool (Apple Silicon only).</summary>
-        public static string ToolName { get { return "ucu-macos-arm64-u7"; } }
-
-        /// <summary>The notarized setup app's zip for the Unity 7 macOS tool, and the app inside it.</summary>
+        /// <summary>The release asset of the Unity 7 notarized setup app (Apple Silicon only).</summary>
         public static string AppZipName { get { return "ucu-setup-macos-arm64-u7.zip"; } }
 #else
-        /// <summary>The release asset of the ucu tool for this tool's own CPU.</summary>
-        public static string ToolName { get { return System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "ucu-macos-arm64" : "ucu-macos-intel"; } }
-
-        /// <summary>The notarized setup app's zip for this tool's own CPU, and the app inside it.</summary>
+        /// <summary>The release asset of the notarized setup app for this tool's own CPU.</summary>
         public static string AppZipName { get { return System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "ucu-setup-macos-arm64.zip" : "ucu-setup-macos-intel.zip"; } }
 #endif
 
@@ -615,61 +601,43 @@ namespace ReleaseGate
         public static string ToolFeed = "https://api.github.com/repos/" + ToolRepo + "/releases?per_page=30";
         const string AppInZip = "BattleTech UCU Setup.app";
 
-        /// <summary>The published releases that carry this CPU's tool with a digest, newest first.</summary>
-        static List<ToolRelease> ToolReleases(CancellationToken stop)
+        /// <summary>
+        /// The setup app's zip on the newest published release that has this CPU's zip with a digest, or null. A release says
+        /// nothing of the build inside its zip, so the newest one decides.
+        /// </summary>
+        public static RemoteAsset NewestApp(CancellationToken stop)
         {
             stop.ThrowIfCancellationRequested();
-            var found = new List<ToolRelease>();
-            foreach (var r in (GetJson(ToolFeed) as object[] ?? new object[0]).OfType<Dictionary<string, object>>()
-                .Where(r => !(r.ContainsKey("draft") && true.Equals(r["draft"]))).OrderByDescending(r => Text(r, "published_at"), StringComparer.Ordinal))
-            {
-                RemoteAsset tool = ToolAsset(r, ToolName);
-                if (tool != null) found.Add(new ToolRelease { Tool = tool, App = ToolAsset(r, AppZipName) });
-            }
-            return found;
+            return (GetJson(ToolFeed) as object[] ?? new object[0]).OfType<Dictionary<string, object>>()
+                .Where(r => !(r.ContainsKey("draft") && true.Equals(r["draft"]))).OrderByDescending(r => Text(r, "published_at"), StringComparer.Ordinal)
+                .Select(AppAsset).FirstOrDefault(a => a != null);
         }
 
-        static RemoteAsset ToolAsset(Dictionary<string, object> release, string name)
+        static RemoteAsset AppAsset(Dictionary<string, object> release)
         {
             object list, size;
             if (!release.TryGetValue("assets", out list) || !(list is object[])) return null;
             foreach (var d in ((object[])list).OfType<Dictionary<string, object>>())
             {
                 string digest = Text(d, "digest"), url = Text(d, "browser_download_url");
-                if (!string.Equals(Text(d, "name"), name, StringComparison.Ordinal) || !d.TryGetValue("size", out size)) continue;
+                if (!string.Equals(Text(d, "name"), AppZipName, StringComparison.Ordinal) || !d.TryGetValue("size", out size)) continue;
                 if (url.Length == 0 || !digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) || Convert.ToInt64(size) > 256L << 20) return null;   // it couldn't be checked
-                return new RemoteAsset { Name = name, Size = Convert.ToInt64(size), Url = url, Sha256 = digest.Substring(7) };
+                return new RemoteAsset { Name = AppZipName, Size = Convert.ToInt64(size), Url = url, Sha256 = digest.Substring(7) };
             }
             return null;
         }
 
-        /// <summary>The newest release with a tool, or null. A Mach-O has no file version, so the newest release decides.</summary>
-        public static ToolRelease NewestTool(CancellationToken stop) { return ToolReleases(stop).FirstOrDefault(); }
-
-        /// <summary>The release that published exactly this tool file, or null (a development build, or an old release).</summary>
-        public static ToolRelease ReleaseOfTool(string file, CancellationToken stop) { return ToolReleases(stop).FirstOrDefault(r => IsTool(file, r)); }
-
-        public static bool IsTool(string file, ToolRelease r)
-        {
-            using (var sha = Gate.NewSha())
-                return string.Equals(Gate.Hex(sha.ComputeHash(File.ReadAllBytes(file))), r.Tool.Sha256, StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>The release's raw tool, checked against GitHub's digest.</summary>
-        public static byte[] Download(ToolRelease r, CancellationToken stop) { return Whole(new RemotePackage(), r.Tool, stop); }
-
         /// <summary>
-        /// The release's notarized app, unpacked in a new temp folder by ditto: the zip is checked against GitHub's digest, the
-        /// ucu inside it against the raw tool's, and the seal by codesign.
+        /// The notarized app in a release's zip, unpacked in a new temp folder by ditto: the zip is checked against GitHub's
+        /// digest and the app's seal by codesign.
         /// </summary>
-        public static string FetchApp(ToolRelease r, CancellationToken stop)
+        public static string FetchApp(RemoteAsset asset, CancellationToken stop)
         {
-            if (r.App == null) throw new IOException("The release has no " + AppZipName + ".");
-            string folder = Directory.CreateTempSubdirectory("ucu-launcher-").FullName, zip = Path.Combine(folder, AppZipName);
-            File.WriteAllBytes(zip, Whole(new RemotePackage(), r.App, stop));
+            string folder = Directory.CreateTempSubdirectory("ucu-launcher-").FullName, zip = Path.Combine(folder, asset.Name);
+            File.WriteAllBytes(zip, Whole(new RemotePackage(), asset, stop));
             Tool("/usr/bin/ditto", "-x", "-k", zip, folder);
-            string app = Path.Combine(folder, AppInZip), tool = Path.Combine(app, "Contents", "MacOS", "ucu");
-            if (!File.Exists(tool) || !IsTool(tool, r)) throw new IOException(AppZipName + " doesn't hold the release's " + ToolName + ".");
+            string app = Path.Combine(folder, AppInZip);
+            if (!File.Exists(Path.Combine(app, "Contents", "MacOS", "ucu"))) throw new IOException(asset.Name + " holds no " + AppInZip + " with ucu in it.");
             CheckSeal(app);
             return app;
         }

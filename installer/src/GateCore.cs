@@ -84,12 +84,12 @@ namespace ReleaseGate
         public const string U7VaultName = "package-u7.vault";
         public const string U6VaultName = "package.vault";
         /// <summary>
-        /// The UCU line this process works on: 3.x (Unity 7, CoreCLR) when true, 2.x (Unity 6, Mono) when false. One launcher
-        /// manages both, so it is a value, not a build: a build only sets the line it starts on (UCU_UNITY7, and Linux, where only 3.x is native).
-        /// Lines.Use switches it; the release tools never do, and name the line they pack themselves.
+        /// The UCU line this process works on: 3.x (Unity 7, CoreCLR) when true, 2.x (Unity 6, Mono) when false. A launcher starts
+        /// on 3.x; --line 2 switches it only to manage or uninstall an existing 2.x install (Lines.Use). The release tools never
+        /// switch it, and name the line they pack themselves.
         /// </summary>
         public static bool U7 =
-#if UCU_UNITY7 || UCU_LINUX
+#if UCU_UNITY7 || UCU_LINUX || SETUP
             true;
 #else
             false;

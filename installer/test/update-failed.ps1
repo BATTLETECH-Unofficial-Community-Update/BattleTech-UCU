@@ -56,7 +56,7 @@ Check 'damaged update leaves the mark' (Test-Path "$d\.btu6-updating")
 Check 'damaged update removed the dropped c.bin' (-not (Test-Path "$d\BattleTech_Data\c.bin"))
 Check 'damaged update installed e.bin' (Test-Path "$d\BattleTech_Data\e.bin")
 $v = (& $Setup --verify $d 2>&1 | Out-String).Trim(); $vc = $LASTEXITCODE
-Check "verify names only a.bin ($v)" ($vc -eq 4 -and $v -match '\b1 of 10 files' -and $v -match 'a\.bin')
+Check "verify names only a.bin ($v)" ($vc -eq 4 -and $v -match '\b1 of 11 files' -and $v -match 'a\.bin')
 Run $Setup "$Root\pkg2" $d
 Check "repair exits 0 (got $code)" ($code -eq 0)
 Check 'repair clears the mark' (-not (Test-Path "$d\.btu6-updating"))

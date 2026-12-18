@@ -117,16 +117,19 @@ namespace ReleaseGate
         }
 
         /// <summary>
-        /// BATTLETECH-UCU beside the retail folder. An install made before the rename, in BATTLETECH-Unity6, is offered
-        /// instead while there's no BATTLETECH-UCU, so updating it doesn't download the whole game into a new folder.
-        /// 3.x goes beside it, in BATTLETECH-UCU-U7.
+        /// UCU 3.x's default: BATTLETECH-UCU-U7 beside the retail folder. A UCU 2.x install found there (or at its old default) is
+        /// read only to offer replacing it with UCU 3.x in that same folder.
         /// </summary>
-        public static string DefaultDest(string retail) { return DefaultDestFor(retail, Gate.U7); }
-
-        public static string DefaultDestFor(string retail, bool unity7)
+        public static string DefaultDest(string retail)
         {
             string parent = Path.GetDirectoryName(retail.TrimEnd('\\', '/')) ?? retail;
-            if (unity7) return Path.Combine(parent, "BATTLETECH-UCU-U7");
+            return Path.Combine(parent, "BATTLETECH-UCU-U7");
+        }
+
+        /// <summary>Where an older UCU 2.x install sits beside the retail folder: BATTLETECH-UCU, or BATTLETECH-Unity6 before its rename.</summary>
+        public static string LegacyDest(string retail)
+        {
+            string parent = Path.GetDirectoryName(retail.TrimEnd('\\', '/')) ?? retail;
             string dest = Path.Combine(parent, "BATTLETECH-UCU"), old = Path.Combine(parent, "BATTLETECH-Unity6");
             try
             {
@@ -158,8 +161,6 @@ namespace ReleaseGate
             // The install flow and the launcher tabs fill the same space below the banner; one shows at a time.
             Controls.Add(BuildWizard());
             Controls.Add(BuildTabs());
-            Control strip = BuildLines();
-            Controls.Add(strip);
             var banner = new Banner();
             Controls.Add(banner);
             Load += (s, e) =>
@@ -174,7 +175,7 @@ namespace ReleaseGate
                 // The mod pack step grows by the pack's choices when the player wants one.
                 step = Math.Max(step, _pages[(int)Step.ModPack].GetPreferredSize(new Size(width, 0)).Height + _packPanel.GetPreferredSize(new Size(width, 0)).Height);
                 int wizard = _wizard.Height - _body.Height + step + 4 * Font.Height;  // notes fill in with the first check
-                int content = Math.Max(Math.Max(_tabs.Height, 430 * DeviceDpi / 96), wizard) + strip.Height;
+                int content = Math.Max(Math.Max(_tabs.Height, 430 * DeviceDpi / 96), wizard);
                 int chrome = Height - ClientSize.Height;
                 int room = Screen.FromControl(this).WorkingArea.Height - chrome;
                 ClientSize = new Size(ClientSize.Width, Math.Min(natural + content, room));
@@ -192,7 +193,7 @@ namespace ReleaseGate
             _retail.TextChanged += (s, e) => QueueCheck();
             _code.TextChanged += (s, e) => QueueCheck();
             // Only typing (box focused) or Browse counts as the player's choice: Wine's WinForms raises TextChanged on its own.
-            _dest.TextChanged += (s, e) => { if (!_settingDest && _dest.Focused) _destEdited = true; ShowDest(); _mods.Checked = Installer.ModsWanted(_dest.Text.Trim().Trim('"')); ShowOfficial(); ShowPlace(); QueueHome(); };
+            _dest.TextChanged += (s, e) => { if (!_settingDest && _dest.Focused) _destEdited = true; ShowDest(); _mods.Checked = Installer.ModsWanted(_dest.Text.Trim().Trim('"')); ShowOfficial(); QueueHome(); };
             _official.Click += (s, e) => ChooseOfficial();
             ShowOfficial();
             _settle.Tick += (s, e) => { _settle.Stop(); RunCheck(); };
@@ -341,7 +342,7 @@ namespace ReleaseGate
                     if (!_destEdited)
                     {
                         _settingDest = true;
-                        _dest.Text = _placeOver.Checked && _two != null ? _two : DefaultDest(_check.Folder);
+                        _dest.Text = ExistingDest(_check.Folder);
                         _settingDest = false;
                     }
                     // The manifest's hash is what the release notes publish, so a player can tie this package to them.
@@ -423,7 +424,7 @@ namespace ReleaseGate
             Task.Run(() =>
             {
                 Installer.Plan plan;
-                string p = Installer.CheckDest(typed, check, out plan, progress);
+                string p = Installer.CheckDest(typed, check, out plan, progress, true);
                 return Tuple.Create(p, plan);
             }).ContinueWith(t =>
             {
@@ -447,6 +448,8 @@ namespace ReleaseGate
                 }
                 string dest = _dest.Text.Trim().Trim('"');
                 string link = Installer.LinkNote(check, dest);
+                bool offerTwo = Gate.U7 && Lines.ExistingTwo(dest) && Lines.CanOfferReplace(false, Lines.Current, Lines.Of(dest));
+                string replaceNote = offerTwo ? " UCU 2.x is here and will be replaced by UCU 3.x. Files both versions share aren't downloaded again." : "";
                 if (Installer.Remote != null)
                 {
                     // Online: what this destination still needs from the release, from the same read.
@@ -456,11 +459,11 @@ namespace ReleaseGate
                         UpToDate(version);
                         return;
                     }
-                    if (plan.Files == 0 && plan.Remove == 0) Show(_destNote, "Up to date with release " + version + ".", Good);
+                    if (!offerTwo && plan.Files == 0 && plan.Remove == 0) Show(_destNote, "Up to date with release " + version + ".", Good);
                     else
                     {
                         string what = string.Format("Release {0}: {1} files to write, {2} to download, {3} more disk space needed.", version, plan.Files, Amount(plan.FetchBytes), Amount(Math.Max(0, plan.Space - plan.Reclaim)));
-                        Show(_destNote, link.Length > 0 ? what + " " + link : what, Good);
+                        Show(_destNote, (link.Length > 0 ? what + " " + link : what) + replaceNote, Good);
                     }
                 }
                 else
@@ -468,11 +471,11 @@ namespace ReleaseGate
                     string used = plan.Space < Installer.FreshSpace(check, dest)
                         ? string.Format("Part of the game is already here; {0:F1} GiB more will be used.", Math.Max(0, plan.Space - plan.Reclaim) / 1073741824.0)
                         : string.Format("{0:F1} GiB will be used.", plan.Space / 1073741824.0);
-                    Show(_destNote, link.Length > 0 ? used + " " + link : used, Good);
+                    Show(_destNote, (link.Length > 0 ? used + " " + link : used) + replaceNote, Good);
                 }
                 // A folder that already holds this release has nothing to install: Continue goes to Home (GoPressed).
-                _destCurrent = plan.Files == 0 && plan.Remove == 0 && plan.Same > 0;
-                if (!_installed) _go.Text = _destCurrent ? "Continue" : Gate.U7 && Lines.Of(dest) == Lines.Two ? "Replace 2.x" : plan.Same > 0 ? "Update" : "Install";
+                _destCurrent = !offerTwo && plan.Files == 0 && plan.Remove == 0 && plan.Same > 0;
+                if (!_installed) _go.Text = _destCurrent ? "Continue" : offerTwo ? "Update to UCU 3.x" : plan.Same > 0 ? "Update" : "Install";
                 RepairIfAsked();
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
@@ -488,7 +491,6 @@ namespace ReleaseGate
         void OpenRemote(string source)
         {
             _source = source;
-            int line = _lineId;
             _opening = true;
             _updates.Enabled = false;
             _check = null;
@@ -498,7 +500,7 @@ namespace ReleaseGate
             ShowFooter();
             Task.Run(() => Remote.Open(source, CancellationToken.None)).ContinueWith(t =>
             {
-                if (IsDisposed || line != _lineId) return;      // the player switched lines: this release is the other's
+                if (IsDisposed) return;
                 _opening = false;
                 Busy(false);
                 if (t.IsFaulted)
@@ -583,10 +585,22 @@ namespace ReleaseGate
                 Show(_destNote, foreign, Bad);
                 return;
             }
+            Lines.Over2x = false;
+            bool replace = Gate.U7 && Lines.ExistingTwo(dest) && Lines.CanOfferReplace(false, Lines.Current, Lines.Of(dest));
+            string refusal = replace ? null : Lines.Refusal(dest);
+            if (refusal != null)
+            {
+                Show(_destNote, refusal, Bad);
+                return;
+            }
             // A folder this installer filled before is updated in place, without asking.
-            if (Directory.Exists(dest) && Directory.GetFileSystemEntries(dest).Length > 0 && !File.Exists(Path.Combine(dest, Installer.RecordName)) &&
+            if (!replace && Directory.Exists(dest) && Directory.GetFileSystemEntries(dest).Length > 0 && !File.Exists(Path.Combine(dest, Installer.RecordName)) &&
                 MessageBox.Show(this, "That folder isn't empty. Files with the same names will be replaced. Continue?", Title,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+            // One plain confirmation before anything in a UCU 2.x folder is changed or removed.
+            if (replace && MessageBox.Show(this, "Update UCU 2.x to UCU 3.x in " + dest + "?\n\nUCU 2.x in that folder is replaced and can't be played from there any more. If the update stops halfway, UCU won't run from there until you run it again.\n\nYour mods, a linked mod pack and the saves in that folder stay, and BATTLETECH isn't changed. If you installed ModTek yourself, UCU 3.x's own takes its place and yours is kept in \"ModTek from UCU 2.x\".", Title,
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return;
             string problem = Installer.ProbeWrite(dest);
             if (problem != null)
@@ -594,10 +608,7 @@ namespace ReleaseGate
                 Show(_destNote, problem, Bad);
                 return;
             }
-            if (Gate.U7 && Lines.Of(dest) == Lines.Two && MessageBox.Show(this, "Install UCU 3.x over UCU 2.x in " + dest + "?\n\nUCU 2.x is removed from that folder and can't be played from there any more. To go back you would install 2.x again. " +
-                    "If the download or install stops halfway, neither version works until you run it again.\n\nYour mods, a linked mod pack and the saves in that folder stay, and BATTLETECH isn't changed. If you installed ModTek yourself, 3.x's own takes its place and yours is kept in \"ModTek from UCU 2.x\". Mods made only for 2.x may not work on 3.x.", Title,
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-                return;
+            if (replace) Lines.Over2x = true;
             StartInstall(dest);
         }
 
@@ -609,6 +620,7 @@ namespace ReleaseGate
             bool replacing = Lines.Replacing(dest, out twos);       // also true for one that stopped halfway
             if (replacing && Launcher.GameRunning(dest))
             {
+                Lines.Over2x = false;
                 Show(_destNote, "The game is running from that folder. Close it first.", Bad);
                 return;
             }
@@ -686,6 +698,7 @@ namespace ReleaseGate
             {
                 _tick.Stop();
                 _installing = false;
+                Lines.Over2x = false;
                 InstallResult r = t.IsFaulted ? InstallResult.Failed : t.Result;
                 string text = t.IsFaulted ? "Install failed: " + t.Exception.GetBaseException().Message : message;
                 if (r == InstallResult.Installed)
@@ -700,7 +713,6 @@ namespace ReleaseGate
                     SaveOfficialPref(officialSave);
                     ShowOfficial();
                     if (replacing) LauncherSettings.Forget(Lines.Two, dest);
-                    Lines.Over2x = false;
                     ShowLine();
                     Installed(dest);
                     InstallFinished(dest, remote != null ? remote.Version : null);
@@ -787,7 +799,7 @@ namespace ReleaseGate
 
         void SetInputs(bool on)
         {
-            _retail.Enabled = _code.Enabled = _dest.Enabled = _browseRetail.Enabled = _browseDest.Enabled = _go.Enabled = _updates.Enabled = _mods.Enabled = _official.Enabled = _placeBeside.Enabled = _placeOver.Enabled = on;
+            _retail.Enabled = _code.Enabled = _dest.Enabled = _browseRetail.Enabled = _browseDest.Enabled = _go.Enabled = _updates.Enabled = _mods.Enabled = _official.Enabled = on;
         }
 
         /// <summary>The install's official mods: the window's pending choice, else what the destination has.</summary>
@@ -874,13 +886,12 @@ namespace ReleaseGate
             List<OfficialMod> index = _officialIndex;
             _official.Enabled = false;
             _applying = true;
-            _line2.Enabled = _line3.Enabled = false;
             Show(_officialNote, "Applying...", SystemColors.ControlText);
             Task.Run(() => OfficialMods.Apply(dest, chosen, index, ucu, CancellationToken.None)).ContinueWith(t =>
             {
                 if (IsDisposed) return;
                 _applying = false;
-                _line2.Enabled = _line3.Enabled = _official.Enabled = !_installing;
+                _official.Enabled = !_installing;
                 _officialChosen = null;
                 ShowOfficial();
                 string m = t.IsFaulted ? "Official mods couldn't be changed: " + t.Exception.GetBaseException().Message : t.Result;

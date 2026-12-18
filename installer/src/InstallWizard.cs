@@ -78,7 +78,6 @@ namespace ReleaseGate
             // 2: where to install, and with which options.
             p = _pages[1] = StepPage();
             Span(p, StepHeading("Choose where and how to install"));
-            Span(p, BuildPlace());
             AddRow(p, "Install to", _dest, _browseDest, _destNote);
             Span(p, _mods);
             var official = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 8), WrapContents = true };
@@ -172,7 +171,6 @@ namespace ReleaseGate
             _installed = false;
             _repair = null;
             _noPack.Checked = true;
-            _placeBeside.Checked = true;
             ShowStep(Step.Confirm);
             if (!Installer.HasPackage && Installer.Remote == null) { if (!_opening) OpenRemote(_source); }
             else QueueCheck();
@@ -210,7 +208,6 @@ namespace ReleaseGate
                 _stepLabels[i].ForeColor = now ? SystemColors.ControlText : done ? Good : SystemColors.GrayText;
             }
             if (s == Step.ModPack) BorrowPack();
-            if (s == Step.Options) ShowPlace();
             _body.AutoScrollPosition = Point.Empty;
             WrapLabels();
             ShowFooter();
@@ -259,6 +256,11 @@ namespace ReleaseGate
                     {
                         _linking = false;
                         if (code == 0) FinishToHome("UCU is installed and your mod pack is linked.");
+                        else if (code == LinkDeclined)
+                        {
+                            Show(_wizPackState, "", Good);
+                            ShowFooter();
+                        }
                         else
                         {
                             Show(_wizPackState, "The link stopped with an error (exit " + code + "); see its window. Fix it and link again, or choose No mod pack.", Bad);

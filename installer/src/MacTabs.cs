@@ -383,8 +383,8 @@ namespace ReleaseGate
         {
             var files = MacAssetFiles(dir);
             Func<string, bool> has = n => files.Any(f => string.Equals(Path.GetFileName(f), n, StringComparison.OrdinalIgnoreCase));
-            bool u7 = has(MacU7Vault) && has(MacU7Manifest) && has("ucu-macos-arm64-u7");
-            bool u6 = has(MacVault) && has(MacManifest) && has("ucu-macos-arm64") && has("ucu-macos-intel");
+            bool u7 = has(MacU7Vault) && has(MacU7Manifest) && (has(PublishCli.SetupAppU7Arm64) || has("ucu-macos-arm64-u7"));
+            bool u6 = has(MacVault) && has(MacManifest) && (has(PublishCli.SetupAppArm64) || has("ucu-macos-arm64")) && (has(PublishCli.SetupAppX64) || has("ucu-macos-intel"));
             return (u7 || u6) && files.Any(IsMacPart);
         }
 

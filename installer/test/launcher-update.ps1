@@ -25,8 +25,8 @@ function Build([string]$version, [string]$gate = $script:gate) {
     New-Item -ItemType Directory -Force $d | Out-Null
     Copy-Item "$gate\src" $d -Recurse
     Copy-Item "$gate\build.ps1" $d
-    # build.ps1 embeds ..\mod-link\link-mods.ps1 (7db667fc0b); a copied source tree needs it beside src-<version>
-    New-Item -ItemType Directory -Force "$Root\mod-link" | Out-Null; Copy-Item (Join-Path (Split-Path $gate) 'mod-link\link-mods.ps1') "$Root\mod-link\" -Force
+    # build.ps1 embeds ..\mod-link's link scripts (7db667fc0b); a copied source tree needs it beside src-<version>
+    New-Item -ItemType Directory -Force "$Root\mod-link" | Out-Null; Copy-Item (Join-Path (Split-Path $gate) 'mod-link\link-mods.ps1'), (Join-Path (Split-Path $gate) 'mod-link\link-mods.sh') "$Root\mod-link\" -Force
     $f = "$d\src\AssemblyInfo.cs"
     [IO.File]::WriteAllText($f, ([IO.File]::ReadAllText($f) -replace 'AssemblyFileVersion\("[\d.]+"\)', "AssemblyFileVersion(`"$version`")"))
     $f = "$d\src\Remote.cs"
@@ -120,7 +120,7 @@ try {
     $line = (Get-CimInstance Win32_Process -Filter "ProcessId=$q").CommandLine
     Check 'the restart keeps the arguments' ($line -like '*--no-detect*' -and $line -like '*--backup-root*no-steam*')
     Check 'the new launcher offers nothing (no loop)' (-not (Dialog $q 10))
-    Check 'it opens on the same 2.x install, with 3.x there to choose and not installed' ([bool](Kid $q 'UCU 3.x (not installed)') -and [bool](Kid $q 'UCU 3.x is optional*') -and (Test-Path "$inst\ucu-manifest.tsv") -and -not (Get-ChildItem $Root -Directory -Filter '*-U7'))
+    Check 'it opens on the same 3.x install, with no line choice or 2.x text' ([bool](Kid $q '*inst*') -and -not [bool](Kid $q '*UCU 3.x is optional*') -and -not [bool](Kid $q '*UCU 2.x*') -and (Test-Path "$inst\ucu-manifest-u7.tsv") -and -not (Test-Path "$inst\ucu-manifest.tsv"))
 
     Serve $v2
     Start1 $v1

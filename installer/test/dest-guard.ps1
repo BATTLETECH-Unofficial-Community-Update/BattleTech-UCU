@@ -49,6 +49,7 @@ New-Item -ItemType Directory -Force "$player\BattleTech_Data" | Out-Null
 Copy-Item "$Root\stub-ucu.exe" "$player\BattleTech.exe"
 Copy-Item "$Root\src\steam\BattleTech_Data\resources.assets" "$player\BattleTech_Data\"
 Rand "$player\BattleTech_Data\own.bin" 1000000 9
+Rand "$player\CoreCLR\coreclr.dll" 100000 10   # UCU 3.x player layout: the current launcher installs 3.x only
 [IO.File]::WriteAllText("$player\steam_appid.txt", '637090')
 # A mod loader in ModSupport\, inert there as in a release, so the modded-update leg can turn mod support on.
 Rand "$player\ModSupport\winhttp.dll" 1200 31; Rand "$player\ModSupport\BattleTechPortBootstrap.dll" 900 32
@@ -132,6 +133,8 @@ Rand "$m\Mods\ModTek\lib\ModTek.Preloader.dll" 3000 21; [IO.File]::WriteAllText(
 Rand "$m\Mods\CustomUnits\CustomUnits.dll" 4000 22; [IO.File]::WriteAllText("$m\Mods\CustomUnits\mod.json", '{"Name":"CustomUnits"}')
 Rand "$m\Mods\BT_Extended\StreamingAssets\data\mech\mechdef_x.json" 500 23; Rand "$m\Mods_sfx\a.bnk" 2000 24; Rand "$m\ModSaves\s.sav" 800 25
 Rand "$m\winhttp.dll" 1500 26; [IO.File]::WriteAllText("$m\doorstop_config.ini", "target_assembly=Mods\ModTek\lib\ModTek.Preloader.dll`r`n")
+# The player opted out of in-mission saves, so an update doesn't add UCU's marker under Mods\\.port (that is the launcher's, not the pack's).
+New-Item -ItemType Directory -Force "$m\Mods\.port" | Out-Null; [IO.File]::WriteAllText("$m\Mods\.port\bta-combat-saves.off", '')
 function PackTree { (Tree "$m\Mods") + (Tree "$m\Mods_sfx") + (Tree "$m\ModSaves") }
 $pack = PackTree
 Run $steam $m '--mods'
@@ -217,7 +220,7 @@ Check 'every retail copy is as it was' ((@('steam-copy', 'steam-copy2', 'gog-cop
 # is unchanged. Typing is by window message (win.ps1), so it takes no focus and sends no physical input.
 function WindowLeg {
 . (Join-Path $PSScriptRoot 'win.ps1')
-$ini = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'BattleTechUCU\launcher.ini'
+$ini = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'BattleTechUCU-U7\launcher.ini'
 function IniState { if (Test-Path $ini) { (Get-FileHash $ini).Hash + (Get-Item $ini).LastWriteTimeUtc.Ticks } else { 'none' } }
 $iniBefore = IniState
 # A passed retail check is remembered (RememberRetail, 1.0.15.0), so step 1 writes launcher.ini: keep the user's bytes and put them back.

@@ -461,8 +461,9 @@ namespace ReleaseGate
             return problem;
         }
 
-        /// <summary>As above, giving the whole plan (null when the folder is refused before it is read); progress counts the package files read.</summary>
-        public static string CheckDest(string dest, RetailCheck c, out Plan plan, InstallProgress progress)
+        /// <summary>As above, giving the whole plan (null when the folder is refused before it is read); progress counts the package files read.
+        /// allowReplaceOffer lets the window plan a folder holding UCU 2.x before the player agrees to replace it.</summary>
+        public static string CheckDest(string dest, RetailCheck c, out Plan plan, InstallProgress progress, bool allowReplaceOffer = false)
         {
             plan = null;
             long space = 0;
@@ -498,11 +499,11 @@ namespace ReleaseGate
                 return "Install somewhere outside your BATTLETECH folder. The original game stays as it is.";
 #endif
 #if UCU_MAC
-            string refusal = DestRefusal(dest, c.Entries) ?? Lines.Refusal(full);
+            string refusal = DestRefusal(dest, c.Entries) ?? Lines.Refusal(full, allowReplaceOffer);
             if (refusal != null) return refusal;
             string pkg = MacPlatform.RealPath(Path.GetFullPath(PackageFolder)).TrimEnd('/') + "/";
 #else
-            string foreign = ForeignGame(dest) ?? Lines.Refusal(full);
+            string foreign = ForeignGame(dest) ?? Lines.Refusal(full, allowReplaceOffer);
             if (foreign != null) return foreign;
             string pkg = Path.GetFullPath(PackageFolder).TrimEnd('\\') + "\\";
 #endif
@@ -1047,7 +1048,7 @@ namespace ReleaseGate
         {
             try
             {
-                return new HashSet<string>(PublicManifest.Read(File.ReadAllBytes(manifest)).Values.Where(r => r.Origin == PublicManifest.Retail).Select(r => r.Path), StringComparer.OrdinalIgnoreCase);
+                return new HashSet<string>(PublicManifest.ReadLegacy(File.ReadAllBytes(manifest)).Values.Where(r => r.Origin == PublicManifest.Retail).Select(r => r.Path), StringComparer.OrdinalIgnoreCase);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidDataException) { return null; }   // unknown: count nothing as freed
         }
@@ -1114,7 +1115,7 @@ namespace ReleaseGate
         /// </summary>
         static void ClearTwoLoader(string dest)
         {
-#if UCU_MAC
+#if UCU_MAC && !UCU_LINUX
             string res = Path.Combine(dest, "BattleTech.app", "Contents", "Resources"), mods = Path.Combine(res, "Mods");
             if (Directory.Exists(res)) File.Delete(Path.Combine(res, DoorstopFiles[1]));
             foreach (string f in LoaderFilesPlaced(dest)) File.Delete(f);      // "BattleTech with mods.command", when it is 2.x's own
@@ -1321,7 +1322,7 @@ namespace ReleaseGate
                     WritePlacedModsIndex(dest);
                     if (File.Exists(off)) File.Delete(off);
                     return hasBundledModTek
-                        ? "Mod support is on: universal ModTek (CoreCLR) is installed in Mods\\ModTek."
+                        ? "Mod support is on: universal ModTek is installed in Mods\\ModTek."
                         : "Mod support is on: ModTek mods in the Mods folder load when the game starts.";
                 }
                 foreach (string f in loader)
@@ -1408,22 +1409,39 @@ namespace ReleaseGate
 
         static void PreparePaintTargets(string dest, string prep)
         {
-            string tool = Path.Combine(prep, "MechPainterPrep.exe");
-            if (!File.Exists(tool)) return;
-            string args = "--game " + PrepQuote(dest) + " --mods " + PrepQuote(Path.Combine(dest, "Mods")) + " --after-link" +
-                " --catalog " + PrepQuote(Path.Combine(prep, "catalog.json.gz")) +
-                " --output " + PrepQuote(Path.Combine(dest, "MechPainter", "target-map.json"));
+            var psi = PaintPrepCommand(dest, prep);
+            if (psi == null) return;
             try
             {
                 // Not waited on: a large modpack's scan takes minutes and this runs from the launcher's UI thread. The mod
                 // reads the map when the game starts and ignores one that is missing or half-written.
-                var psi = new System.Diagnostics.ProcessStartInfo(tool, args)
-                {
-                    UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = prep,
-                };
                 using (System.Diagnostics.Process.Start(psi)) { }
             }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException) { }
+        }
+
+        static System.Diagnostics.ProcessStartInfo PaintPrepCommand(string dest, string prep)
+        {
+            string tool = Path.Combine(prep, "MechPainterPrep.exe");
+            if (!File.Exists(tool)) return null;
+            string args = "--game " + PrepQuote(dest) + " --mods " + PrepQuote(Path.Combine(dest, "Mods")) + " --after-link" +
+                " --catalog " + PrepQuote(Path.Combine(prep, "catalog.json.gz")) +
+                " --output " + PrepQuote(Path.Combine(dest, "MechPainter", "target-map.json"));
+            return new System.Diagnostics.ProcessStartInfo(tool, args) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = prep };
+        }
+
+        /// <summary>The Mech Painter run for an install's mods, or null when the release carries no tool.</summary>
+        public static System.Diagnostics.ProcessStartInfo PaintPrepCommand(string dest)
+        {
+            return PaintPrepCommand(dest, Path.Combine(dest, "ModSupport", "MechPainterPrep"));
+        }
+
+        /// <summary>The paint reader and packs into Mods\, as mod support's switch-on places them.</summary>
+        public static void InstallPaintFiles(string dest)
+        {
+            string support = Path.Combine(dest, "ModSupport");
+            InstallBundledPaintReader(dest, support);
+            InstallBundledPaintPacks(dest, Path.Combine(support, "MechPainterPrep"));
         }
 
         static void InstallBundledModTek(string srcDir, string dstDir)
@@ -1868,11 +1886,51 @@ namespace ReleaseGate
         /// <summary>The player's audio settings file, which the host reads from the install folder (UcuWwiseAudioHost.ConfigFileName).</summary>
         public const string WwiseConfigName = "ucu-wwise-audio.json";
 
+#if UCU_LINUX
+        /// <summary>
+        /// The install's own copy of retail's libAkSoundEngine.so. Forcing Proton on BATTLETECH makes Steam replace the Linux game
+        /// with the Windows one, which takes retail's library away (GitHub issue 117).
+        /// </summary>
+        public const string WwiseCodebookName = "ucu-wwise-codebook.so";
+
+        /// <summary>
+        /// Why the player in dest would start without sound, or null: its sound settings name a file that is gone. An install whose
+        /// own copy is there is put right instead (a UCU folder that was moved still names the old place).
+        /// </summary>
+        public static string SoundProblem(string dest)
+        {
+            string file = Path.Combine(dest, WwiseConfigName), copy = Path.Combine(Path.GetFullPath(dest), WwiseCodebookName), book;
+            try
+            {
+                if (!File.Exists(file)) return null;
+                using (var d = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file)))
+                {
+                    System.Text.Json.JsonElement v;
+                    if (!d.RootElement.TryGetProperty("codebook", out v)) return null;
+                    book = v.GetString();
+                }
+                if (string.IsNullOrEmpty(book) || File.Exists(book)) return null;
+                if (Path.GetFileName(book) == WwiseCodebookName && File.Exists(copy))
+                {
+                    WriteCodebookPath(file, copy);
+                    return null;
+                }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.Text.Json.JsonException || e is InvalidOperationException) { return null; }
+            // Retail's library is BATTLETECH/BattleTech_Data/Plugins/x86_64/libAkSoundEngine.so: four names up is the game's folder.
+            string retail = book;
+            for (int i = 0; i < 4 && retail != null; i++) retail = Path.GetDirectoryName(retail);
+            return "UCU would start without sound. " + (!string.IsNullOrEmpty(retail) && Gate.IsWindowsCopy(retail)
+                ? "BATTLETECH is now the Windows version. " + Gate.GetLinuxVersion
+                : "A file it needs for sound is missing: " + book + ". Choose Repair / update on the Tools tab, with the Linux version of BATTLETECH installed.");
+        }
+#endif
+
         /// <summary>
         /// Writes WwiseConfigName in the install folder with the path of retail's AkSoundEngine, the one retail file the player's managed
         /// Wwise needs for sound (its Vorbis codebook; Steam's and GOG's both pass the player's check). Without it the player starts silent.
-        /// A retail without the file leaves things as they are (the player still searches the usual places). A file with other keys is
-        /// someone's own and is kept.
+        /// On Linux the install gets its own copy and names that, so it no longer depends on retail. A retail without the file leaves
+        /// things as they are (the player still searches the usual places). A settings file with other keys is someone's own and is kept.
         /// </summary>
         public static void WriteWwiseConfig(string retail, string dest)
         {
@@ -1883,12 +1941,25 @@ namespace ReleaseGate
 #endif
             string file = Path.Combine(dest, WwiseConfigName);
             if (!File.Exists(book)) return;
-            string json = "{\"codebook\": \"" + book.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}\n";
             if (File.Exists(file))
             {
                 string old = File.ReadAllText(file);
-                if (old == json || old.Split(new[] { "\":" }, StringSplitOptions.None).Length != 2 || !old.Contains("\"codebook\"")) return;
+                if (old.Split(new[] { "\":" }, StringSplitOptions.None).Length != 2 || !old.Contains("\"codebook\"")) return;
             }
+#if UCU_LINUX
+            string copy = Path.Combine(Path.GetFullPath(dest), WwiseCodebookName);
+            File.Copy(book, copy + ".part", true);
+            if (File.Exists(copy)) File.Delete(copy);
+            File.Move(copy + ".part", copy);
+            book = copy;
+#endif
+            WriteCodebookPath(file, book);
+        }
+
+        static void WriteCodebookPath(string file, string book)
+        {
+            string json = "{\"codebook\": \"" + book.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}\n";
+            if (File.Exists(file) && File.ReadAllText(file) == json) return;
             File.WriteAllText(file + ".part", json);
             if (File.Exists(file)) File.Delete(file);
             File.Move(file + ".part", file);

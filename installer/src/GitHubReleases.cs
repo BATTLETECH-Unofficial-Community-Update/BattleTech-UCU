@@ -348,7 +348,8 @@ namespace ReleaseGate
                 string.Equals(a["name"] as string, Gate.LinuxVaultName, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(a["name"] as string, Remote.U7BuildName, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(a["name"] as string, PublicManifest.U7FileName, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(a["name"] as string, "ucu-macos-arm64-u7", StringComparison.OrdinalIgnoreCase));
+                string.Equals(a["name"] as string, "ucu-macos-arm64-u7", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(a["name"] as string, "ucu-setup-macos-arm64-u7.zip", StringComparison.OrdinalIgnoreCase));
         }
 
         static DateTimeOffset PublishedAt(Dictionary<string, object> r)

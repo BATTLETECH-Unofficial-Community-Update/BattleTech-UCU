@@ -17,14 +17,16 @@
 //                                                                                tool opens when it is started with no arguments
 //                                                                                from "BattleTech UCU Launcher.app", which install,
 //                                                                                update and repair write into the install (MacLauncher.cs)
-//   ucu link      --dest <folder> --pack <folder> [--copy] [--no-saves]          links (or copies) a mod pack's mods into a Unity 7 install
+//   ucu link      --dest <folder> --pack <folder> [--copy] [--no-saves]          links (or copies) a mod pack's mods into a UCU 3.x install
 //   ucu unlink    --dest <folder>                                                takes them out again (PackLinker.cs)
-//   ucu uninstall --dest <folder> [--dry-run]                                    removes a UCU 2.x install (Uninstall.cs): UCU's files go,
-//                                                                                saves and the player's own mods stay; it doesn't ask.
+//   ucu uninstall --dest <folder> [--dry-run]                                    removes an existing UCU 2.x install (Uninstall.cs): UCU's
+//                                                                                files go, saves and the player's own mods stay; it doesn't ask.
 //                                                                                --dry-run only says what would go and stay
-// --line 2|3 (every command, and ucu launcher): the UCU line to work on, 2.x (Unity 6) or 3.x (Unity 7; Lines.cs). Without it a
-// command works on the line of the install in --dest, and a new install is of the line this build starts on.
-// --over-2x (install, with --line 3): installs 3.x over the 2.x install in --dest, which is replaced. Without it that is refused.
+// --line 2 (every command): works on an existing UCU 2.x install to update, repair, verify or uninstall it; it can't install
+// 2.x. UCU 3.x is the default (and --line 3 names it). Without --line an update/repair/verify works on the line of the install
+// in --dest.
+// --over-2x (with --dest holding an existing UCU 2.x install): replaces it with UCU 3.x in that folder. Without it a 2.x folder
+// is refused, and the refusal names --over-2x. Kept so older instructions still work.
 // --remote reads a release online (default: Remote.DefaultSource, the macOS data repository); with no package beside the tool
 // it is the default. --retail defaults to the Steam library's BATTLETECH, else GOG's BATTLETECH folder in /Applications or
 // ~/Applications (Gate.FindGog). Before the first write of an install or update the
@@ -69,15 +71,18 @@ namespace ReleaseGate
                 {
                     if (real[i] == "--dest" && i + 1 < real.Length) dest = Path.GetFullPath(real[++i]);
                     else if (real[i] == "--line" && i + 1 < real.Length && Lines.Parse(real[i + 1]) != 0) want = Lines.Parse(real[++i]);
+                    else if (real[i] == "--over-2x") { }    // accepted for old instructions; the window asks its own confirmation
                     else if (real[i] == "--unlock-url" && i + 1 < real.Length) Unlock.UrlOverride = real[++i];
                     else if (real[i] == "--steam-root" && i + 1 < real.Length) SaveBackup.SteamRootOverride = Path.GetFullPath(real[++i]);
                     else if (real[i] == "--backup-root" && i + 1 < real.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(real[++i]);
                     else if (real[i] == "--official-mods-source" && i + 1 < real.Length) OfficialMods.Source = SourceArg(real[++i]);
                     else if (real[i] == "--tool-feed" && i + 1 < real.Length) Remote.ToolFeed = real[++i];
-                    else return Fail("Usage: ucu launcher [--dest <folder>] [--line 2|3]", Usage);
+                    else return Fail("Usage: ucu launcher [--dest <folder>]", Usage);
                 }
-                if (want == 0) want = dest != null ? Lines.Of(dest) : Launcher.OpeningLine(MacLauncher.InstallBeside());
-                if (want != 0 && want != Lines.Current) Lines.Use(want);
+                // An Intel Mac can't run 3.x: its window manages an existing 2.x install and says 3.x needs Apple silicon.
+                if (Lines.IntelMac) want = Lines.Two;
+                if (want == 0) want = Lines.Three;
+                if (want != Lines.Current) Lines.Use(want);
                 return Window(dest);
             }
             return Command(a);
@@ -134,7 +139,7 @@ namespace ReleaseGate
                 else if (a[i] == "--remote") remote = i + 1 < a.Length && !a[i + 1].StartsWith("--") ? a[++i] : Remote.DefaultSource;
                 else if (a[i] == "--dry-run") dryRun = true;
                 else if (a[i] == "--line" && i + 1 < a.Length && Lines.Parse(a[i + 1]) != 0) line = Lines.Parse(a[++i]);
-                else if (a[i] == "--over-2x" && cmd == "install") over2x = true;
+                else if (a[i] == "--over-2x") over2x = true;
                 else if (a[i] == "--accept-modified-retail") acceptModifiedRetail = true;
                 else if (a[i] == "--unlock-url" && i + 1 < a.Length) Unlock.UrlOverride = a[++i];
                 else if (a[i] == "--steam-root" && i + 1 < a.Length) SaveBackup.SteamRootOverride = Path.GetFullPath(a[++i]);
@@ -319,7 +324,7 @@ namespace ReleaseGate
 
         static int Install(string dest, string retail, string remote, bool dryRun, bool acceptModifiedRetail)
         {
-            string notHere = MacLines.NotHere(Lines.Current) ?? Lines.Refusal(dest);      // before any server is asked
+            string notHere = MacLines.NotHere(Lines.Current);
             if (notHere != null) return Fail(notHere, (int)InstallResult.Failed);
             retail = retail ?? Gate.FindRetail();
 #if UCU_LINUX
@@ -333,7 +338,8 @@ namespace ReleaseGate
 #else
             if (retail == null) return Fail("BATTLETECH wasn't found in your Steam libraries or in Applications (GOG). Pass --retail <the folder that holds BattleTech.app>.", (int)InstallResult.NoRetail);
 #endif
-            string inside = Installer.InsideRetail(dest, retail) ?? Installer.DestRefusal(dest, new Entry[0]);   // before any server is asked
+            // Before any server is asked. BATTLETECH itself looks like 2.x, so its own refusals come before the line's.
+            string inside = Installer.InsideRetail(dest, retail) ?? Installer.DestRefusal(dest, new Entry[0]) ?? Lines.Refusal(dest);
             if (inside != null) return Fail(inside, (int)InstallResult.Failed);
             if (remote == null && !Installer.HasPackage) remote = Remote.DefaultSource;
             if (remote != null)

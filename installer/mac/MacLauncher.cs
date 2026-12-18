@@ -20,7 +20,7 @@ namespace ReleaseGate
     static class MacLauncher
     {
         public const string BundleName = "BattleTech UCU Launcher.app";
-        public static string ShortcutName { get { return ReleaseGate.Launcher.ShortcutNameFor(Gate.U7); } }
+        public static string ShortcutName { get { return ReleaseGate.Launcher.ShortcutName; } }
         const string Exe = "ucu";
 
         /// <summary>This tool's own file (a single-file app has no assembly location).</summary>
@@ -76,8 +76,8 @@ namespace ReleaseGate
         }
 
         /// <summary>
-        /// Puts (or refreshes) the launcher in an install: the notarized app this tool runs from, else the one of the release that
-        /// published this very tool. Without either it writes the unsealed bundle and says so; a sealed launcher is never replaced
+        /// Puts (or refreshes) the launcher in an install: the notarized app this tool runs from, else the newest release's when
+        /// that holds this very tool. Without either it writes the unsealed bundle and says so; a sealed launcher is never replaced
         /// by an unsealed one. The launcher that runs this, from that very bundle, keeps running. Null when a launcher is in place,
         /// otherwise why not.
         /// </summary>
@@ -94,13 +94,18 @@ namespace ReleaseGate
                 string macos = Path.Combine(app, "Contents", "MacOS"), exe = Path.Combine(macos, Exe), plist = Path.Combine(app, "Contents", "Info.plist");
                 if (new FileInfo(app).LinkTarget != null) return "The launcher couldn't be placed: " + app + " is a link.";
                 if (Sealed(app) && File.Exists(exe) && SameFile(self, exe)) return null;
-                string source = Sealed(OwnApp) ? OwnApp : null, why = "no release holds this build";
+                string source = Sealed(OwnApp) ? OwnApp : null, why = "the newest release doesn't hold this build";
                 if (source == null && OperatingSystem.IsMacOS())
                 {
                     try
                     {
-                        ToolRelease own = Remote.ReleaseOfTool(self, CancellationToken.None);
-                        if (own != null && own.App != null) source = Remote.FetchApp(own, CancellationToken.None);
+                        RemoteAsset newest = Remote.NewestApp(CancellationToken.None);
+                        if (newest != null)
+                        {
+                            string fetched = Remote.FetchApp(newest, CancellationToken.None);
+                            if (SameFile(self, ToolIn(fetched))) source = fetched;
+                            else Directory.Delete(Path.GetDirectoryName(fetched), true);
+                        }
                     }
                     catch (Exception e) when (e is IOException || e is System.ComponentModel.Win32Exception) { why = e.Message; }
                 }
@@ -157,34 +162,63 @@ namespace ReleaseGate
         }
 
         /// <summary>
-        /// The installed launcher's own update: the step that applies it, or null when there is none. It takes the newest release
-        /// with a tool when that differs from this one, and the same release when this bundle is unsealed (what an older
-        /// launcher's update leaves). A release with no notarized app can only replace the tool in an unsealed bundle.
+        /// The installed launcher's own update: the step that applies it, or null when there is none. It takes the newest
+        /// release's setup app when that holds another ucu than this one, or when this bundle is unsealed (what an older
+        /// launcher's update leaves).
         /// </summary>
         public static Action Update(CancellationToken stop)
         {
-            ToolRelease newest = Remote.NewestTool(stop);
-            if (newest == null) return null;
-            bool same = Remote.IsTool(Self, newest), isSealed = Sealed(OwnApp);
-            if (same && isSealed) return null;
-            if (newest.App != null && OperatingSystem.IsMacOS())
-            {
-                string app = Remote.FetchApp(newest, stop), mine = OwnApp;
-                return () => PlaceApp(app, mine);
-            }
-            if (same || isSealed) return null;
-            byte[] tool = Remote.Download(newest, stop);
-            return () => Replace(Self, tool, true);   // renamed over it, so the running one is untouched
+            if (!OperatingSystem.IsMacOS()) return null;   // the app is unpacked by ditto and checked by codesign
+            return Update(Remote.FetchApp, Path.Combine(LauncherSettings.Folder, "mac-launcher-checked.txt"), stop);
         }
 
-        /// <summary>Starts this tool again as the launcher (after it replaced itself).</summary>
+        // A release doesn't say which ucu its zip holds, so a new zip is downloaded to look. checkedFile keeps the answer
+        // (the zip's digest and this tool's), so each zip is downloaded once. test/mac-launcher-update.ps1 calls this.
+        static Action Update(Func<RemoteAsset, CancellationToken, string> fetch, string checkedFile, CancellationToken stop)
+        {
+            RemoteAsset newest = Remote.NewestApp(stop);
+            if (newest == null) return null;
+            bool isSealed = Sealed(OwnApp);
+            if (isSealed && File.Exists(checkedFile) && File.ReadAllText(checkedFile) == Mark(newest, Self)) return null;
+            string app = fetch(newest, stop), mine = OwnApp, mark = Mark(newest, ToolIn(app));
+            if (isSealed && mark == Mark(newest, Self))
+            {
+                Keep(checkedFile, mark);
+                Directory.Delete(Path.GetDirectoryName(app), true);   // the download's own temp folder
+                return null;
+            }
+            return () => { PlaceApp(app, mine); Keep(checkedFile, mark); };
+        }
+
+        static string ToolIn(string app) { return Path.Combine(app, "Contents", "MacOS", Exe); }
+
+        static string Mark(RemoteAsset zip, string tool)
+        {
+            using (var sha = Gate.NewSha())
+                return zip.Sha256.ToLowerInvariant() + " " + Gate.Hex(sha.ComputeHash(File.ReadAllBytes(tool)));
+        }
+
+        static void Keep(string checkedFile, string mark)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(checkedFile));
+                File.WriteAllText(checkedFile, mark);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Console.Error.WriteLine("The launcher will download this release's app again: " + e.Message); }
+        }
+
+        /// <summary>Starts this tool again as the launcher (after it replaced itself). A 2.x management run keeps --line 2.</summary>
         public static void Restart(string dest)
         {
             string exe = OwnApp != null ? Path.Combine(OwnApp, "Contents", "MacOS", Exe) : Self;
             var p = new ProcessStartInfo(exe) { UseShellExecute = false };
             p.ArgumentList.Add("launcher");
-            p.ArgumentList.Add("--line");
-            p.ArgumentList.Add(Lines.Current.ToString());
+            if (Lines.Current == Lines.Two)
+            {
+                p.ArgumentList.Add("--line");
+                p.ArgumentList.Add(Lines.Current.ToString());
+            }
             if (dest != null) { p.ArgumentList.Add("--dest"); p.ArgumentList.Add(dest); }
             Process.Start(p)?.Dispose();
         }
@@ -348,13 +382,17 @@ namespace ReleaseGate
 
         public static string ModsFolder(string dest) { return dest == null ? null : OfficialMods.ModsDir(dest); }
 
-        /// <summary>Beside the player's BATTLETECH: BATTLETECH-UCU for 2.x, BATTLETECH-UCU-U7 for 3.x, as on Windows.</summary>
-        public static string DefaultDest(string retail) { return DefaultDestFor(retail, Gate.U7); }
-
-        public static string DefaultDestFor(string retail, bool unity7)
+        /// <summary>Beside the player's BATTLETECH: BATTLETECH-UCU-U7 for the launcher's UCU 3.x; LegacyDest is where an older 2.x install sits.</summary>
+        public static string DefaultDest(string retail)
         {
             string parent = Path.GetDirectoryName(retail.TrimEnd('/')) ?? retail;
-            return Path.Combine(parent, unity7 ? "BATTLETECH-UCU-U7" : "BATTLETECH-UCU");
+            return Path.Combine(parent, "BATTLETECH-UCU-U7");
+        }
+
+        public static string LegacyDest(string retail)
+        {
+            string parent = Path.GetDirectoryName(retail.TrimEnd('/')) ?? retail;
+            return Path.Combine(parent, "BATTLETECH-UCU");
         }
 
         /// <summary>Copies text to the clipboard (pbcopy). False when it couldn't.</summary>

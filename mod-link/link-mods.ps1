@@ -30,8 +30,9 @@
   Drag the BTA folder onto "Link mods.cmd" to name it.
 
 .PARAMETER Bta       The BTA install (the folder holding Mods\ModTek), or a pack's Mods folder itself (the folder holding
-                     ModTek), such as BATTLETECH\Mods_HyadesRim beside retail's own Mods. A Mods folder brings its mods
-                     only: Mods_sfx, Music and saves beside it belong to whichever pack the install's own Mods holds.
+                     ModTek), such as BATTLETECH\Mods_HyadesRim beside retail's own Mods. A renamed Mods folder brings its
+                     mods only: Mods_sfx, Music and saves beside it belong to whichever pack the install's own Mods
+                     holds. Choosing that own Mods is the same as choosing the install.
 .PARAMETER Ucu       The BattleTech UCU install (the folder holding BattleTech.exe and .btu6-install.tsv).
 .PARAMETER Skip      Names of mods in Mods\ to leave out.
 .PARAMETER NoSaves   Don't copy BTASaves and ModSaves (a career started in BTA). By default they are copied, and a re-run only
@@ -298,7 +299,9 @@ $Bta = $Bta.TrimEnd('\')
 if ($Bta -ieq $Ucu) { Fail "The $label and UCU folders are the same folder." }
 $btaMods = Pack-Mods $Bta
 if ($btaMods -ieq (Join-Path $Ucu 'Mods')) { Fail "$btaMods is UCU's own Mods folder. Choose the pack's folder in its retail install." }
-# A Mods folder chosen directly brings its mods only; the install's own Mods_sfx, Music and saves stay out.
+# The install's own Mods chosen directly is that install: the Mods_sfx, Music and saves beside it are the pack's.
+if ($btaMods -ieq $Bta -and (Split-Path -Leaf $Bta) -ieq 'Mods') { $Bta = Split-Path -Parent $Bta }
+# Any other Mods folder (Mods_HyadesRim) brings its mods only; what is beside it belongs to the pack in the install's own Mods.
 $btaRoot = if ($btaMods -ieq $Bta) { $null } else { $Bta }
 
 # --- checks before anything is written ---

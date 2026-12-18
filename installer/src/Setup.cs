@@ -26,11 +26,11 @@
 //                                                            of failing; fingerprint, ranged, missing and packed files still fail
 //   BattleTechUCUSetup --verify <install folder>             checks every installed file against the install's copy of
 //                                                            the public manifest (ucu-manifest.tsv); no window, no network
-//   --line 2 | --line 3                                      the UCU line to work on: 2.x (Unity 6) or 3.x (Unity 7). Without it, a
-//                                                            launcher in an install opens on that install's line (or the one the
-//                                                            player chose there last), and anything else on this build's own line
-//   --over-2x                                                with --line 3 and --dest: installs 3.x over the 2.x install there, which
-//                                                            is replaced (Lines.cs). Without it a 2.x folder is refused
+//   --line 2                                                only manages, updates or uninstalls an existing UCU 2.x install; it can't
+//                                                            install 2.x. UCU 3.x is the default (--line 3 names it)
+//   --over-2x                                                with --dest holding an existing UCU 2.x install: replaces it with
+//                                                            UCU 3.x in that folder (Lines.cs). Without it a 2.x folder is refused
+//                                                            and the message names --over-2x
 //   BattleTechUCUSetup --uninstall <install folder>          removes a UCU 2.x install (Uninstall.cs): UCU's files go, saves and the
 //                                                            player's own mods stay; no window and no question. With --dry-run it
 //                                                            only says what would go and stay
@@ -154,8 +154,7 @@ namespace ReleaseGate
                 // The launcher copy in an install (Launcher.FileName), or an installer saved into one: open on that install
                 // and read a release only when the player asks for an update.
                 string home = remote == null && !Installer.HasPackage ? Launcher.InstallBeside() : null;
-                if (line == 0 && home != null) Lines.Use(Launcher.OpeningLine(home));
-                Lines.Over2x = false;   // in the window it is the player's choice on step 2
+                Lines.Over2x = false;   // in the window the player confirms the replacement; nothing is removed before that
                 if (remote == null && !Installer.HasPackage && home == null)
                 {
                     if (Installer.ZipNameRunFrom() != null) AskForZip();
@@ -238,9 +237,10 @@ namespace ReleaseGate
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(self, string.Join(" ", WithLine(Arguments.ToList()).Select(Quote))) { UseShellExecute = false }).Dispose();
         }
 
-        /// <summary>Arguments that open on the line this process works on now. A launcher from before --line ignores it.</summary>
+        /// <summary>Restarts this exe's file again with this run's arguments. A 2.x management run keeps its --line 2.</summary>
         static List<string> WithLine(List<string> l)
         {
+            if (Lines.Current != Lines.Two) return l;
             int i = l.IndexOf("--line");
             if (i >= 0) l.RemoveRange(i, Math.Min(2, l.Count - i));
             l.Add("--line");

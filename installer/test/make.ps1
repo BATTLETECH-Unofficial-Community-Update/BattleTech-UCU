@@ -28,6 +28,7 @@ Rand "$p1\BattleTech_Data\sub\d.bin" (500KB) 5
 Rand "$p1\BattleTech_Data\dup1.bin" (300KB) 6
 Copy-Item "$p1\BattleTech_Data\dup1.bin" "$p1\BattleTech_Data\sub\dup2.bin"
 Rand "$p1\BattleTech_Data\big.bin" (12MB) 7
+Rand "$p1\CoreCLR\coreclr.dll" (100KB) 9   # UCU 3.x player layout: the launcher packages and installs 3.x only
 
 $p2 = "$Root\p2"
 Copy-Item -Recurse $p1 $p2
@@ -41,5 +42,5 @@ foreach ($v in 1, 2) {
 }
 [Reflection.Assembly]::LoadFrom("$Root\tools\BattleTechUCUSetup.exe") | Out-Null
 $parts = [ReleaseGate.Volumes]::WriteParts("$Root\pkg2", "$Root\serve2", 'test2', 16MB, $null, [Threading.CancellationToken]::None)
-Copy-Item "$Root\pkg2\package.vault", "$Root\pkg2\BattleTechUCUSetup.exe" "$Root\serve2"
+Copy-Item "$Root\pkg2\package-u7.vault", "$Root\pkg2\BattleTechUCUSetup.exe" "$Root\serve2"
 Get-ChildItem "$Root\serve2" | ForEach-Object { '{0} {1}' -f $_.Name, $_.Length }

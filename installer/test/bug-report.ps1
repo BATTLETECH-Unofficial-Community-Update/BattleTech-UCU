@@ -12,7 +12,7 @@ function Check([string]$what, [bool]$ok) { if ($ok) { "ok   $what" } else { "FAI
 function Put([string]$path, [string]$text) { New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null; [IO.File]::WriteAllText($path, $text) }
 
 Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"
-Copy-Item (Join-Path (Split-Path $gate) 'mod-link\link-mods.ps1') "$Root\mod-link\"
+Copy-Item (Join-Path (Split-Path $gate) 'mod-link\link-mods.ps1'), (Join-Path (Split-Path $gate) 'mod-link\link-mods.sh') "$Root\mod-link\"
 foreach ($s in @{ File = 'Launcher.cs'; Folders = @{ ApplicationData = 'Roaming' } }, @{ File = 'BugReport.cs'; Folders = @{ LocalApplicationData = 'Local' } }) {
     $f = "$Root\src\src\$($s.File)"; $t = [IO.File]::ReadAllText($f)
     foreach ($k in $s.Folders.Keys) {
@@ -73,7 +73,7 @@ $zip = $report.GetMethod('Collect', $all).Invoke($null, [object[]]@($t, "$Root\o
 $z = [IO.Compression.ZipFile]::OpenRead($zip)
 function Entry([string]$name) { $e = $z.GetEntry($name); if (-not $e) { return '' }; $r = New-Object IO.StreamReader $e.Open(); try { $r.ReadToEnd() } finally { $r.Dispose() } }
 $sys = Entry 'system.txt'
-Check 'system.txt names the 3.x install and line' ($sys.Contains("\three (") -and $sys.Contains('UCU 3.x (Unity 7)'))
+Check 'system.txt names the 3.x install and line' ($sys.Contains("\three (") -and $sys.Contains('UCU 3.x;'))
 Check 'the 3.x settings go in' ((Entry 'launcher/launcher.ini').Contains('-marker-u7') -and $sys.Contains('-marker-u7'))
 Check 'the 3.x install logs and Player.log go in' ($null -ne $z.GetEntry('install/battlehinge.log') -and $null -ne $z.GetEntry('game/Player.log'))
 $z.Dispose()

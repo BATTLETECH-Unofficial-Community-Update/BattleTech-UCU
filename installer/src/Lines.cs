@@ -1,7 +1,7 @@
-// The two UCU lines one launcher manages: 2.x (Unity 6, Mono) and 3.x (Unity 7, CoreCLR). Each is an install of its own, in its own
-// folder; the player switches between them. 3.x can also be installed over a 2.x folder, to save disk space, but only when the
-// player chose that. Gate.U7 holds the line this process works on; this file tells which line a folder holds and keeps one line's
-// install from being written over the other's.
+// UCU 3.x is the line the launcher installs and updates. An existing UCU 2.x install is still read (its record, manifest and
+// settings), can be updated to 3.x in the same folder through the over path (with the player's agreement), and can be managed
+// or uninstalled with --line 2 when it already exists. Gate.U7 holds the line this process works on; this file tells which
+// line a folder holds and keeps one line's install from being written over the other's.
 using System;
 using System.IO;
 
@@ -11,12 +11,12 @@ namespace ReleaseGate
     {
         public const int Two = 2, Three = 3;
 
-        /// <summary>The line this process works on.</summary>
+        /// <summary>The line this process works on: UCU 3.x unless --line 2 manages an existing UCU 2.x install.</summary>
         public static int Current { get { return Gate.U7 ? Three : Two; } }
 
         public static string Name(int line) { return line == Three ? "UCU 3.x" : "UCU 2.x"; }
 
-        /// <summary>The player chose to install 3.x over a 2.x install (the window's second choice, or --over-2x).</summary>
+        /// <summary>The player agreed to replace the UCU 2.x install in the folder: --over-2x, or the window's confirmation.</summary>
         public static bool Over2x;
 
         /// <summary>A --line argument: "2" or "3" ("2.x" and "3.x" too); 0 for anything else.</summary>
@@ -94,6 +94,13 @@ namespace ReleaseGate
             return l == 0 || l == Current;
         }
 
+        /// <summary>True for a folder that already holds a UCU 2.x install (its record, unfinished marker or manifest).</summary>
+        public static bool ExistingTwo(string dir)
+        {
+            if (Of(dir) != Two) return false;
+            return File.Exists(Path.Combine(dir, Installer.RecordName)) || Installer.Unfinished(dir) || File.Exists(TwoManifest(dir));
+        }
+
         /// <summary>The 2.x manifest an install keeps, under this platform's name.</summary>
         static string TwoManifest(string dest)
         {
@@ -112,29 +119,81 @@ namespace ReleaseGate
         {
             manifest = TwoManifest(dest);
             if (!Gate.U7) return false;
-#if UCU_LINUX
-            return false;   // the Linux player never replaces a Windows install
-#else
             return Of(dest) == Two || (File.Exists(manifest) && File.Exists(Path.Combine(dest, Installer.RecordName)));
+        }
+
+        /// <summary>True when the window may offer to replace the UCU 2.x install in dest with UCU 3.x.</summary>
+        public static bool CanOfferReplace(bool intelMac, int currentLine, int destLine)
+        {
+            return currentLine == Three && !intelMac && destLine == Two;
+        }
+
+        /// <summary>True on an Intel Mac, where UCU 3.x can't run and the launcher manages an existing UCU 2.x install.</summary>
+        public static bool IntelMac
+        {
+            get
+            {
+#if UCU_MAC && !UCU_LINUX
+                return OperatingSystem.IsMacOS() && System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.X64;
+#else
+                return false;
+#endif
+            }
+        }
+
+        /// <summary>Why a line can't run on this computer, or null. An Intel Mac runs only 2.x; Linux has only 3.x.</summary>
+        public static string NotHere(int line) { return NotHereFor(line, IsMac(), IsLinux(), IntelMac); }
+
+        /// <summary>The platform-independent form of NotHere, so the tests can check the Intel Mac and Linux cases.</summary>
+        public static string NotHereFor(int line, bool mac, bool linux, bool intel)
+        {
+            if (linux) return line == Two ? "UCU 2.x has no Linux version, so it can't be installed here. Nothing was changed." : null;
+            if (mac && line == Three && intel) return "UCU 3.x needs a Mac with Apple silicon.";
+            return null;
+        }
+
+        static bool IsMac()
+        {
+#if UCU_MAC && !UCU_LINUX
+            return OperatingSystem.IsMacOS();
+#else
+            return false;
+#endif
+        }
+
+        static bool IsLinux()
+        {
+#if UCU_LINUX
+            return true;
+#else
+            return false;
 #endif
         }
 
         /// <summary>
-        /// Why this line can't be installed into the folder, or null. 2.x never goes over 3.x; 3.x goes over 2.x only when the
-        /// player chose it. The window, the command line and Installer.Install all ask.
+        /// Why this line can't be installed into the folder, or null. 3.x goes over an existing 2.x install only when the player agreed
+        /// (--over-2x, or the window's own confirmation). 2.x never goes over 3.x and can't be installed new: --line 2 only manages or
+        /// uninstalls an existing 2.x install. The window, the command line and Installer.Install all ask.
         /// </summary>
-        public static string Refusal(string dest)
+        public static string Refusal(string dest) { return Refusal(dest, false); }
+
+        /// <summary>As above; allowReplaceOffer lets the window read a 2.x folder to offer replacing it, before the player agrees.</summary>
+        public static string Refusal(string dest, bool allowReplaceOffer)
         {
-            int there = Of(dest);
-            if (there == 0 || there == Current) return null;
-            if (there == Three)
-                return "That folder holds " + Name(Three) + ", and " + Name(Two) + " can't be installed over it. Choose another folder for " + Name(Two) + ". Nothing was changed.";
-#if UCU_LINUX
-            return "That folder holds the Windows version of " + Name(Two) + ". Choose another folder for the Linux version of " + Name(Three) + ". Nothing was changed.";
-#else
-            if (Over2x) return null;
-            return "That folder holds " + Name(Two) + ". Choose another folder to keep it, or choose to install " + Name(Three) + " over it (--over-2x on the command line). Nothing was changed.";
-#endif
+            if (Current == Two)
+            {
+                if (Of(dest) == Three)
+                    return "That folder holds " + Name(Three) + ". " + Name(Two) + " can't be installed over it. Nothing was changed.";
+                if (!ExistingTwo(dest))
+                    return "That folder holds no existing " + Name(Two) + " install. " + Name(Two) + " can't be installed any more; install " + Name(Three) + " instead. Nothing was changed.";
+                return null;
+            }
+            // BATTLETECH's own files read as 2.x too. Without a UCU record it is the player's game, and --over-2x doesn't change that.
+            if (Of(dest) == Two && !ExistingTwo(dest))
+                return "That folder holds a copy of BATTLETECH that UCU didn't install. Choose another folder. Nothing was changed.";
+            if (Of(dest) == Two && !Over2x && !allowReplaceOffer)
+                return "That folder holds " + Name(Two) + ". Choose another folder to install " + Name(Three) + ", or pass --over-2x to replace " + Name(Two) + " there. Nothing was changed.";
+            return null;
         }
     }
 }

@@ -1,12 +1,18 @@
-# One launcher, two lines (src/Lines.cs, LineSwitch.cs, Uninstall.cs), on synthetic folders under -Root: a small 2.x and a small 3.x
-# player packed from random bytes, a synthetic BATTLETECH, and installer builds whose settings live under -Root, so the user's own
-# launcher.ini, installs and shortcuts are neither read nor written.
-#   PARALLEL   3.x beside 2.x; neither line goes onto the other's folder unasked, and 2.x never over 3.x
-#   OVER       --over-2x turns a 2.x folder into 3.x: 2.x's files and loader gone; own mods, a linked pack and saves kept; a run that
-#              failed halfway is finished as 3.x; the room 2.x's files give back is counted, linked BATTLETECH files aren't
-#   UNINSTALL  2.x goes and what is the player's stays; a pack's own install, BATTLETECH and a 3.x install are as they were
-#   WINDOW     the strip switches lines, step 2 offers both places, Tools uninstalls (window-lines.ps1, on a desktop of its own)
-# -Root on C: (an exe in tools/ can't write on this workstation).
+# The launcher installs and updates UCU 3.x only; it replaces an existing UCU 2.x install in the same folder only with the
+# player's agreement, manages a 3.x install when both exist, and leaves the 2.x uninstall as the only way to remove a 2.x
+# folder. On synthetic folders under -Root: small 2.x and 3.x players packed from random bytes, a synthetic BATTLETECH, and
+# installer builds whose settings live under -Root, so the user's own launcher.ini, installs and shortcuts are neither read nor
+# written.
+#   NEITHER     3.x installs in its default folder when no 2.x exists
+#   TWO ONLY    a new 2.x install is refused; --line 2 updates an existing 2.x install; 3.x over 2.x needs --over-2x (and the refusal
+#               names it); nothing changes without it
+#   OVER        --over-2x turns a 2.x folder into 3.x: 2.x's files and loader gone; own mods, a linked pack and saves kept; a run that
+#               failed halfway is finished as 3.x; the room 2.x's files give back is counted, linked BATTLETECH files aren't
+#   BOTH        a 3.x install and a separate 2.x install: uninstalling 2.x leaves 3.x alone
+#   UNINSTALL   2.x goes and what is the player's stays; a pack's own install, BATTLETECH and a 3.x install are as they were
+#   WINDOW      the window offers 2.x -> 3.x with one confirmation, declines cleanly, manages 3.x when both exist, and uninstalls
+#               a leftover 2.x only after its question (window-lines.ps1, on a hidden desktop of its own)
+# -Root under EVID (an exe in tools/ can't write on this workstation).
 param([Parameter(Mandatory)][string]$Root, [switch]$NoWindow)
 $ErrorActionPreference = 'Stop'
 if (Test-Path $Root) { throw "Root exists: $Root" }
@@ -29,7 +35,7 @@ function Tree([string]$d) {
 
 # The build under test, with its settings under -Root and no network.
 Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"
-New-Item -ItemType Directory -Force "$Root\mod-link" | Out-Null; Copy-Item (Join-Path (Split-Path $gate) 'mod-link\link-mods.ps1') "$Root\mod-link\"
+New-Item -ItemType Directory -Force "$Root\mod-link" | Out-Null; Copy-Item (Join-Path (Split-Path $gate) 'mod-link\link-mods.ps1'), (Join-Path (Split-Path $gate) 'mod-link\link-mods.sh') "$Root\mod-link\"
 foreach ($s in 'Launcher.cs', 'Unlock.cs') {
     $f = "$Root\src\src\$s"; $t = [IO.File]::ReadAllText($f)
     $n = $t.Replace('Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)', "@`"$Root\profile`"")
@@ -70,16 +76,20 @@ Rand "$p3\ModSupport\ModTek\lib\ModTek.Preloader.dll" 2000 62; Put "$p3\ModSuppo
 foreach ($x in 2, 3) {
     $o = & "$bin\ReleasePack.exe" --player "$Root\p$x" --retail $steam --key "$Root\key.txt" --out "$Root\pkg$x" 2>&1
     if ($LASTEXITCODE -ne 0) { $o; throw "pack $x failed" }
-    Copy-Item $setup "$Root\pkg$x\setup.exe"        # the same exe installs both lines
+    Copy-Item $setup "$Root\pkg$x\setup.exe"        # the same 3.x launcher installs either package's player, only 3.x by default
 }
 $ErrorActionPreference = 'Continue'   # the installer reports on stderr; exit codes are checked
-function Run([int]$line, [string]$dest, [string[]]$more = @(), [string]$pkg = "$Root\pkg$line") {
-    $lines = & "$pkg\setup.exe" --line $line --retail $steam --dest $dest --steam-root "$Root\no-steam" --backup-root "$Root\no-steam" @more 2>&1 | ForEach-Object { "$_" }
+function Run([int]$line, [string]$dest, [string[]]$more = @(), [string]$pkg = "") {
+    $a = @(); if ($line -ne 0) { $a += '--line', $line }
+    if (-not $pkg) { $pkg = if ($line -eq 2) { "$Root\pkg2" } else { "$Root\pkg3" } }
+    $lines = & "$pkg\setup.exe" @a --retail $steam --dest $dest --steam-root "$Root\no-steam" --backup-root "$Root\no-steam" @more 2>&1 | ForEach-Object { "$_" }
     $script:code = $LASTEXITCODE; $script:out = ($lines -join ' ')
 }
 function Verify([string]$d) { & $setup --verify $d *> $null; $LASTEXITCODE -eq 0 }
-[void][Reflection.Assembly]::LoadFrom($setup)
+$setupAsm = [Reflection.Assembly]::LoadFrom($setup)
 function LineOf([string]$d) { [ReleaseGate.Lines]::Of($d) }
+function Uninstall([string]$d, [string[]]$more = @()) { $script:out = (& $setup --uninstall $d @more 2>&1 | ForEach-Object { "$_" }) -join ' '; $script:code = $LASTEXITCODE }
+function Left([string]$d) { if (Test-Path $d) { (Get-ChildItem $d -Recurse -Force | Where-Object { -not $_.PSIsContainer -or $_.LinkType } | ForEach-Object { $_.FullName.Substring($d.Length + 1) } | Sort-Object) -join ',' } else { 'absent' } }
 # Every file of a player is in the install, byte for byte; what else the install holds is returned.
 function Extra([string]$d, [string]$player) {
     $have = @{}; Get-ChildItem -LiteralPath $d -Recurse -File -Force | Where-Object { $_.FullName -notmatch '\\Mods\\' } | ForEach-Object { $have[$_.FullName.Substring($d.Length + 1)] = $true }
@@ -91,24 +101,60 @@ function Extra([string]$d, [string]$player) {
     }
     $have.Keys | Sort-Object
 }
+# An existing UCU 2.x install, made the way the old installer left it: its player files, its record from its release's manifest,
+# the manifest itself, and the Doorstop loader it placed beside the game (those loader files are not in the record).
+function Record([string]$d, [string]$manifest) {
+    $lines = Get-Content -LiteralPath $manifest | Where-Object { $_ -and ($_ -notlike '#*') } | ForEach-Object {
+        $c = $_ -split "`t"
+        $f = Join-Path $d ($c[0] -replace '/', '\')
+        if (Test-Path -LiteralPath $f -PathType Leaf) {
+            $it = Get-Item -LiteralPath $f
+            $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash.ToLowerInvariant()
+            "$($c[0])`t$($it.Length)`t$sha`t$($it.LastWriteTimeUtc.Ticks)"
+        }
+    }
+    [IO.File]::WriteAllLines("$d\.btu6-install.tsv", [string[]]$lines)
+}
+function MakeTwo([string]$d, [string]$player = "$Root\p2") {
+    if (Test-Path -LiteralPath $d) { Remove-Item -Recurse -Force -LiteralPath $d }
+    New-Item -ItemType Directory -Force $d | Out-Null
+    Copy-Item -Recurse -Force "$player\*" $d
+    Copy-Item "$Root\pkg2\ucu-manifest.tsv" "$d\ucu-manifest.tsv"
+    Record $d "$Root\pkg2\ucu-manifest.tsv"
+    foreach ($f in 'winhttp.dll', 'BattleTechPortBootstrap.dll', 'doorstop_config.ini') {
+        if (Test-Path -LiteralPath "$player\ModSupport\$f") { Copy-Item "$player\ModSupport\$f" $d -Force }
+    }
+    return $d
+}
 $gameBefore = Tree $steam
 
-'--- PARALLEL'
-$two = "$Root\i\two"; $three = "$Root\i\three"
-Run 2 $two @('--no-mods')
-Check "2.x installs (exit $code)" ($code -eq 0 -and (Verify $two)); if ($code) { $out }
+'--- NEITHER'
+$three = "$Root\i\three"
 Run 3 $three @('--no-mods')
-Check "3.x installs beside it (exit $code)" ($code -eq 0 -and (Verify $three)); if ($code) { $out }
-Check "each folder's line is told ($(LineOf $two), $(LineOf $three)); BATTLETECH itself has no record" ((LineOf $two) -eq 2 -and (LineOf $three) -eq 3)
-$t2 = Tree $two; $t3 = Tree $three
+Check "3.x installs when no 2.x exists (exit $code)" ($code -eq 0 -and (Verify $three) -and (LineOf $three) -eq 3); if ($code) { $out }
+$defDest = $setupAsm.GetType('ReleaseGate.SetupForm').GetMethod('DefaultDest').Invoke($null, [object[]]@([string]$steam))
+Check "its default folder is UCU 3.x's: $defDest" ($defDest -eq "$Root\game\BATTLETECH-UCU-U7")
+$t3 = Tree $three
+Run 0 $three @('--no-mods')
+Check "without --line it updates the 3.x install (exit $code)" ($code -eq 0 -and (Verify $three)); if ($code) { $out }
+Check 'and leaves the folder byte for byte as it was' ((Tree $three) -eq $t3)
+
+'--- TWO ONLY'
+$n2 = "$Root\i\new-two"
+Run 2 $n2 @('--no-mods')
+Check "a new 2.x install is refused, nothing written (exit $code): $out" ($code -eq 1 -and -not (Test-Path $n2) -and $out -match "can't be installed")
+$two = MakeTwo "$Root\i\two"
+Check "an existing 2.x install is read as 2.x ($(LineOf $two))" ((LineOf $two) -eq 2 -and (Test-Path "$two\BattleTech_Data\Managed\Assembly-CSharp.dll"))
+$t2 = Tree $two
 Run 3 $two @('--no-mods')
-Check "3.x onto a 2.x folder, not chosen: refused, nothing written (exit $code)" ($code -eq 1 -and $out -match '--over-2x' -and (Tree $two) -eq $t2)
+Check "3.x onto a 2.x folder without --over-2x is refused, names it, unchanged (exit $code)" ($code -eq 1 -and $out -match '--over-2x' -and (Tree $two) -eq $t2); if (-not $code) { $out }
 Run 2 $three @('--no-mods')
-Check "2.x onto a 3.x folder: refused, nothing written (exit $code)" ($code -eq 1 -and $out -match "can't be installed over it" -and (Tree $three) -eq $t3)
+Check "2.x onto a 3.x folder: refused, unchanged (exit $code)" ($code -eq 1 -and $out -match "can't be installed over it" -and (Tree $three) -eq $t3)
 Run 2 $three @('--no-mods', '--over-2x')
 Check "2.x onto a 3.x folder with --over-2x: still refused (exit $code)" ($code -eq 1 -and (Tree $three) -eq $t3)
-Run 2 $two @('--no-mods')
-Check "2.x updates its own folder (exit $code)" ($code -eq 0 -and (Tree $two) -eq $t2)
+Run 2 $two @('--mods')
+Check "2.x updates its own existing folder (exit $code)" ($code -eq 0 -and (Verify $two)); if ($code) { $out }
+Check '  and stays a 2.x install' ((LineOf $two) -eq 2)
 
 # A lived-in 2.x folder: mod support on, the player's own mod, a linked pack, ModTek's cache, saves, a file of theirs, the launcher.
 $pack = "$Root\pack"
@@ -116,7 +162,7 @@ Rand "$pack\Mods\ModTek\lib\ModTek.Preloader.dll" 2500 70; Rand "$pack\Mods\Pack
 $packBefore = Tree $pack
 function Lived([string]$name, [bool]$copied = $false) {
     $d = "$Root\i\$name"
-    Run 2 $d @('--mods')
+    MakeTwo $d | Out-Null
     Put "$d\Mods\MyMod\mod.json" '{"Name":"MyMod"}'; Put "$d\Mods\.modtek\Cache\c.json" '{}'; Put "$d\BTASaves\s.sav" 'save'; Put "$d\notes.txt" 'mine'
     if ($copied) { Copy-Item -Recurse "$pack\Mods\PackMod" "$d\Mods\PackMod"; (Get-Item "$d\Mods\PackMod\p.dll").IsReadOnly = $true; Copy-Item "$pack\Mods\loose.txt" "$d\Mods\" }
     else { New-Item -ItemType Junction -Path "$d\Mods\PackMod" -Target "$pack\Mods\PackMod" | Out-Null }
@@ -129,7 +175,7 @@ function Lived([string]$name, [bool]$copied = $false) {
 $saver = "$Root\i\saver"; $mark = "$saver\Mods\.port\bta-combat-saves"
 Run 3 $saver @('--mods')
 Check "in-mission saves are on after an install with mod support (exit $code)" ($code -eq 0 -and (Test-Path "$mark.on"))
-Check 'and not in an install without it' (-not (Test-Path "$two\Mods\.port\bta-combat-saves.on"))
+Check 'and not in an install without it' (-not (Test-Path "$three\Mods\.port\bta-combat-saves.on"))
 [void][ReleaseGate.Launcher]::SetCombatSavesEnabled($saver, $false)
 Run 3 $saver @('--mods')
 Check "unticked: running the install again leaves them off (exit $code)" ($code -eq 0 -and -not (Test-Path "$mark.on") -and (Test-Path "$mark.off"))
@@ -138,7 +184,7 @@ Check 'ticked again: on, the off choice gone' ((Test-Path "$mark.on") -and -not 
 
 '--- OVER'
 $over = Lived 'over'
-Check "a lived-in 2.x folder (exit $code), its loader in place" ($code -eq 0 -and (LineOf $over) -eq 2 -and (Test-Path "$over\BattleTechPortBootstrap.dll"))
+Check "a lived-in 2.x folder is ready, its loader in place" ((LineOf $over) -eq 2 -and (Test-Path "$over\BattleTechPortBootstrap.dll"))
 Put "$Root\profile\BattleTechUCU\launcher.ini" "Install=$over`r`nGraphicsApi=d3d11`r`n"
 Put "$over\Mods\ModTek\lib\mine.dll" 'own'      # a ModTek the player installed
 Run 3 $over @('--mods', '--over-2x')
@@ -150,6 +196,7 @@ Check '  own mod, pack link, saves and own file stay; ModTek''s 2.x cache is gon
 Check '  the player''s own ModTek is kept aside' ((Get-Content "$over\ModTek from UCU 2.x\lib\mine.dll") -eq 'own')
 Check '  the pack is as it was' ((Tree $pack) -eq $packBefore)
 Check '  2.x''s settings no longer name the folder, and keep the rest' ((Get-Content "$Root\profile\BattleTechUCU\launcher.ini") -join '|' -eq 'GraphicsApi=d3d11')
+Check '  the launcher in the folder is this 3.x one (old shortcuts keep working)' ((Get-FileHash "$over\BattleTech UCU Launcher.exe").Hash -eq (Get-FileHash $setup).Hash)
 $t = Tree $over
 Run 2 $over @('--no-mods')
 Check "  2.x can't go back over it (exit $code)" ($code -eq 1 -and (Tree $over) -eq $t)
@@ -171,8 +218,12 @@ public static class Room { public static void Main(string[] a) {
     System.Console.WriteLine(p.Reclaim + " " + p.Space + " " + string.Join(",", p.Gone)); } }
 '@
 $plan = & "$Root\pkg3\room.exe" $steam $room
-$own = 400000 + 3000000 + 200000 + 900 + (Get-Item "$p2\ModSupport\doorstop_config.ini").Length
-Check "room given back is 2.x's own $own bytes, not BATTLETECH's file: $plan" ("$plan" -match "^$own " -and "$plan" -match 'sharedassets0')
+function ManifestMap([string]$m) { $h = @{}; foreach ($l in Get-Content -LiteralPath $m) { if (-not $l -or $l.StartsWith('#')) { continue }; $c = $l -split "`t"; if ($c.Count -eq 5) { $h[$c[0]] = $c[3] } }; $h }
+$m2 = ManifestMap "$Root\pkg2\ucu-manifest.tsv"; $m3 = ManifestMap "$Root\pkg3\ucu-manifest-u7.tsv"
+$rec = @{}; foreach ($l in Get-Content "$room\.btu6-install.tsv") { $c = $l -split "`t"; if ($c.Count -eq 4) { $rec[$c[0]] = [int64]$c[1] } }
+$own = [int64]0; $goneExpected = @()
+foreach ($k in $rec.Keys) { if (-not $m3.ContainsKey($k)) { $goneExpected += $k; if ($m2[$k] -ne 'retail') { $own += $rec[$k] } } }
+Check "room given back is 2.x's own $own bytes, not BATTLETECH's file: $plan" ("$plan" -match "^$own " -and $plan -match 'sharedassets0')
 
 # Halfway: one blob of the 3.x package damaged. The folder is an unfinished 3.x install, and the good package finishes it unasked.
 $half = Lived 'half'
@@ -184,13 +235,20 @@ Check "a damaged install over 2.x: exit $code, marked as 3.x" ($code -eq 4 -and 
 Run 2 $half @('--no-mods')
 Check "  2.x is refused there (exit $code)" ($code -eq 1)
 Put "$half\BattleTech UCU Launcher.exe" 'an older launcher'
+Put "$half\BattleTech UCU Unity 7 Launcher.exe" 'an older legacy launcher'
 Run 3 $half @('--mods')
-Check "  the good package finishes it (exit $code)" ($code -eq 0 -and (Verify $half) -and -not (Test-Path "$half\ucu-manifest.tsv") -and -not (Test-Path "$half\.btu6-updating") -and (Test-Path "$half\Mods\MyMod\mod.json"))
-Check '  and the 2.x launcher there becomes this one (shortcuts to it keep working)' ((Get-FileHash "$half\BattleTech UCU Launcher.exe").Hash -eq (Get-FileHash "$half\BattleTech UCU Unity 7 Launcher.exe").Hash)
+Check "  the good package finishes it (exit $code)" ($code -eq 0 -and (Verify $half) -and -not (Test-Path "$half\ucu-manifest.tsv") -and -not (Test-Path "$half\.btu6-updating") -and (Test-Path "$half\Mods\MyMod\mod.json")); if ($code) { $out }
+Check '  and both old launcher copies become this one (shortcuts to them keep working)' ((Get-FileHash "$half\BattleTech UCU Launcher.exe").Hash -eq (Get-FileHash $setup).Hash -and (Get-FileHash "$half\BattleTech UCU Unity 7 Launcher.exe").Hash -eq (Get-FileHash $setup).Hash)
+
+'--- BOTH'
+$both3 = "$Root\i\both3"; Run 3 $both3 @('--no-mods')
+$both2 = Lived 'both2'
+Check "both installed side by side: 3.x is $(LineOf $both3), 2.x is $(LineOf $both2)" ((LineOf $both3) -eq 3 -and (LineOf $both2) -eq 2)
+$tb3 = Tree $both3
+Uninstall $both2
+Check "uninstalling the 2.x leftover (exit $code) leaves 3.x untouched and the player's files" ($code -eq 0 -and (Tree $both3) -eq $tb3 -and (Left $both2) -eq 'BTASaves\s.sav,Mods\MyMod\mod.json,notes.txt')
 
 '--- UNINSTALL'
-function Uninstall([string]$d, [string[]]$more = @()) { $script:out = (& $setup --uninstall $d @more 2>&1 | ForEach-Object { "$_" }) -join ' '; $script:code = $LASTEXITCODE }
-function Left([string]$d) { if (Test-Path $d) { (Get-ChildItem $d -Recurse -Force | Where-Object { -not $_.PSIsContainer -or $_.LinkType } | ForEach-Object { $_.FullName.Substring($d.Length + 1) } | Sort-Object) -join ',' } else { 'absent' } }
 $gone = Lived 'gone'; $t = Tree $gone
 Put "$Root\profile\BattleTechUCU\launcher.ini" "Install=$gone`r`nWidth=1280`r`n"
 Uninstall $gone @('--dry-run')
@@ -204,11 +262,12 @@ Check "  a second uninstall is refused (exit $code)" ($code -eq 1 -and (Test-Pat
 $copied = Lived 'copied' $true
 Uninstall $copied
 Check "a copied pack goes too, read-only files included (exit $code): $(Left $copied)" ($code -eq 0 -and (Left $copied) -eq 'BTASaves\s.sav,Mods\MyMod\mod.json,notes.txt' -and (Tree $pack) -eq $packBefore)
-Run 2 "$Root\i\clean" @('--no-mods'); Uninstall "$Root\i\clean"
-Check "an install with nothing of the player's: the folder is gone (exit $code)" ($code -eq 0 -and -not (Test-Path "$Root\i\clean"))
-$own = Lived 'ownmod' $true; Put "$own\.mod-link.json" ('{"source":"' + $pack.Replace('\', '\\') + '","junction":false,"skipped":["PackMod"]}')
-Uninstall $own
-Check "a mod the pack link skipped, because the player had it, stays (exit $code)" ($code -eq 0 -and (Test-Path "$own\Mods\PackMod\p.dll"))
+$clean = MakeTwo "$Root\i\clean"
+Uninstall $clean
+Check "a 2.x install with nothing of the player's: the folder is gone (exit $code)" ($code -eq 0 -and -not (Test-Path $clean))
+$ownmod = Lived 'ownmod' $true; Put "$ownmod\.mod-link.json" ('{"source":"' + $pack.Replace('\', '\\') + '","junction":false,"skipped":["PackMod"]}')
+Uninstall $ownmod
+Check "a mod the pack link skipped, because the player had it, stays (exit $code)" ($code -eq 0 -and (Test-Path "$ownmod\Mods\PackMod\p.dll"))
 # A game folder that is a link: what is behind it isn't ours.
 $linked = Lived 'linked'; Move-Item "$linked\MonoBleedingEdge" "$Root\elsewhere"; New-Item -ItemType Junction -Path "$linked\MonoBleedingEdge" -Target "$Root\elsewhere" | Out-Null
 Uninstall $linked
@@ -235,13 +294,25 @@ for ($i = 0; $i -lt 60 -and (Test-Path $self); $i++) { Start-Sleep -Milliseconds
 Check "the launcher in the folder uninstalls it and itself (exit $($p.ExitCode)): $(Left $self)" ($p.ExitCode -eq 0 -and -not (Test-Path $self))
 Check 'BATTLETECH is as it was after all of it' ((Tree $steam) -eq $gameBefore)
 
+'--- INTEL MAC, PURE CHECKS'
+$linesT = [ReleaseGate.Lines]
+Check 'Intel Mac: 3.x is refused with the Apple silicon reason' (($linesT::NotHereFor(3, $true, $false, $true)) -match 'UCU 3\.x needs a Mac with Apple silicon')
+Check 'Intel Mac: 2.x is not refused' ($linesT::NotHereFor(2, $true, $false, $true) -eq $null)
+Check 'Intel Mac: replacing 2.x is never offered' (-not $linesT::CanOfferReplace($true, $linesT::Three, $linesT::Two))
+Check 'Apple silicon: replacing 2.x is offered' ($linesT::CanOfferReplace($false, $linesT::Three, $linesT::Two))
+Check 'Linux: a new 2.x install is refused' (($linesT::NotHereFor(2, $false, $true, $false)) -match 'no Linux version')
+
 if (-not $NoWindow) {
     '--- WINDOW'
     Remove-Item "$Root\profile\*" -Recurse -Force
-    $w = Lived 'window'; Remove-Item "$w\BTASaves" -Recurse
+    $w = Lived 'window'; Remove-Item -Recurse "$w\BTASaves"
+    Put "$w\.ucu-mods-off" ''
+    $wo = Lived 'window-offer'; Remove-Item -Recurse "$wo\BTASaves"
+    Put "$wo\.ucu-mods-off" ''
+    $w3 = "$Root\i\window3"; Run 3 $w3 @('--no-mods'); Copy-Item $setup "$w3\BattleTech UCU Launcher.exe"
     . (Join-Path $PSScriptRoot 'hidden-desktop.ps1')
     $log = "$Root\window.log"
-    $exit = Invoke-HiddenDesktop "powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\window-lines.ps1`" -Root `"$Root`" -Two `"$w`" -Three `"$three`" -Log `"$log`"" 400
+    $exit = Invoke-HiddenDesktop "powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\window-lines.ps1`" -Root `"$Root`" -Two `"$w`" -TwoOffer `"$wo`" -Three `"$w3`" -Log `"$log`"" 400
     Get-Content $log
     Check "the window legs (exit $exit)" ($exit -eq 0)
 }

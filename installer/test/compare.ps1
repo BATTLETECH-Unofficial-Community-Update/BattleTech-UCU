@@ -1,6 +1,6 @@
 # Compares an install folder with a player folder: same relative files, same SHA-256 (the installer's own files excluded).
 param([string]$Install, [string]$Player)
-$skip = '.btu6-install.tsv', 'ucu-manifest.tsv'
+$skip = '.btu6-install.tsv', 'ucu-manifest.tsv', 'ucu-manifest-u7.tsv'
 function Map([string]$root) {
     $m = @{}
     Get-ChildItem -Recurse -File $root | ForEach-Object {

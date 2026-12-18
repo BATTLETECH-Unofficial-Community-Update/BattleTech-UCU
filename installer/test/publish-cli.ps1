@@ -208,10 +208,12 @@ try {
     Case 'the Unity 7 pre-release cap never deletes Mac pre-releases' (
         ($pdTags -contains 'mac-p01') -and ($pdTags -contains 'mac-p02') -and ($pmTags -contains 'mac-p01') -and ($pmTags -contains 'mac-p02')) ("pd=[$($pdTags -join ',')] pm=[$($pmTags -join ',')]")
 
-    # Regular launcher update check (Remote.Newest) ignores prereleases even when newer and carrying package.vault or package-u7.vault.
+    # A 2.x management run (--line 2) skips prereleases even when newer and carrying package.vault or package-u7.vault.
     Add-Type -AssemblyName System.Web.Extensions
     $binDir = Split-Path -Parent $Exe
     $asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $binDir 'BattleTechUCUSetup.exe')))
+    $linesT = $asm.GetType('ReleaseGate.Lines')
+    $linesT.GetMethod('Use').Invoke($null, @(2)) | Out-Null
     $newest = $asm.GetType('ReleaseGate.Remote').GetMethod('Newest', [Reflection.BindingFlags]'NonPublic,Static')
     $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
     $feed = '[
@@ -220,10 +222,11 @@ try {
         {"tag_name":"v3.0.0-2A-u7","draft":false,"prerelease":true,"published_at":"2026-11-30T14:00:00Z","assets":[{"name":"package-u7.vault"}]}
     ]'
     $picked = $newest.Invoke($null, @(, $ser.DeserializeObject($feed)))
-    Case 'Remote.Newest skips prereleases with package.vault or package-u7.vault' ($picked -ne $null -and $picked['tag_name'] -eq 'v2.3.11-4B') ($picked | ConvertTo-Json)
+    Case 'a 2.x management run ignores prereleases with package.vault or package-u7.vault' ($picked -ne $null -and $picked['tag_name'] -eq 'v2.3.11-4B') ($picked | ConvertTo-Json)
 
-    # Unity 7 launcher (BattleTechUCUSetup-u7.exe): picks newest package-u7.vault prerelease, ignores regular Unity 6 releases,
-    # removes DLSS / Mods, defaults to D3D12 split jobs with a D3D11 choice, and isolates install/settings paths.
+    # 3.x launcher (BattleTechUCUSetup-u7.exe; BattleTechUCUSetup.exe is the same 3.x launcher now): picks newest
+    # package-u7.vault prerelease, ignores regular 2.x releases, removes DLSS / Mods, defaults to D3D12 split jobs with a D3D11
+    # choice, and isolates install/settings paths.
     $u7Asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $binDir 'BattleTechUCUSetup-u7.exe')))
     $u7Newest = $u7Asm.GetType('ReleaseGate.Remote').GetMethod('Newest', [Reflection.BindingFlags]'NonPublic,Static')
     $u7Picked = $u7Newest.Invoke($null, @(, $ser.DeserializeObject($feed)))
@@ -239,6 +242,10 @@ try {
     $s11.GraphicsApi = 'd3d11'
     $args11 = $u7LauncherT.GetMethod('GameArguments').Invoke($null, @($s11))
     Case 'U7 launcher GameArguments passes -force-d3d11 alone for the DirectX 11 setting' ($args11 -eq '-force-d3d11 -ai-thinking=30 -use-weighted-hit-numbers=false') "d3d11='$args11'"
+    $sNj = [Activator]::CreateInstance($u7SettingsT)
+    $sNj.GraphicsApi = 'd3d12-nojobs'
+    $argsNj = $u7LauncherT.GetMethod('GameArguments').Invoke($null, @($sNj))
+    Case 'U7 launcher GameArguments turns graphics jobs off for DirectX 12 without multi-core rendering' ($argsNj -eq '-force-d3d12 -force-gfx-jobs off -ai-thinking=30 -use-weighted-hit-numbers=false') "nojobs='$argsNj'"
     $sOvr = [Activator]::CreateInstance($u7SettingsT)
     $sOvr.AiThinking = 20; $sOvr.ExtraArgs = '-force-d3d11 -screen-fullscreen 0'
     $argsOvr = $u7LauncherT.GetMethod('GameArguments').Invoke($null, @($sOvr))
@@ -247,8 +254,8 @@ try {
     $u7RetailMock = Join-Path $work 'BATTLETECH'
     $u7Dest = $u7FormT.GetMethod('DefaultDest').Invoke($null, [object[]]@([string]$u7RetailMock))
     $u7Folder = $u7SettingsT.GetProperty('Folder').GetValue($null)
-    $u7ExeName = $u7LauncherT.GetProperty('FileName').GetValue($null)
-    Case 'U7 launcher isolates DefaultDest, settings folder, and launcher exe name' ($u7Dest -eq (Join-Path $work 'BATTLETECH-UCU-U7') -and $u7Folder.EndsWith('\BattleTechUCU-U7') -and $u7ExeName -eq 'BattleTech UCU Unity 7 Launcher.exe') "dest='$u7Dest' folder='$u7Folder' exe='$u7ExeName'"
+    $u7ExeName = $u7LauncherT.GetField('FileName').GetValue($null)
+    Case 'U7 launcher isolates DefaultDest, settings folder, and launcher exe name' ($u7Dest -eq (Join-Path $work 'BATTLETECH-UCU-U7') -and $u7Folder.EndsWith('\BattleTechUCU-U7') -and $u7ExeName -eq 'BattleTech UCU Launcher.exe') "dest='$u7Dest' folder='$u7Folder' exe='$u7ExeName'"
 
     # U7 launcher Mod support installs bundled universal CoreCLR ModTek from ModSupport\ModTek into Mods\ModTek.
     $u7InstT = $u7Asm.GetType('ReleaseGate.Installer')
@@ -262,8 +269,8 @@ try {
     $applyOn = $u7InstT.GetMethod('ApplyMods').Invoke($null, [object[]]@([string]$u7ModDir, [bool]$true))
     $u7LoaderOn = (Test-Path (Join-Path $u7ModDir 'winhttp.dll')) -and (Test-Path (Join-Path $u7ModDir 'battlehinge_config.ini')) -and -not (Test-Path (Join-Path $u7ModDir 'doorstop_config.ini'))
     $applyOff = $u7InstT.GetMethod('ApplyMods').Invoke($null, [object[]]@([string]$u7ModDir, [bool]$false))
-    Case 'U7 ApplyMods installs universal CoreCLR ModTek from ModSupport\ModTek and toggles loader cleanly' (
-        $applyOn -match 'universal ModTek \(CoreCLR\)' -and $u7LoaderOn -and $u7LauncherT.GetMethod('CanLink').Invoke($null, [object[]]@([string]$u7ModDir)) -and
+    Case 'U7 ApplyMods installs universal ModTek from ModSupport\ModTek and toggles loader cleanly' (
+        $applyOn -match 'universal ModTek' -and $u7LoaderOn -and $u7LauncherT.GetMethod('CanLink').Invoke($null, [object[]]@([string]$u7ModDir)) -and
         (Test-Path (Join-Path $u7ModDir 'Mods\ModTek\lib\ModTek.Preloader.dll')) -and
         (Test-Path (Join-Path $u7ModDir 'Mods\ModTek\lib\net10\ModTek.Preloader.Platform.CoreCLR.dll')) -and
         $applyOff -eq 'Mod support is off.' -and

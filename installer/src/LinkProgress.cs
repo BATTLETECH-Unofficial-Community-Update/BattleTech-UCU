@@ -73,6 +73,17 @@ namespace ReleaseGate
         public int Argb;
     }
 
+    /// <summary>What both launchers ask before a mod pack is linked, under PaintScene.StopSign's picture.</summary>
+    public static class SupportNotice
+    {
+        public const string Title = "Before you link", Yes = "I Understand", No = "Huh?";
+        public const string Discord = "discord.btucu.org", Issues = "issues.btucu.org";
+        public const string Text = "BTUCU supports as many major modpacks as it can. If you require support, please visit our Discord at " + Discord
+            + " or report issues to " + Issues + " instead of asking the modpack maintainers. UCU supports the Battletech community modpacks -- "
+            + "but they aren't in a position to troubleshoot UCU and we don't want to bother them with our support issues. "
+            + "Please confirm that you understand where to get support below.";
+    }
+
     /// <summary>The scene. Times are seconds on the window's own clock.</summary>
     public sealed class PaintScene
     {
@@ -115,6 +126,111 @@ namespace ReleaseGate
             Mech(now, cheer, t >= 0 && u > Hit && u < Hit + 0.35 && !done ? Math.Sin((u - Hit) * 40) * 3 * (1 - (u - Hit) / 0.35) : 0);
             Thrower(now, t < 0 || done ? -1 : u, cheer);
             if (t >= 0 && !done) Flight(u);
+            return _out;
+        }
+
+        // ---- the stop sign ----
+
+        /// <summary>A still picture for SupportNotice: a cartoon mech holding up a stop sign.</summary>
+        public List<PaintShape> StopSign()
+        {
+            const int Ink = unchecked((int)0xFF15181B), Shade = unchecked((int)0xFF7C858F), Red = unchecked((int)0xFFD8412F), White = unchecked((int)0xFFF4F4F2), Wood = unchecked((int)0xFFB98A4E);
+            const double x = 150, signX = 316, signY = 68, signR = 58;
+            _out.Clear();
+            Box(0, 0, Width, Height, Floor);
+            Box(0, Ground, Width, 2, Line);
+            Oval(x, Ground + 7, 62, 5, Ink);
+
+            // Each piece is drawn over a slightly wider dark one, which gives the cartoon outline.
+            Action<double, double, double, double, double, int> limb = (x1, y1, x2, y2, w, argb) =>
+            {
+                Poly(Ink, Bar(x1, y1, x2, y2, w + 5));
+                Oval(x1, y1, w / 2 + 2.5, w / 2 + 2.5, Ink);
+                Oval(x2, y2, w / 2 + 2.5, w / 2 + 2.5, Ink);
+                Poly(argb, Bar(x1, y1, x2, y2, w));
+                Oval(x1, y1, w / 2, w / 2, argb);
+                Oval(x2, y2, w / 2, w / 2, argb);
+            };
+            Action<double, double, double, double, int> plate = (left, up, w, h, argb) =>
+            {
+                Box(left - 2.5, up - 2.5, w + 5, h + 5, Ink);
+                Box(left, up, w, h, argb);
+            };
+
+            foreach (int side in new[] { -1, 1 })
+            {
+                double hipX = x + side * 15, kneeX = x + side * 34, footX = x + side * 31;
+                limb(hipX, 112, kneeX, 135, 11, Shade);
+                limb(kneeX, 135, footX, 157, 10, Metal);
+                plate(footX - 16, 158, 32, 10, Metal);
+            }
+            plate(x - 20, 101, 40, 15, Shade);
+            plate(x - 30, 58, 60, 45, Metal);
+            plate(x - 9, 82, 18, 12, Shade);
+
+            // The near arm: a gun barrel, at rest.
+            limb(x - 40, 66, x - 56, 94, 11, Shade);
+            limb(x - 56, 94, x - 52, 122, 15, Metal);
+            Oval(x - 52, 126, 6, 4, Ink);
+
+            // Shoulders: an armour block and a missile pod.
+            plate(x - 50, 52, 22, 24, Metal);
+            plate(x + 28, 46, 24, 28, Metal);
+            for (int i = 0; i < 4; i++) Oval(x + 35 + i % 2 * 11, 54 + i / 2 * 12, 3.5, 3.5, Ink);
+
+            // The head, with two cartoon eyes and a frown.
+            limb(x + 13, 34, x + 22, 14, 2, Metal);
+            Oval(x + 22, 13, 4, 4, Red);
+            plate(x - 21, 28, 42, 32, Metal);
+            Oval(x - 8, 41, 7.5, 8.5, White);
+            Oval(x + 10, 41, 7.5, 8.5, White);
+            Oval(x - 5, 43, 3.2, 3.8, Ink);
+            Oval(x + 13, 43, 3.2, 3.8, Ink);
+            Poly(Ink, Bar(x - 17, 30, x - 1, 35, 3.5));
+            Poly(Ink, Bar(x + 19, 30, x + 3, 35, 3.5));
+            Poly(Ink, Bar(x - 8, 55, x + 1, 52, 2.5));
+            Poly(Ink, Bar(x + 1, 52, x + 10, 55, 2.5));
+
+            // The sign on its post, then the arm that holds it.
+            limb(signX, signY + signR - 6, signX, Ground - 3, 6, Wood);
+            Action<double, int> octagon = (r, argb) =>
+            {
+                var p = new double[16];
+                for (int i = 0; i < 8; i++)
+                {
+                    double a = Math.PI / 8 + i * Math.PI / 4;
+                    p[2 * i] = signX + r * Math.Cos(a);
+                    p[2 * i + 1] = signY + r * Math.Sin(a);
+                }
+                Poly(argb, p);
+            };
+            octagon(signR + 4, Ink);
+            octagon(signR, White);
+            octagon(signR - 5, Red);
+
+            // STOP, in strokes, so both launchers draw the same letters without a font.
+            Action<double[]> stroke = p =>
+            {
+                for (int i = 0; i + 3 < p.Length; i += 2)
+                {
+                    Poly(White, Bar(p[i], p[i + 1], p[i + 2], p[i + 3], 5));
+                    Oval(p[i], p[i + 1], 2.5, 2.5, White);
+                    Oval(p[i + 2], p[i + 3], 2.5, 2.5, White);
+                }
+            };
+            double top = signY - 14, mid = signY, low = signY + 14, at = signX - 40;
+            stroke(new[] { at + 14, top, at, top, at, mid, at + 14, mid, at + 14, low, at, low });    // S
+            at += 22;
+            stroke(new[] { at, top, at + 14, top });                                                  // T
+            stroke(new[] { at + 7, top, at + 7, low });
+            at += 22;
+            stroke(new[] { at, top, at + 14, top, at + 14, low, at, low, at, top });                  // O
+            at += 22;
+            stroke(new[] { at, low, at, top, at + 14, top, at + 14, mid, at, mid });                  // P
+
+            limb(x + 46, 70, x + 94, 112, 12, Shade);
+            limb(x + 94, 112, signX - 2, 140, 14, Metal);
+            plate(signX - 10, 132, 20, 17, Shade);
             return _out;
         }
 

@@ -122,6 +122,34 @@ namespace ReleaseGate
             }
         }
 
+        /// <summary>The support notice the player accepts before a mod pack is linked. True for "I Understand".</summary>
+        Task<bool> ConfirmSupport()
+        {
+            var w = new Window { Title = SupportNotice.Title, Width = 500, SizeToContent = SizeToContent.Height, CanResize = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var scene = new PaintScene();
+            var art = new SceneBox(scene.StopSign) { Height = 196 };
+            var message = new TextBlock { Text = SupportNotice.Text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 8) };
+            var links = new List<Control>();
+            foreach (string host in new[] { SupportNotice.Discord, SupportNotice.Issues })
+            {
+                string url = "https://" + host;
+                var link = new Button { Content = "Open " + host };
+                link.Click += (s, e) => ReleaseGate.Launcher.Open(url);
+                links.Add(link);
+            }
+            var yes = new Button { Content = SupportNotice.Yes, Classes = { "accent" }, IsDefault = true };
+            var no = new Button { Content = SupportNotice.No, IsCancel = true };
+            yes.Click += (s, e) => w.Close(true);
+            no.Click += (s, e) => w.Close(false);
+            var buttons = Row(yes, no);
+            buttons.HorizontalAlignment = HorizontalAlignment.Right;
+            buttons.Margin = new Thickness(0, 12, 0, 0);
+            var page = new StackPanel { Margin = new Thickness(14), Children = { art, message, Row(links.ToArray()), buttons } };
+            w.Content = page;
+            // Closing the window any other way is "Huh?": ShowDialog<bool> then gives false.
+            return w.ShowDialog<bool>(this);
+        }
+
         /// <summary>Fills the scene's polygons, scaled to fit.</summary>
         sealed class SceneBox : Control
         {
@@ -197,6 +225,7 @@ namespace ReleaseGate
         {
             string dest = CurrentInstall(), folder = PackFolder();
             if (unlink && !await Ask("Remove the linked or copied mods from this install? The mod pack's own install isn't touched, and saves stay.")) return;
+            if (!unlink && !await ConfirmSupport()) return;
             bool copy = _packCopy.IsChecked == true;
             var command = new List<string> { unlink ? "unlink" : "link", "--dest", dest };
             if (!unlink)

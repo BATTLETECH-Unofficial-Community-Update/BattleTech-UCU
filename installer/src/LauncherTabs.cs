@@ -89,7 +89,7 @@ namespace ReleaseGate
 
         static readonly int[] AiThinkingValues = { 30, 20 };
         static readonly string[] DlssValues = { LauncherSettings.DlssOff, LauncherSettings.DlssDlaa };
-        static readonly string[] ApiValues = { LauncherSettings.D3D12, LauncherSettings.D3D11 };
+        static readonly string[] ApiValues = { LauncherSettings.D3D12, LauncherSettings.D3D12NoJobs, LauncherSettings.D3D11 };
 
         TabControl BuildTabs()
         {
@@ -245,11 +245,10 @@ namespace ReleaseGate
         {
             _homeUpdate.Enabled = false;
             _looking = true;
-            int line = _lineId;
             Show(_homeLatest, Looking, SystemColors.ControlText);
             Task.Run(() => Remote.Peek(_source)).ContinueWith(t =>
             {
-                if (IsDisposed || line != _lineId) return;
+                if (IsDisposed) return;
                 _looking = false;
                 _homeUpdate.Enabled = !_installing;
                 if (t.IsFaulted)
@@ -345,7 +344,7 @@ namespace ReleaseGate
                 if (r == DialogResult.Yes) Relink(dest);
                 if (r != DialogResult.No) return;
             }
-            string loader = Gate.U7 || _settings.GraphicsApi == LauncherSettings.D3D12 ? Installer.CheckD3D12Loader(dest) : null;
+            string loader = Gate.U7 || _settings.GraphicsApi != LauncherSettings.D3D11 ? Installer.CheckD3D12Loader(dest) : null;
             try { Launcher.StartGame(dest, _settings); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException)
             {
@@ -565,7 +564,10 @@ namespace ReleaseGate
             RunLink(false);
         }
 
-        /// <summary>Runs the link script in the link window; done (optional) gets its exit code, -1 when it couldn't run.</summary>
+        /// <summary>RunLink's code when the player answered the support notice with "Huh?": nothing ran.</summary>
+        const int LinkDeclined = -2;
+
+        /// <summary>Runs the link script in the link window, after the support notice for a link; done (optional) gets its exit code, -1 when it couldn't run, or LinkDeclined.</summary>
         void RunLink(bool unlink, Action<int> done = null)
         {
             string dest = CurrentInstall();
@@ -574,6 +576,7 @@ namespace ReleaseGate
             if (unlink && MessageBox.Show(this, "Remove the linked or copied mods from this install? The mod pack's own install isn't touched, and saves stay.", Title,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
+            if (!unlink && !SupportNoticeForm.Confirm(this)) { if (done != null) done(LinkDeclined); return; }
             string name = Launcher.PackName(PackKind());
             var form = new LinkForm(unlink ? "Unlinking the mod pack" : (_packCopy.Checked ? "Copying " : "Linking ") + name, code =>
             {
@@ -584,7 +587,12 @@ namespace ReleaseGate
                 if (code != 0) Show(_packState, "The link stopped with an error (exit " + code + "); its window says why. " + _packState.Text, Bad);
                 if (done != null) done(code);
             });
-            try { form.Run(this, Launcher.LinkCommand(dest, folder, _packCopy.Checked, !_packSaves.Checked, unlink, name)); }
+            try
+            {
+                // Wine's powershell.exe runs nothing, so under Proton the Linux script does the link.
+                if (Launcher.UnderWine) form.Run(this, new WineLink(dest, folder, _packCopy.Checked, !_packSaves.Checked, unlink));
+                else form.Run(this, Launcher.LinkCommand(dest, folder, _packCopy.Checked, !_packSaves.Checked, unlink, name));
+            }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException)
             {
                 form.Dispose();
@@ -604,7 +612,7 @@ namespace ReleaseGate
             TableLayoutPanel t = Page(_settingsTab);
             Span(t, Heading("Starting the game"));
             Span(t, new Label { Text = "Graphics API", AutoSize = true, Margin = new Padding(3, 0, 3, 3) });
-            _api.Items.AddRange(new object[] { "DirectX 12 with multi-core rendering (default)", "DirectX 11" });
+            _api.Items.AddRange(new object[] { "DirectX 12 with multi-core rendering (default)", "DirectX 12 without multi-core rendering", "DirectX 11" });
             Span(t, _api);
             Label aiLabel = new Label { Text = "AI Thinking Time", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
             Span(t, aiLabel);
@@ -616,6 +624,7 @@ namespace ReleaseGate
                 + "30ms is UCU's default (retail's is 20ms): the AI gets more time\r\n"
                 + "per frame to think, so its thinking finishes sooner and the combat\r\n"
                 + "round feels more responsive overall.";
+            tip.SetToolTip(_api, "If the screen flickers, try DirectX 12 without multi-core rendering.");
             tip.SetToolTip(aiLabel, aiTip);
             tip.SetToolTip(_aiThinking, aiTip);
             Label weightedLabel = new Label { Text = "Use Weighted Hit Numbers", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
@@ -715,6 +724,7 @@ namespace ReleaseGate
             var uninstall = new UcuButton { Name = "Uninstall2x", Text = "Uninstall UCU 2.x..." };
             Label removeTitle = Heading("Remove"), removeNote = new Label { Text = "Deletes UCU 2.x from its folder. Your saves, BATTLETECH itself and UCU 3.x stay. It asks first and lists what stays.", AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 0, 3, 6) };
             Control removeRow = Row(uninstall);
+            _removeTitle = removeTitle; _removeRow = removeRow; _removeNote = removeNote;
             Span(t, Heading("Folders"));
             var folder = new UcuButton { Name = "OpenInstall", Text = "Install folder" };
             var logs = new UcuButton { Name = "OpenLogs", Text = "Game logs" };
@@ -728,7 +738,6 @@ namespace ReleaseGate
             Span(t, removeTitle);
             Span(t, removeRow);
             Span(t, removeNote);
-            _twoOnly.AddRange(new[] { removeTitle, removeRow, removeNote });
             Span(t, Heading("Help"));
             var collect = new UcuButton { Name = "CollectReport", Text = "Collect bug report" };
             var report = new UcuButton { Name = "ReportProblem", Text = "Report a problem" };
@@ -804,7 +813,7 @@ namespace ReleaseGate
             string dest = CurrentInstall();
             if (!Launcher.IsInstall(dest)) { Show(_toolsStatus, "Install UCU first.", Bad); return; }
             string problem = Launcher.PlaceCopy(dest);
-            string shown = Launcher.ShortcutNameFor(Gate.U7), desc = "BattleTech: Unofficial Community Update (UCU) launcher";
+            string shown = Launcher.ShortcutName, desc = "BattleTech: Unofficial Community Update (UCU) launcher";
             if (problem == null)
                 problem = Launcher.Shortcut(Path.Combine(folder, shown + ".lnk"), Launcher.CopyPath(dest), "", dest, desc);
             Show(_toolsStatus, problem ?? "Shortcut \"" + shown + "\" made in " + folder + ".", problem == null ? Good : Bad);
@@ -865,7 +874,6 @@ namespace ReleaseGate
         void SetLauncherInputs(bool on)
         {
             foreach (Button b in _toolButtons) b.Enabled = on;
-            _line2.Enabled = _line3.Enabled = on;
             _homeUpdate.Enabled = on;
             _play.Enabled = on && Launcher.IsInstall(CurrentInstall());
             if (on) RefreshModsButtons();

@@ -57,7 +57,7 @@ namespace ReleaseGate
         readonly TabItem _homeTab, _modsTab, _modOptionsTab, _settingsTab, _toolsTab;
 
         // Home
-        readonly TextBlock _homeInstall = Note(), _homeVersion = Note(), _homeMods = Note(), _homeLatest = Note(), _homeStatus = Note();
+        readonly TextBlock _homeInstall = Note(), _homeVersion = Note(), _homeMods = Note(), _homeSound = Note(), _homeLatest = Note(), _homeStatus = Note();
         readonly Button _play = Primary("Play"), _homeUpdate = new Button { Content = "Check for updates" }, _homeNotes = new Button { Content = "Release notes" };
         readonly Button _homeLauncher = new Button { Content = "Update launcher", IsVisible = false };
 
@@ -134,7 +134,6 @@ namespace ReleaseGate
             views.Children.Add(BuildSteps());
             views.Children.Add(_tabs);
             var root = new DockPanel();
-            root.Children.Add(BuildLines());
             root.Children.Add(views);
             Content = root;
             _go.Click += async (s, e) =>
@@ -172,20 +171,21 @@ namespace ReleaseGate
             _home = start != null && ReleaseGate.Launcher.HasInstall(start) ? start : MacLauncher.InstallBeside();
             string install, dest = LineDest(out install);
             if (start != null && Lines.Fits(start)) install = dest = start;
-            _dest.Text = install ?? (_settings.Install.Length > 0 ? _settings.Install : dest);
+            _dest.Text = install ?? (_settings.Install.Length > 0 && ReleaseGate.Launcher.HasInstall(_settings.Install) ? _settings.Install : dest);
             if (install != null) _mods.IsChecked = Installer.ModsWanted(install);
 #if UCU_LINUX
             // Linux has no launcher bundle: running ucu again is how an install is opened, so a known one opens on Home.
             bool openHome = install != null;
 #else
             // The launcher in an install (or one opened on an install) opens on Home; the setup app and ucu open on the steps,
-            // aimed at the remembered install when there is one, so running a new download updates it.
-            bool openHome = install != null && (start != null || MacLauncher.InInstalledLauncher || MacLines.NotHere(Lines.Current) != null);
+            // aimed at the remembered install when there is one, so running a new download updates it. On an Intel Mac the
+            // window manages an existing UCU 2.x install.
+            bool openHome = install != null && (start != null || MacLauncher.InInstalledLauncher || Lines.IntelMac);
 #endif
             if (openHome) ShowTabs(_homeTab);
             else ShowStep(Step.Validate);
             ShowLine();
-            _dest.TextChanged += (s, e) => { ShowPlace(); RefreshInstallButtons(); ShowOfficial(); QueueHome(); };
+            _dest.TextChanged += (s, e) => { RefreshInstallButtons(); ShowOfficial(); QueueHome(); };
             _official.Click += async (s, e) => await ChooseOfficial();
             ShowOfficial();
             Opened += (s, e) =>
@@ -341,7 +341,8 @@ namespace ReleaseGate
             _homeUpdate.Click += (s, e) => HomeUpdate();
             _homeNotes.Click += (s, e) => ReleaseGate.Launcher.Open(NotesPage());
             _homeLauncher.Click += (s, e) => UpdateLauncher();
-            return Page(Heading("Your install"), _homeInstall, _homeVersion, _homeMods, Heading("Newest release"), _homeLatest,
+            _homeSound.IsVisible = false;   // Linux only, and only when the install would start silent
+            return Page(Heading("Your install"), _homeInstall, _homeVersion, _homeMods, _homeSound, Heading("Newest release"), _homeLatest,
                 Row(_play, _homeUpdate, _homeNotes, _homeLauncher), _homeStatus, _homeOther);
         }
 
@@ -359,15 +360,18 @@ namespace ReleaseGate
             _play.IsEnabled = installed && !_busy && MacLines.NotHere(Lines.Current) == null;
             if (!installed)
             {
-                Show(_homeInstall, Lines.Name(Lines.Current) + " isn't installed" + (dest != null && Lines.Fits(dest) ? " in " + dest : "") + " yet. " + (MacLines.NotHere(Lines.Current) ?? "Install sets it up."), Plain);
+                if (Lines.IntelMac) Show(_homeInstall, Lines.NotHere(Lines.Three), Plain);
+                else Show(_homeInstall, Lines.Name(Lines.Current) + " isn't installed" + (dest != null && Lines.Fits(dest) ? " in " + dest : "") + " yet. Install sets it up.", Plain);
                 Show(_homeVersion, "", Plain);
                 Show(_homeMods, "", Plain);
+                Show(_homeSound, "", Plain);
                 ShowLatest(null);
                 return;
             }
             if (!_busy) ReleaseGate.Launcher.DefaultCombatSaves(dest);
             Show(_homeInstall, dest, Plain);
 #if UCU_LINUX
+            Show(_homeSound, MacMods.Native(dest) && !_busy ? Installer.SoundProblem(dest) ?? "" : "", Bad);
             if (!MacMods.Native(dest)) Show(_homeMods, "This is the Windows version. Start it with its own launcher, under Proton.", Plain);
             else
 #endif
@@ -409,11 +413,9 @@ namespace ReleaseGate
         {
             if (MacLines.NotHere(Lines.Current) is string notHere) { _latestProblem = notHere; QueueHome(); return; }   // nothing is asked online
             _homeUpdate.IsEnabled = false;
-            int line = _lineId;
             Show(_homeLatest, "Looking for the newest release...", Plain);
             Task.Run(() => Remote.Peek(Remote.DefaultSource)).ContinueWith(t =>
             {
-                if (line != _lineId) return;        // the player switched lines: this release is the other's
                 _homeUpdate.IsEnabled = !_busy;
                 if (t.IsFaulted) { _latest = null; _latestProblem = "Couldn't read the newest release: " + t.Exception.GetBaseException().Message; }
                 else { _latest = t.Result; _latestProblem = null; CheckLauncher(); }
@@ -457,6 +459,7 @@ namespace ReleaseGate
         {
             string dest = CurrentInstall(), notHere = MacLines.NotHere(Lines.Current);
             if (notHere != null) { Show(_homeStatus, notHere, Bad); return; }
+            if (Lines.IntelMac && !ReleaseGate.Launcher.IsInstall(dest)) { Show(_homeStatus, Lines.NotHere(Lines.Three), Bad); return; }
             if (!ReleaseGate.Launcher.IsInstall(dest)) { ShowStepsFresh(); return; }
             if (string.Equals(_homeUpdate.Content as string, "Check for updates", StringComparison.Ordinal) || _latest == null) { CheckLatest(); return; }
             StartUpdate(false);
@@ -515,6 +518,8 @@ namespace ReleaseGate
         async Task PlayLinux(string dest)
         {
             if (!MacMods.Native(dest)) { Show(_homeStatus, "This is the Windows version. Start it with its own launcher, under Proton.", Bad); return; }
+            string silent = Installer.SoundProblem(dest);
+            if (silent != null && !await Ask(silent, "Start without sound", "Cancel")) return;
             Process p;
             try { p = MacLauncher.StartGame(dest, _settings) ?? throw new InvalidOperationException("no process was started."); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException || e is UnauthorizedAccessException)
@@ -542,19 +547,23 @@ namespace ReleaseGate
             string installed = record ? ReleaseGate.Launcher.InstalledVersion(dest) : null;
             string latest = _latest != null ? MacTag(_latest.Version) : null;
             _destCurrent = installed != null && latest != null && ReleaseGate.Launcher.SameVersion(installed, latest);
-            string refusal = dest == null ? null : MacLines.NotHere(Lines.Current) ?? (Replacing(dest) ? null : Lines.Refusal(dest));
-            if (dest != null && (refusal != null || Replacing(dest)))
+            bool existing2 = dest != null && Lines.ExistingTwo(dest);
+            bool offer = Replacing(dest);
+            string notHere = MacLines.NotHere(Lines.Current);
+            string refusal = dest == null ? null : Lines.IntelMac && Lines.Current == Lines.Two && !existing2 ? Lines.NotHere(Lines.Three)
+                : notHere ?? (offer ? null : Lines.Refusal(dest));
+            if (dest != null && (refusal != null || offer))
             {
                 _destCurrent = false;
-                _go.Content = refusal != null ? "Install" : "Replace 2.x";
+                _go.Content = refusal != null ? "Install" : "Update to UCU 3.x";
                 _go.IsEnabled = refusal == null && !_busy;
-                Show(_destNote, refusal ?? "UCU 2.x is here and is replaced. Files both versions share aren't downloaded again.", refusal != null ? Bad : Plain);
+                Show(_destNote, refusal ?? "UCU 2.x is here and will be replaced by UCU 3.x. Files both versions share aren't downloaded again.", refusal != null ? Bad : Plain);
                 return;
             }
             _go.Content = _destCurrent ? "Continue" : record ? "Update" : "Install";
-            _go.IsEnabled = dest != null && !_busy;
-            Show(_destNote, dest == null ? "Choose where to install." : _destCurrent ? "UCU " + installed + " is here, the newest release: nothing to download."
-                : record ? "UCU " + (installed ?? "") + " is here; Update installs only the files that changed." : "A new install.", _destCurrent ? Good : Plain);
+            _go.IsEnabled = dest != null && notHere == null && !_busy;
+            Show(_destNote, dest == null ? "Choose where to install." : notHere != null ? notHere : _destCurrent ? "UCU " + installed + " is here, the newest release: nothing to download."
+                : record ? "UCU " + (installed ?? "") + " is here; Update installs only the files that changed." : "A new install.", _destCurrent ? Good : notHere != null ? Bad : Plain);
         }
 
         // ---- Official mods ----
@@ -754,7 +763,7 @@ namespace ReleaseGate
                 }
                 else Show(_status, code == (int)InstallResult.Cancelled ? "Cancelled. Run it again to pick up where it stopped." : (last.Length > 0 ? last : "It stopped (exit " + code + ")."), Bad);
                 _failed = code != 0;
-                if (code == 0) _placeBeside.IsChecked = true;
+                Lines.Over2x = false;
                 // From the tabs (official mods), the result shows there; an install, update or repair that worked ends on Home.
                 if (args[0] == "official-mods") Show(_modsOfficialState, code == 0 ? (last.Length > 0 ? last : "Done.") : _status.Text, code == 0 ? Good : Bad);
                 else if (code == 0 && (args[0] == "install" || args[0] == "update" || args[0] == "repair"))
@@ -785,7 +794,6 @@ namespace ReleaseGate
             foreach (Control c in new Control[] { _go, _retail, _dest, _mods, _official, _modsOfficial, _modsOn, _combatSaves, _homeUpdate }) c.IsEnabled = !on;
             ShowFooter();
             foreach (Button b in _toolButtons) b.IsEnabled = !on;
-            _placeBeside.IsEnabled = _placeOver.IsEnabled = !on;
             ShowLine();
             _play.IsEnabled = !on && ReleaseGate.Launcher.IsInstall(CurrentInstall()) && MacLines.NotHere(Lines.Current) == null;
         }
@@ -843,7 +851,7 @@ namespace ReleaseGate
             {
                 IsVisible = false,
                 TextWrapping = TextWrapping.Wrap,
-                Text = "Mod packs (BTA, RogueTech, BEX:T, Hyades Rim and other ModTek v4 packs): put the pack's Mods folder in BattleTech.app/Contents/Resources (Tools, Mods folder). With mod support on, Play starts the game through \"" + MacMods.Launcher + "\": on Apple silicon mods run natively and need ModTek 4.5.2 or newer. Linking a pack from another install needs UCU 3.x here.",
+                Text = "Mod packs (BTA, RogueTech, BEX:T, Hyades Rim and other ModTek v4 packs): put the pack's Mods folder in BattleTech.app/Contents/Resources (Tools, Mods folder). With mod support on, Play starts the game through \"" + MacMods.Launcher + "\": on Apple silicon mods run natively and need ModTek 4.5.2 or newer. Linking a pack from another install isn't available in UCU 2.x.",
             };
             var packs = new StackPanel { Children = { _packsLinker, _packsNote } };
             _modsOfficial.Click += async (s, e) => { Show(_modsOfficialState, "", Plain); await ChooseOfficial(); };

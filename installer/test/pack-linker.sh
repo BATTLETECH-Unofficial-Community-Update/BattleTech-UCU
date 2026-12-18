@@ -70,7 +70,10 @@ run link --dest "$D" --pack "$P" --copy
 chk "copy again: follows the pack ($CODE)" '[ $CODE = 0 ] && [ ! -e "$M/ModB2" ] && [ ! -e "$M/ModC/sub/file.txt" ] && [ -f "$M/ModC/sub/new.txt" ]'
 
 PAINT_EXIT=3 run link --dest "$D" --pack "$PR/Mods"
-chk "link over a copy, from a Mods folder: links again, no music or saves; a Mech Painter failure is said and is no error ($CODE)" '[ $CODE = 0 ] && [ -L "$M/ModA" ] && grep -q "only its mods" <<<"$OUT" && grep -q "Mech Painter stopped (exit 3)" <<<"$OUT"'
+chk "link over a copy, from the install's own Mods: links again, music and saves too; a Mech Painter failure is said and is no error ($CODE)" '[ $CODE = 0 ] && [ -L "$M/ModA" ] && [ -L "$R/Music" ] && grep -q "^##ucu|saves" <<<"$OUT" && ! grep -q "only its mods" <<<"$OUT" && grep -q "Mech Painter stopped (exit 3)" <<<"$OUT"'
+cp -r "$PR/Mods" "$W/Mods_Renamed"
+run link --dest "$D" --pack "$W/Mods_Renamed"
+chk "link from a renamed Mods folder: its mods only, no music ($CODE)" '[ $CODE = 0 ] && [ -L "$M/ModA" ] && [ ! -e "$R/Music" ] && grep -q "only its mods" <<<"$OUT"'
 run link --dest "$D" --pack "$M"
 chk "refuses UCU's own Mods folder ($CODE)" '[ $CODE = 1 ]'
 
@@ -88,7 +91,7 @@ if [ "$KIND" = native ]; then
 fi
 rm -r "$S/ModTek"
 run link --dest "$D" --pack "$P"
-chk "refuses an install without the Unity 7 loader ($CODE)" '[ $CODE = 1 ] && grep -q "no Unity 7 mod loader" <<<"$OUT"'
+chk "refuses an install without the UCU 3.x mod loader ($CODE)" '[ $CODE = 1 ] && grep -q "no UCU 3.x mod loader" <<<"$OUT"'
 
 if [ $fail = 0 ]; then echo "ALL OK"; else echo "FAILED: $fail check(s)"; fi
 exit $fail

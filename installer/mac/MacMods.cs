@@ -23,13 +23,13 @@ namespace ReleaseGate
         public const string Boot = "BattleTechPortBootstrap.dll", Dylib = "libdoorstop.dylib", BattleHingeConfig = "battlehinge_config.ini";
 #if UCU_LINUX
         public const string Launcher = "BattleTech with mods.sh", BattleHinge = "libbattlehinge.so";
-        const string Resources = "", ModsPlace = "Mods", Player = Layout.LinuxPlayerExe, DataLink = "BattleTech_Data";
+        const string Resources = "", ModsPlace = "Mods", DataLink = "BattleTech_Data";
 
         /// <summary>The native Linux player, not a Windows install run under Proton.</summary>
         public static bool Native(string dest) { return File.Exists(Path.Combine(dest, Layout.LinuxPlayerExe)); }
 #else
         public const string Launcher = "BattleTech with mods.command", BattleHinge = "libbattlehinge.dylib";
-        const string Resources = "BattleTech.app/Contents/Resources", ModsPlace = Resources + "/Mods", Player = "BattleTech.app", DataLink = "BattleTech_Data";
+        const string Resources = "BattleTech.app/Contents/Resources", ModsPlace = Resources + "/Mods", DataLink = "BattleTech_Data";
 #endif
 
         /// <summary>Turns mod support on or off. Null when the install's ModSupport folder lacks this system's loader.</summary>
@@ -61,8 +61,7 @@ namespace ReleaseGate
                     InstallBundledPaintPacks(res, prep);
                     PreparePaintTargets(dest, res);
                     if (File.Exists(off)) File.Delete(off);
-                    return "Mod support is on: put ModTek's Mods folder in " + Resources + " and start the game with \"" + Launcher
-                         + "\" beside BattleTech.app (BattleTech.app on its own starts without mods)." + note;
+                    return "Mod support is on. Put ModTek's Mods folder in " + res + HowToPlay(launcher) + note;
                 }
                 foreach (var p in new[] { Tuple.Create(boot, Boot), Tuple.Create(launcher, Launcher) })
                     if (File.Exists(p.Item1) && File.ReadAllBytes(p.Item1).SequenceEqual(File.ReadAllBytes(Path.Combine(src, p.Item2)))) File.Delete(p.Item1);
@@ -74,6 +73,12 @@ namespace ReleaseGate
             {
                 return "Mod support couldn't be changed: " + e.Message;
             }
+        }
+
+        // In the launcher window Play already starts the game through Launcher, so only the command line names that file.
+        static string HowToPlay(string launcher)
+        {
+            return Avalonia.Application.Current != null ? ", then press Play." : ". To play with mods, press Play in the launcher or run \"" + launcher + "\".";
         }
 
         // 3.x: on installs ModSupport/ModTek as Resources/Mods/ModTek and the launcher beside the app; off removes the launcher, the config and
@@ -90,8 +95,7 @@ namespace ReleaseGate
                 {
                     string note = Place(dest, res);
                     PreparePaintTargets(dest, res);
-                    return "Mod support is on: UCU's ModTek is installed in " + ModsPlace + "/ModTek; put your mods in that Mods folder and start the game with \""
-                         + Launcher + "\" beside " + Player + " (" + Player + " on its own starts without mods)." + note;
+                    return "Mod support is on. Put your mods in " + Path.Combine(res, "Mods") + HowToPlay(launcher) + note;
                 }
                 foreach (var p in new[] { Tuple.Create(launcher, Path.Combine(src, Launcher)), Tuple.Create(config, ourConfig) })
                     if (File.Exists(p.Item1) && File.ReadAllBytes(p.Item1).SequenceEqual(File.ReadAllBytes(p.Item2))) File.Delete(p.Item1);

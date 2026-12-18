@@ -120,7 +120,7 @@ namespace ReleaseGate
             var retail = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             string[] manifests = { PublicManifest.U6FileName, PublicManifest.U6GogFileName, PublicManifest.U6MacFileName, PublicManifest.U6MacGogFileName };
             foreach (string m in manifests.Select(m => Path.Combine(dest, m)).Where(File.Exists))
-                try { retail.UnionWith(PublicManifest.Read(File.ReadAllBytes(m)).Values.Where(r => r.Origin == PublicManifest.Retail).Select(r => r.Path)); }
+                try { retail.UnionWith(PublicManifest.ReadLegacy(File.ReadAllBytes(m)).Values.Where(r => r.Origin == PublicManifest.Retail).Select(r => r.Path)); }
                 catch (InvalidDataException) { }
             string exe = null;
             foreach (string rel in Installer.RecordedFiles(dest))
@@ -148,12 +148,14 @@ namespace ReleaseGate
             foreach (string f in Directory.GetFiles(dest, "goggame-*.info")) if (Installer.IsGogMarker(f)) AddFile(p, f);
 #if UCU_MAC
             AddFile(p, Path.Combine(dest, Installer.WwiseConfigName));
+#if UCU_LINUX
+            AddFile(p, Path.Combine(dest, Installer.WwiseCodebookName));
+#endif
             string link = Path.Combine(root, "BattleTech_Data"), bundle = MacLauncher.BundlePath(dest);
             if (IsLink(link) && new FileInfo(link).LinkTarget == "Data") p.Links.Add(link);
             if (Directory.Exists(bundle) && !IsLink(bundle)) p.Launcher.Add(bundle);
 #endif
-            foreach (bool u7 in new[] { false, true })
-                foreach (string f in new[] { "", ".old", ".new" }.Select(x => Path.Combine(dest, Launcher.FileNameFor(u7) + x)).Where(File.Exists)) p.Launcher.Add(f);
+            foreach (string f in new[] { "", ".old", ".new" }.SelectMany(x => new[] { Launcher.FileName, Launcher.LegacyU7FileName }.Select(n => Path.Combine(dest, n + x))).Where(File.Exists)) p.Launcher.Add(f);
             AddTree(p, Path.Combine(dest, Installer.DownloadName));
             foreach (string name in new[] { "target-map.json", "geometry-cache.json.gz" }) AddFile(p, Path.Combine(root, "MechPainter", name));
 
@@ -363,12 +365,12 @@ namespace ReleaseGate
             {
 #if UCU_MAC
                 string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                foreach (string l in new[] { Path.Combine(home, "Desktop", Launcher.ShortcutNameFor(false)), Path.Combine(home, "Applications", Launcher.ShortcutNameFor(false) + ".app") })
+                foreach (string l in new[] { Path.Combine(home, "Desktop", Launcher.ShortcutName), Path.Combine(home, "Applications", Launcher.ShortcutName + ".app") })
                     if (IsLink(l) && Inside(new FileInfo(l).LinkTarget, dest)) File.Delete(l);
 #else
                 foreach (Environment.SpecialFolder s in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs })
                 {
-                    string l = Path.Combine(Environment.GetFolderPath(s), Launcher.ShortcutNameFor(false) + ".lnk");
+                    string l = Path.Combine(Environment.GetFolderPath(s), Launcher.ShortcutName + ".lnk");
                     if (File.Exists(l) && Inside(Launcher.ShortcutTarget(l), dest)) File.Delete(l);
                 }
 #endif
@@ -410,12 +412,12 @@ namespace ReleaseGate
             catch (ArgumentException) { }      // already closed
             dest = Path.GetFullPath(dest).TrimEnd('\\');
             if (File.Exists(Path.Combine(dest, Installer.RecordName))) return 1;
-            foreach (bool u7 in new[] { false, true })
+            foreach (string name in new[] { Launcher.FileName, Launcher.LegacyU7FileName })
                 foreach (string x in new[] { "", ".old", ".new" })
                     for (int i = 0; i < 20; i++)
                     {
                         // The closed launcher's file can stay locked for a moment (an antivirus scan).
-                        try { File.Delete(Path.Combine(dest, Launcher.FileNameFor(u7) + x)); break; }
+                        try { File.Delete(Path.Combine(dest, name + x)); break; }
                         catch (DirectoryNotFoundException) { break; }
                         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { System.Threading.Thread.Sleep(250); }
                     }

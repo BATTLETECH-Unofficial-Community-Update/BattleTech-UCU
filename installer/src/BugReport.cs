@@ -269,7 +269,7 @@ namespace ReleaseGate
             sys.AppendLine("macOS: " + Environment.OSVersion.VersionString + "; " + System.Runtime.InteropServices.RuntimeInformation.OSArchitecture
                 + " (this tool " + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture + ")");
 #else
-            sys.AppendLine((target.Line == Lines.Three ? "UCU 3.x (Unity 7); " : "UCU 2.x (Unity 6); ") + "Graphics API setting: " + settings.GraphicsApi + "; AI thinking: " + settings.AiThinking + " ms; weighted hit numbers: " + (settings.WeightedHitNumbers ? "true" : "false") + "; extra arguments: " + (settings.ExtraArgs ?? ""));
+            sys.AppendLine((target.Line == Lines.Three ? "UCU 3.x; " : "UCU 2.x; ") + "Graphics API setting: " + settings.GraphicsApi + "; AI thinking: " + settings.AiThinking + " ms; weighted hit numbers: " + (settings.WeightedHitNumbers ? "true" : "false") + "; extra arguments: " + (settings.ExtraArgs ?? ""));
             sys.AppendLine("Windows: " + Environment.OSVersion.VersionString + (Environment.Is64BitOperatingSystem ? " (64-bit)" : " (32-bit)"));
 #endif
             sys.AppendLine("Processors: " + Environment.ProcessorCount + "; culture: " + System.Globalization.CultureInfo.CurrentCulture.Name);

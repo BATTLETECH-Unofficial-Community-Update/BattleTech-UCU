@@ -182,10 +182,21 @@ namespace ReleaseGate
         /// <summary>Parses a manifest; throws InvalidDataException when it isn't one.</summary>
         public static Dictionary<string, ManifestRow> Read(byte[] bytes)
         {
+            return Read(bytes, false);
+        }
+
+        /// <summary>Parses an older install's manifest, including one made on another platform (an old UCU 2.x install on Linux).</summary>
+        public static Dictionary<string, ManifestRow> ReadLegacy(byte[] bytes)
+        {
+            return Read(bytes, true);
+        }
+
+        static Dictionary<string, ManifestRow> Read(byte[] bytes, bool legacy)
+        {
             string text = new UTF8Encoding(false).GetString(bytes);
             if (!text.StartsWith(Header + "\n", StringComparison.Ordinal)) throw new InvalidDataException("Not a BattleTech UCU public manifest.");
 #if UCU_MAC
-            if (text.Contains("\n" + PlatformLine) != (Gate.Platform != null)) throw new InvalidDataException("This manifest is for another platform.");
+            if (!legacy && text.Contains("\n" + PlatformLine) != (Gate.Platform != null)) throw new InvalidDataException("This manifest is for another platform.");
 #endif
             var d = new Dictionary<string, ManifestRow>(StringComparer.OrdinalIgnoreCase);
             foreach (string line in text.Split('\n'))

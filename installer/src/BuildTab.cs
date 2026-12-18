@@ -39,7 +39,7 @@ namespace ReleaseGate
                 "regen compare), a batch build through PlayerBuild with the log and memory guards, then the file checks (stage verify, GOG files, ModSupport, " +
                 "manifest compared with the previous build). It takes the Editor lease as sam for the checks and the build. The same run from a shell: " +
                 "tools\\build-probe\\release-build.ps1 or release-build.sh.");
-            Row(t, "Repository", _bRepo, Browse(_bRepo, true, "Choose the BattleTech-Unity6 repository folder"));
+            Row(t, "Repository", _bRepo, Browse(_bRepo, true, "Choose the BattleTech-Unity7 repository folder"));
             Wide(t, _bRepoNote);
             Row(t, "Target", Buttons(_bWin, _bMac), null);
             Heading(t, "Version (tools\\release-gate\\version.txt)");
@@ -77,8 +77,8 @@ namespace ReleaseGate
         {
             string here = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
             // The manager is deployed beside the repository (<workspace>\ReleaseManager), so the default is a sibling.
-            string guess = Path.Combine(Path.GetDirectoryName(here) ?? here, "BattleTech-Unity6");
-            _bRepo.Text = _settings.Get("buildRepo", Directory.Exists(guess) ? guess : "");
+            string guess = Path.Combine(Path.GetDirectoryName(here) ?? here, "BattleTech-Unity7"), saved = _settings.Get("buildRepo", "");
+            _bRepo.Text = Directory.Exists(saved) ? saved : Directory.Exists(guess) ? guess : "";
             if (_settings.Get("buildTarget", "windows") == "mac") _bMac.Checked = true;
             _bRam.Text = _settings.Get("buildRamCap", "24");
             _bCommit.Text = _settings.Get("buildCommitCap", "176");

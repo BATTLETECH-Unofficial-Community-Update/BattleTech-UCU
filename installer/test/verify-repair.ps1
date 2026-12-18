@@ -59,13 +59,13 @@ Damage "$d\$rel"
 Run $Setup $d
 Check "a run without a verify still trusts the record (the cost of not rehashing 34 GB)" ($code -eq 0 -and (Hash "$d\$rel") -ne $want)
 Verify $Setup $d
-Check "verify names b.bin only and exits 4 (got $code)" ($code -eq 4 -and $out -match '\b1 of 10 files' -and $out -match 'b\.bin')
+Check "verify names b.bin only and exits 4 (got $code)" ($code -eq 4 -and $out -match '\b1 of 11 files' -and $out -match 'b\.bin')
 Check 'verify does not mark the folder unfinished' (-not (Test-Path "$d\.btu6-updating"))
-$others = @{}; Get-ChildItem $d -Recurse -File | Where-Object { $_.Name -ne 'b.bin' -and $_.Name -notlike '.btu6*' -and $_.Name -ne 'ucu-manifest.tsv' } | ForEach-Object { $others[$_.FullName] = $_.LastWriteTimeUtc.Ticks }
+$others = @{}; Get-ChildItem $d -Recurse -File | Where-Object { $_.Name -ne 'b.bin' -and $_.Name -notlike '.btu6*' -and $_.Name -notin 'ucu-manifest.tsv', 'ucu-manifest-u7.tsv' } | ForEach-Object { $others[$_.FullName] = $_.LastWriteTimeUtc.Ticks }
 Run $Setup $d
 Check "repair exits 0 (got $code)" ($code -eq 0)
 Check "repair rewrote b.bin" ((Hash "$d\$rel") -eq $want)
-Check "repair kept the other 9 files ($($out -replace '.*?(\d+ were already up to date).*', '$1'))" ($out -match '\b9 were already up to date')
+Check "repair kept the other 10 files ($($out -replace '.*?(\d+ were already up to date).*', '$1'))" ($out -match '\b10 were already up to date')
 Check 'repair left the other files untouched on disk' (@($others.Keys | Where-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc.Ticks -ne $others[$_] }).Count -eq 0)
 Verify $Setup $d
 Check "verify after the repair exits 0 (got $code)" ($code -eq 0)
@@ -74,7 +74,7 @@ Check 'repair clears the mark' (-not (Test-Path "$d\.btu6-updating"))
 Remove-Item "$d\BattleTech_Data\sub\d.bin"
 [IO.File]::WriteAllBytes("$d\BattleTech_Data\a.bin", [byte[]]::new(10))
 Verify $Setup $d
-Check "verify names a missing and a short file (got $code)" ($code -eq 4 -and $out -match '\b2 of 10 files' -and $out -match 'missing .*d\.bin' -and $out -match 'size .*a\.bin')
+Check "verify names a missing and a short file (got $code)" ($code -eq 4 -and $out -match '\b2 of 11 files' -and $out -match 'missing .*d\.bin' -and $out -match 'size .*a\.bin')
 Run $Setup $d
 $cmp = & (Join-Path $PSScriptRoot 'compare.ps1') -Install $d -Player "$Root\p2"
 Check "repair restores both ($cmp)" ($code -eq 0 -and $cmp -match '^EQUAL:')

@@ -1,8 +1,7 @@
 // The main executable of "BattleTech UCU Setup.app" (../app.sh), and of its copy in an install, "BattleTech UCU
 // Launcher.app" (MacLauncher.PlaceBundle): runs the ucu tool beside it, which, started with no arguments from a bundle,
 // opens the launcher window (MacMain.cs). A stub because signing a bundle re-signs its main executable: ucu stays nested
-// code, byte for byte the signed ucu-macos-<cpu> the release publishes, so the tool finds its own release's app and the
-// launcher's own update by that digest.
+// code, byte for byte the signed ucu, so the launcher knows by its own bytes whether a release's app holds another build.
 #include <limits.h>
 #include <mach-o/dyld.h>
 #include <stdint.h>

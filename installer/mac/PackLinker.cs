@@ -45,7 +45,7 @@ namespace ReleaseGate
             if (!Launcher.IsInstall(dest)) return "Install UCU first.";
             string support = Path.Combine(dest, "ModSupport");
             return File.Exists(Path.Combine(support, "ModTek", "lib", "ModTek.Preloader.dll")) && File.Exists(Path.Combine(support, MacMods.BattleHingeConfig))
-                ? null : "This install has no Unity 7 mod loader in its ModSupport folder: update UCU to link a pack.";
+                ? null : "This install has no UCU 3.x mod loader in its ModSupport folder: update UCU to link a pack.";
         }
 
         static bool IsLink(string path) { return new FileInfo(path).LinkTarget != null; }
@@ -109,7 +109,14 @@ namespace ReleaseGate
             string packMods = Launcher.PackMods(pack);
             if (packMods == null) throw new IOException(pack + " holds no ModTek v4 pack. Choose the pack's install, or its Mods folder.");
             if (Real(packMods) == Real(mods)) throw new IOException(packMods + " is UCU's own Mods folder. Choose the pack's folder in its own install.");
-            // A Mods folder chosen directly brings its mods only: what is beside it belongs to whichever pack that install holds.
+            // The install's own Mods chosen directly is that install: the music and saves beside it are the pack's.
+            if (packMods == pack && Path.GetFileName(pack) == "Mods")
+            {
+                pack = Path.GetDirectoryName(pack);
+                const string inApp = "/BattleTech.app/Contents/Resources";
+                if (pack.EndsWith(inApp, StringComparison.Ordinal)) pack = pack.Substring(0, pack.Length - inApp.Length);
+            }
+            // Any other Mods folder (Mods_HyadesRim) brings its mods only: what is beside it belongs to the pack in the install's own Mods.
             string packRoot = packMods == pack ? null : Path.GetDirectoryName(packMods);
             PackLink before = Launcher.ReadLink(dest);
             Func<string, bool> owned = Owned(dest);

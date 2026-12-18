@@ -60,7 +60,7 @@ namespace ReleaseGate
             browseDest.Click += async (s, e) => { string p = await PickFolder("Choose where UCU is installed (a folder of its own)", _dest.Text); if (p != null) _dest.Text = p; };
             _pages[0] = StepPage(StepHeading("Validate Retail Installation"), new TextBlock { Text = intro, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) },
                 Heading("BATTLETECH folder"), PathRow(_retail, browseRetail), _retailNote);
-            _pages[1] = StepPage(StepHeading("Choose where and how to install"), BuildPlace(), Heading("Install to"), PathRow(_dest, browseDest), _destNote, _mods, OfficialRow());
+            _pages[1] = StepPage(StepHeading("Choose where and how to install"), Heading("Install to"), PathRow(_dest, browseDest), _destNote, _mods, OfficialRow());
             _log.Height = 140;
             _pages[2] = StepPage(_workTitle, _workNote, _bar, _status, _log);
 
@@ -106,7 +106,7 @@ namespace ReleaseGate
                 if (now) _stepLabels[i].ClearValue(TextBlock.ForegroundProperty);
                 else _stepLabels[i].Foreground = done ? Good : Brushes.Gray;
             }
-            if (s == Step.Options) { ShowPlace(); RefreshInstallButtons(); }
+            if (s == Step.Options) RefreshInstallButtons();
             ShowFooter();
         }
 
@@ -128,7 +128,6 @@ namespace ReleaseGate
         {
             _maintaining = false;
             _failed = false;
-            _placeBeside.IsChecked = true;
             ShowStep(Step.Validate);
             CheckRetail();
         }

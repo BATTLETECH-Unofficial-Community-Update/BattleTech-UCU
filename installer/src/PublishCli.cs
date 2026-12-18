@@ -62,13 +62,13 @@ namespace ReleaseGate
         {
             Os = Os.Mac, Name = "macOS", VaultPlatform = "mac-steam", Vault = MacVaultName, Manifest = MacManifestName, GogManifest = MacGogManifestName,
             Tools = new[] { MacToolArm64, MacToolX64 }, Setups = new[] { SetupAppArm64, SetupAppX64 }, SetupLine = MacSetupLine,
-            Notes = "## macOS\r\n\r\nDownload ucu-macos-arm64 for Apple silicon or ucu-macos-intel for Intel, then run `ucu install --remote`.",
+            Notes = "## macOS",   // upload adds SetupLine when the release has its zips
         };
         static readonly Kit MacU7Kit = new Kit
         {
             Os = Os.Mac, U7 = true, Name = "macOS", VaultPlatform = "mac-steam", Vault = MacU7VaultName, Manifest = MacU7ManifestName, GogManifest = MacU7GogManifestName,
             Tools = new[] { MacU7ToolArm64 }, Setups = new[] { SetupAppU7Arm64 }, SetupLine = MacU7SetupLine,
-            Notes = "## macOS (Apple Silicon)\r\n\r\nDownload " + MacU7ToolArm64 + ", then run `ucu install --remote --code <developer code>`.",
+            Notes = "## macOS (Apple Silicon)",
         };
         static readonly Kit LinuxKit = new Kit
         {
@@ -199,6 +199,7 @@ namespace ReleaseGate
             foreach (string app in apps) File.Copy(app, Path.Combine(outDir, Path.GetFileName(app)));
             foreach (string f in new[] { kit.Vault, kit.Manifest }) File.Copy(Path.Combine(package, f), Path.Combine(outDir, f));
             if (File.Exists(Path.Combine(package, kit.GogManifest))) File.Copy(Path.Combine(package, kit.GogManifest), Path.Combine(outDir, kit.GogManifest));
+            // A Mac's bare tool is not a player's download: Mac launchers up to 1.0.16 find their updates by it (README, macOS).
             for (int i = 0; i < tools.Length; i++) File.Copy(tools[i], Path.Combine(outDir, kit.Tools[i]));
             List<string> parts = Volumes.WriteParts(package, outDir, label, partBytes, written ?? (n => { }), token);
             var index = Volumes.Index(outDir);
@@ -224,7 +225,7 @@ namespace ReleaseGate
         /// <summary>
         /// The setup apps beside the ucu tools (mac/app.sh writes each next to its tool): both (or arm64 alone for Unity 7),
         /// or none, and then the release has the command-line tools only. Each must be notarized, with its ticket stapled,
-        /// and hold byte for byte the tool released with it: the launcher it installs tells an update from itself by that tool's digest.
+        /// and hold byte for byte the ucu tool given to prepare: both come from one run of the Mac setup app workflow.
         /// </summary>
         static List<string> SetupApps(string arm64, string x64, bool u7, Action<string> log)
         {
@@ -393,11 +394,13 @@ namespace ReleaseGate
             return kit == null ? files : files.Where(f => !kit.Tools.Concat(kit.Setups).Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)).ToList();
         }
 
+        // A CPU's download is its setup app (Mac) or its tool: a Mac release needs no bare tool beside the app.
         static void RequireAssets(List<string> files, Kit kit)
         {
-            foreach (string required in kit.Tools.Concat(new[] { kit.Manifest, kit.Vault }))
-                if (!files.Any(f => string.Equals(Path.GetFileName(f), required, StringComparison.OrdinalIgnoreCase)))
-                    throw new IOException(kit.Os + " assets are missing " + required + ". Prepare them again.");
+            Func<string, bool> has = n => files.Any(f => string.Equals(Path.GetFileName(f), n, StringComparison.OrdinalIgnoreCase));
+            var missing = kit.Tools.Where((tool, i) => !has(tool) && !(i < kit.Setups.Length && has(kit.Setups[i])))
+                .Concat(new[] { kit.Manifest, kit.Vault }.Where(n => !has(n))).FirstOrDefault();
+            if (missing != null) throw new IOException(kit.Os + " assets are missing " + missing + ". Prepare them again.");
         }
 
         static List<string> KitAssetFiles(string dir)
@@ -545,7 +548,7 @@ namespace ReleaseGate
                 body = (body.TrimEnd() + "\n\n" + kit.SetupLine).TrimStart();
             if (!body.Contains(manifestLine)) body = (body.TrimEnd() + "\n\n" + manifestLine).TrimStart();
             string dataBody = kit != null
-                ? "Encrypted " + kit.Name + " package data for " + name + ". Download " + string.Join(" or ", kit.Tools) + " from https://github.com/" + mainName + "/releases."
+                ? "Encrypted " + kit.Name + " package data for " + name + ". Download " + string.Join(" or ", files.Any(f => kit.Setups.Contains(Path.GetFileName(f))) ? kit.Setups : kit.Tools) + " from https://github.com/" + mainName + "/releases."
                 : "Package data for " + name + ". Players: download " + setupName + " from https://github.com/" + mainName + "/releases instead; it downloads these files itself.";
             string mainTag = MainTag(tag, os);
             if (kit != null)

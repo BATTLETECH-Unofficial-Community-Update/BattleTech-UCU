@@ -583,8 +583,8 @@ namespace ReleaseGate
         internal static string DefaultNotes(string version, string changelogPath = null, bool unity7 = false)
         {
             if (unity7) return U7Notes(version, PublicChangelog(changelogPath));
-            string text = "Download the BattleTech UCU launcher for your OS below after installing the retail BATTLETECH from Steam or GOG. " +
-                "The launcher will detect your copy and use it to install UCU into a new folder. No changes are made to your existing BATTLETECH installation. " +
+            string text = "You need two things: the BattleTech UCU launcher for your system (download it below) and a Steam or GOG install of BATTLETECH. " +
+                "The launcher finds your copy and uses it to install UCU to a new folder. No changes are made to your existing BATTLETECH installation. " +
                 "If you already have UCU 3.x, use Check for updates in the launcher.";
             string section = ChangelogSection(PublicChangelog(changelogPath), version);
             text = section.Length == 0 ? text : text + "\r\n\r\n" + section;

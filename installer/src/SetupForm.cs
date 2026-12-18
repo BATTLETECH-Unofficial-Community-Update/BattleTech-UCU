@@ -297,7 +297,9 @@ namespace ReleaseGate
             // A launcher in its install has no package until a release is read: nothing to check BATTLETECH against yet.
             if (!Installer.HasPackage)
             {
-                Show(_retailNote, "The release is read online first.", SystemColors.ControlText);
+                // A failed release read is why no folder can be checked: say so here, where the player is looking, not only in the status line.
+                if (_releaseFailed) Show(_retailNote, "This folder can't be checked until the release is read. The reason is in the message at the bottom of the window." + (_updates.Visible ? " Use Try again." : ""), Bad);
+                else Show(_retailNote, "The release is read online first.", SystemColors.ControlText);
                 ShowDest();
                 ShowFooter();
                 return;
@@ -310,7 +312,11 @@ namespace ReleaseGate
             Task.Run(() => Installer.Check(typed)).ContinueWith(t =>
             {
                 if (id != _checkId || IsDisposed) return;
-                _check = t.Result;
+                // A check that threw something Installer.Check doesn't catch (a Steam library that won't load, ...) is a refusal with its
+                // cause, not a note stuck on "Checking..." with Next disabled.
+                _check = t.IsFaulted
+                    ? new RetailCheck { Folder = Installer.TidyRetail(typed), Problem = "That folder couldn't be checked (" + t.Exception.GetBaseException().GetType().Name + "): " + Unlock.Detail(t.Exception.GetBaseException()) + "." }
+                    : t.Result;
                 if (_check.Problem != null)
                 {
                     _repair = null;
@@ -487,10 +493,19 @@ namespace ReleaseGate
             if (_wizard.Visible && _step == Step.Install && !_installing) ShowStep(Step.Options);
         }
 
+        bool _releaseFailed;    // the online release couldn't be used, so no folder can be checked: the folder row says so
+
+        void ReleaseFailed(string message)
+        {
+            _releaseFailed = true;
+            Show(_status, message, Bad);
+        }
+
         /// <summary>Reads a release online. Once found, its vault replaces the local package's and both folders are checked again.</summary>
         void OpenRemote(string source)
         {
             _source = source;
+            _releaseFailed = false;
             _opening = true;
             _updates.Enabled = false;
             _check = null;
@@ -506,7 +521,7 @@ namespace ReleaseGate
                 if (t.IsFaulted)
                 {
                     _repair = null;
-                    Show(_status, "Couldn't get the release: " + t.Exception.GetBaseException().Message, Bad);
+                    ReleaseFailed("Couldn't get the release: " + t.Exception.GetBaseException().Message);
                     _updates.Visible = true;
                     _updates.Enabled = true;
                     QueueCheck();
@@ -533,13 +548,13 @@ namespace ReleaseGate
             _repair = null;
             if (Setup.Handed)
             {
-                Show(_status, "Release " + p.Version + " needs a newer installer than the one it ships.", Bad);
+                ReleaseFailed("Release " + p.Version + " needs a newer installer than the one it ships.");
                 return;
             }
             if (MessageBox.Show(this, "Release " + p.Version + " needs a newer installer. Download it and continue there?", Title,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             {
-                Show(_status, "Release " + p.Version + " needs a newer installer.", Bad);
+                ReleaseFailed("Release " + p.Version + " needs a newer installer.");
                 _updates.Enabled = true;
                 QueueCheck();
                 return;
@@ -550,7 +565,7 @@ namespace ReleaseGate
                 if (IsDisposed) return;
                 if (t.IsFaulted)
                 {
-                    Show(_status, "Couldn't start the newer installer: " + t.Exception.GetBaseException().Message, Bad);
+                    ReleaseFailed("Couldn't start the newer installer: " + t.Exception.GetBaseException().Message);
                     _updates.Enabled = true;
                     QueueCheck();
                     return;

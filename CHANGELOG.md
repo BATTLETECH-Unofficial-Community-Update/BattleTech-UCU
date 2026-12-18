@@ -2,6 +2,19 @@
 
 The latest release is [3.1.0-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.0-2B).
 
+## 3.1.1-2B (BTUCU 3.1.1 Beta 2)
+
+Fixes for grainy cinematics, a black opening cinematic on Linux, lines on the battle map's ground and buttons that needed a second click, a clearer install wizard, and new mod support for quirk rules and conventional infantry.
+
+- [Retail Bugfix] **A button no longer drops your click when the pointer reaches it in the same frame as the press.** Some buttons needed a second click.
+- [UCU Bugfix] **Cinematics are no longer grainy and washed out.** Dark parts of the intro and story videos were drawn too bright. ([issue #122](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/122))
+- [UCU Bugfix] **No more faint lines fixed to the camera on the battle map's ground.** They showed at Terrain Quality 2 and moved with zoom. ([issue #123](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/123))
+- [UCU Bugfix] **Linux: the opening cinematic shows its picture.** It played sound over a black screen. ([issue #127](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/127))
+- [Launcher] **The install wizard says why Next stays disabled** when it can't read the release online or check the folder, and offers Try again.
+- [Launcher] **Linux: opening `ucu-linux-x64` with nothing after it now opens the launcher window.** It used to need the word `launcher` on the command line, so a double-click showed no window. Mark the file executable first (file Properties, or `chmod +x`); some desktops may still refuse to run a program by double-click.
+- [Mod Support] **Quirks can carry situational rules.** A mod can make a quirk change to-hit after sprinting or jumping, jam a weapon after it fires, let hits crit through armor, or change melee, jump and ejection outcomes.  Dormant in UCU unless activated by a mod.
+- [Mod Support] **Conventional infantry.** A mod can add infantry such as platoons, irregulars and civilians. An infantry unit can share a hex with one other unit, and a platoon you own gets an Infantry tab in the Mech Bay, where you ready or disband it. Dormant in UCU unless activated by a mod.
+
 ## 3.1.0-2B (BTUCU 3.1.0 Beta 2)
 
 Co-op parties, dithering and film grain switches, launcher changes, and fixes for problems reported since 3.0.5-1B.

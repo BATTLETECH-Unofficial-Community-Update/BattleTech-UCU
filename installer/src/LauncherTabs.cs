@@ -63,7 +63,7 @@ namespace ReleaseGate
         readonly TableLayoutPanel _packPanel = new TableLayoutPanel { Name = "PackPanel", ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
 
         // Settings
-        readonly ComboBox _api = new ComboBox { Name = "GraphicsApi", AccessibleName = "Graphics API", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+        readonly ComboBox _api = new ComboBox { Name = "GraphicsApi", AccessibleName = "Graphics API", DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
         readonly ComboBox _aiThinking = new ComboBox { Name = "AiThinking", AccessibleName = "AI Thinking Time", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
         readonly ComboBox _weightedHits = new ComboBox { Name = "WeightedHitNumbers", AccessibleName = "Use Weighted Hit Numbers", DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
         readonly ComboBox _dlss = new ComboBox { Name = "Dlss", AccessibleName = "NVIDIA DLSS", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
@@ -89,7 +89,8 @@ namespace ReleaseGate
 
         static readonly int[] AiThinkingValues = { 30, 20 };
         static readonly string[] DlssValues = { LauncherSettings.DlssOff, LauncherSettings.DlssDlaa };
-        static readonly string[] ApiValues = { LauncherSettings.D3D12, LauncherSettings.D3D12NoJobs, LauncherSettings.D3D11 };
+        static readonly string[] ApiLabels = { "DirectX 12 with multi-core rendering", "DirectX 12 without multi-core rendering", "DirectX 11", "Vulkan (experimental)" };
+        static readonly string[] ApiValues = { LauncherSettings.D3D12, LauncherSettings.D3D12NoJobs, LauncherSettings.D3D11, LauncherSettings.Vulkan };
 
         TabControl BuildTabs()
         {
@@ -326,6 +327,11 @@ namespace ReleaseGate
             if (Launcher.GameRunning(dest))
             {
                 Show(_homeStatus, "BattleTech UCU is already running.", Bad);
+                return;
+            }
+            if (_settings.GraphicsApi == LauncherSettings.Vulkan && !Launcher.HasVulkan(Launcher.InstalledVersion(dest)))
+            {
+                Show(_homeStatus, "Vulkan needs UCU 3.1.2 or newer. Update UCU, or choose DirectX under Settings > Graphics API.", Bad);
                 return;
             }
             if (Installer.Unfinished(dest))
@@ -612,8 +618,7 @@ namespace ReleaseGate
             TableLayoutPanel t = Page(_settingsTab);
             Span(t, Heading("Starting the game"));
             Span(t, new Label { Text = "Graphics API", AutoSize = true, Margin = new Padding(3, 0, 3, 3) });
-            _api.Items.AddRange(new object[] { "DirectX 12 with multi-core rendering (default)", "DirectX 12 without multi-core rendering", "DirectX 11" });
-            Span(t, _api);
+            Span(t, _api);      // LoadSettingsIntoTabs lists the choices
             Label aiLabel = new Label { Text = "AI Thinking Time", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
             Span(t, aiLabel);
             _aiThinking.Items.AddRange(new object[] { "30ms (default)", "20ms" });
@@ -624,7 +629,8 @@ namespace ReleaseGate
                 + "30ms is UCU's default (retail's is 20ms): the AI gets more time\r\n"
                 + "per frame to think, so its thinking finishes sooner and the combat\r\n"
                 + "round feels more responsive overall.";
-            tip.SetToolTip(_api, "If the screen flickers, try DirectX 12 without multi-core rendering.");
+            tip.SetToolTip(_api, "If the screen flickers, use DirectX 12 without multi-core rendering.\r\nIt is the default on GeForce RTX 30 and 40 series cards.\r\n"
+                + "Vulkan (3.x only) is experimental. Ray tracing needs DirectX 12.");
             tip.SetToolTip(aiLabel, aiTip);
             tip.SetToolTip(_aiThinking, aiTip);
             Label weightedLabel = new Label { Text = "Use Weighted Hit Numbers", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
@@ -659,7 +665,7 @@ namespace ReleaseGate
             Span(t, _checkOnStart);
             Span(t, _settingsNote);
 
-            _api.SelectedIndexChanged += (s, e) => SettingsChanged();
+            _api.SelectedIndexChanged += (s, e) => { if (!_loadingSettings) _settings.ApiChosen = true; SettingsChanged(); };
             _dlss.SelectedIndexChanged += (s, e) => SettingsChanged();
             _aiThinking.SelectedIndexChanged += (s, e) => SettingsChanged();
             _weightedHits.SelectedIndexChanged += (s, e) => SettingsChanged();
@@ -690,6 +696,10 @@ namespace ReleaseGate
         void LoadSettingsIntoTabs()
         {
             _loadingSettings = true;
+            string apiDefault = GraphicsCards.DefaultApi(Gate.U7);
+            _api.Items.Clear();
+            for (int i = 0; i < ApiValues.Length; i++)
+                if (Gate.U7 || ApiValues[i] != LauncherSettings.Vulkan) _api.Items.Add(ApiLabels[i] + (ApiValues[i] == apiDefault ? " (default)" : ""));
             _api.SelectedIndex = Math.Max(0, Array.IndexOf(ApiValues, _settings.GraphicsApi));
             _dlss.SelectedIndex = Math.Max(0, Array.IndexOf(DlssValues, _settings.Dlss));
             _aiThinking.SelectedIndex = Math.Max(0, Array.IndexOf(AiThinkingValues, _settings.AiThinking));

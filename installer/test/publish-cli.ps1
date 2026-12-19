@@ -96,6 +96,11 @@ try {
     $r = Run (@('publish', '--repo', 'T/prunemain', '--data-repo', 'T/prune', '--token', $token, '--tag', 'pLast', '--no-prune'))
     $by = @{}; foreach ($x in (Invoke-RestMethod "$api/repos/T/prune/releases?page=1" -Headers $h)) { $by[$x.tag_name] = $x }
     Case 'publish --no-prune leaves the old parts' ($r.Code -eq 0 -and $r.Out -notmatch 'Removed' -and $by['p04'].assets.Count -eq 6) $r.Out
+    # The last 2.x release keeps its parts however old it is (Sam, 2026-12-18); the 2.x release before it doesn't.
+    foreach ($t in 'v2.0.1', 'v2.0.2', 'v3.0.1', 'v3.0.2', 'v3.0.3', 'v3.0.4', 'v3.0.5', 'v3.0.6') { SeedPublished 'T/prune2x' $t $all }
+    $r = Run @('prune', '--data-repo', 'T/prune2x', '--token', $token)
+    $by = @{}; foreach ($x in (Invoke-RestMethod "$api/repos/T/prune2x/releases?page=1" -Headers $h)) { $by[$x.tag_name] = $x }
+    Case 'prune never strips the last 2.x release' ($r.Code -eq 0 -and $r.Out -match 'Removed 2 data parts' -and $by['v2.0.2'].assets.Count -eq 6 -and $by['v2.0.1'].assets.Count -eq 4) $r.Out
     # Mac fixture: a structurally valid locked Mac v4 header and synthetic package files, no production data or secrets.
     $macPackage = Join-Path $work 'mac-package'; $macData = Join-Path $macPackage 'data'; $macAssets = Join-Path $work 'mac-assets'
     New-Item -ItemType Directory -Force $macData | Out-Null
@@ -246,10 +251,48 @@ try {
     $sNj.GraphicsApi = 'd3d12-nojobs'
     $argsNj = $u7LauncherT.GetMethod('GameArguments').Invoke($null, @($sNj))
     Case 'U7 launcher GameArguments turns graphics jobs off for DirectX 12 without multi-core rendering' ($argsNj -eq '-force-d3d12 -force-gfx-jobs off -ai-thinking=30 -use-weighted-hit-numbers=false') "nojobs='$argsNj'"
+    $sVk = [Activator]::CreateInstance($u7SettingsT)
+    $sVk.GraphicsApi = 'vulkan'
+    $argsVk = $u7LauncherT.GetMethod('GameArguments').Invoke($null, @($sVk))
+    Case 'U7 launcher GameArguments passes -force-vulkan alone for the Vulkan setting' ($argsVk -eq '-force-vulkan -ai-thinking=30 -use-weighted-hit-numbers=false') "vulkan='$argsVk'"
+    $hasVk = $u7LauncherT.GetMethod('HasVulkan')
+    $vkGot = @(foreach ($v in '3.1.1-2B', 'v3.1.2-2B', '3.1.2-2B', '3.2.0-1B', '') { $hasVk.Invoke($null, [object[]]@([string]$v)) }) -join ','
+    Case 'Vulkan starts only on 3.1.2 or newer; an unreadable version is not refused' ($vkGot -eq 'False,True,True,True,True') $vkGot
     $sOvr = [Activator]::CreateInstance($u7SettingsT)
     $sOvr.AiThinking = 20; $sOvr.ExtraArgs = '-force-d3d11 -screen-fullscreen 0'
     $argsOvr = $u7LauncherT.GetMethod('GameArguments').Invoke($null, @($sOvr))
     Case 'U7 launcher GameArguments defaults to D3D12 split jobs, drops DLSS, keeps ai-thinking' ($argsDef -eq '-force-d3d12 -force-gfx-jobs split -ai-thinking=30 -use-weighted-hit-numbers=false' -and $argsOvr -eq '-ai-thinking=20 -use-weighted-hit-numbers=false -force-d3d11 -screen-fullscreen 0') "def='$argsDef' ovr='$argsOvr'"
+
+    $u7Cards = $u7Asm.GetType('ReleaseGate.GraphicsCards')
+    $flick = 'NVIDIA GeForce RTX 3080', 'NVIDIA GeForce RTX 3060 Laptop GPU', 'NVIDIA GeForce RTX 3070 Ti', 'NVIDIA GeForce RTX 4090', 'NVIDIA GeForce RTX 4060 Ti'
+    $fine = 'NVIDIA GeForce RTX 5090', 'NVIDIA GeForce RTX 5070 Laptop GPU', 'NVIDIA GeForce RTX 2080 Ti', 'NVIDIA GeForce GTX 1080', 'Quadro RTX 4000', 'NVIDIA RTX 4000 Ada Generation', 'AMD Radeon RX 7900 XTX', 'Microsoft Basic Render Driver', ''
+    $isFlick = $u7Cards.GetMethod('FlickersWithJobs')
+    $wrong = @($flick | Where-Object { -not $isFlick.Invoke($null, @([string]$_)) }) + @($fine | Where-Object { $isFlick.Invoke($null, @([string]$_)) })
+    Case 'GeForce RTX 30 and 40 cards, and only those, are the ones that flicker with multi-core rendering' ($wrong.Count -eq 0) ($wrong -join ', ')
+    $defApi = $u7Cards.GetMethod('DefaultApi', [type[]]@([bool], [string[]]))
+    $apiFor = { param($u7, $names) $defApi.Invoke($null, [object[]]@([bool]$u7, [string[]]$names)) }
+    $got = @((& $apiFor $true @('Intel(R) UHD Graphics', $flick[1])), (& $apiFor $true @($fine[0])), (& $apiFor $true @()), (& $apiFor $false @($flick[0]))) -join ','
+    Case 'The default is without multi-core rendering on 3.x with such a card (also a laptop''s second one), with it elsewhere and on 2.x' ($got -eq 'd3d12-nojobs,d3d12,d3d12,d3d12') $got
+    $here = @($u7Cards.GetMethod('Names').Invoke($null, @()))
+    Case 'The launcher reads this PC''s graphics cards' ($here.Count -gt 0 -and $here[0].Length -gt 3) ($here -join ', ')
+    # Reading saved settings with a stand-in card.
+    $namesF = $u7Cards.GetField('_names', [Reflection.BindingFlags]'NonPublic,Static')
+    $roundTrip = {
+        param([string]$ini, [string]$card, [bool]$u7 = $true)
+        $f = Join-Path $work 'api.ini'; [IO.File]::WriteAllText($f, $ini)
+        $namesF.SetValue($null, [string[]]@($card))
+        $s = $u7SettingsT.GetMethod('Read', [Reflection.BindingFlags]'NonPublic,Static').Invoke($null, [object[]]@([string]$f))
+        [void]$u7SettingsT.GetMethod('FollowCard', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($s, [object[]]@($u7))
+        $s
+    }
+    $apiGot = @(
+        (& $roundTrip "GraphicsApi=d3d12" $flick[0]).GraphicsApi, (& $roundTrip "GraphicsApi=d3d12`r`nGraphicsApiChosen=1" $flick[0]).GraphicsApi,
+        (& $roundTrip "GraphicsApi=d3d11" $flick[0]).GraphicsApi, (& $roundTrip "GraphicsApi=d3d12-nojobs" $fine[0]).GraphicsApi,
+        (& $roundTrip "" $flick[0]).GraphicsApi, (& $roundTrip "GraphicsApi=d3d12" $fine[0]).GraphicsApi) -join ','
+    $vkSaved = (& $roundTrip "GraphicsApi=vulkan`r`nGraphicsApiChosen=1" $flick[0]).GraphicsApi, (& $roundTrip "GraphicsApi=vulkan`r`nGraphicsApiChosen=1" $fine[0] $false).GraphicsApi -join ','
+    $namesF.SetValue($null, $null)
+    Case 'Saved settings: Vulkan stays on 3.x and falls back to the default on 2.x' ($vkSaved -eq 'vulkan,d3d12') $vkSaved
+    Case 'Saved settings: an unmarked DirectX 12 follows the card, a marked one, DirectX 11 and a saved multi-core off stay' ($apiGot -eq 'd3d12-nojobs,d3d12,d3d11,d3d12-nojobs,d3d12-nojobs,d3d12') $apiGot
 
     $u7RetailMock = Join-Path $work 'BATTLETECH'
     $u7Dest = $u7FormT.GetMethod('DefaultDest').Invoke($null, [object[]]@([string]$u7RetailMock))

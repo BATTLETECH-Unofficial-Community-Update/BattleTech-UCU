@@ -17,7 +17,7 @@ namespace ReleaseGate
     /// <summary>The launcher's own settings, per Windows user: %APPDATA%\BattleTechUCU\launcher.ini, key=value lines.</summary>
     public sealed class LauncherSettings
     {
-        public const string D3D11 = "d3d11", D3D12 = "d3d12", D3D12NoJobs = "d3d12-nojobs";
+        public const string D3D11 = "d3d11", D3D12 = "d3d12", D3D12NoJobs = "d3d12-nojobs", Vulkan = "vulkan";
         public const string DlssOff = "off", DlssDlaa = "dlaa";
         public string Install = "";             // the install the launcher last managed
         public string RetailFolder = "";        // the BATTLETECH folder the player last used for an install or update; changed only when the player changes it
@@ -25,7 +25,8 @@ namespace ReleaseGate
         public string OfficialChosen = "";      // official mods: ids the player left ticked then (comma list)
         public bool CheckOnStart = true;        // look for a newer release when the window opens
         public bool CloseOnPlay = true;         // close the launcher once the game has started
-        public string GraphicsApi = D3D12;      // d3d12 (DirectX 12 with split graphics jobs, the default), d3d12-nojobs or d3d11; a saved "default" reads as d3d12
+        public string GraphicsApi = D3D12;      // d3d12 (DirectX 12 with split graphics jobs), d3d12-nojobs, d3d11 or vulkan (3.x only); a saved "default" reads as d3d12
+        public bool ApiChosen;                  // the player picked GraphicsApi; false = it follows GraphicsCards.DefaultApi
         public int AiThinking = 30;             // the AI's influence-map think time per frame in ms: 30 (the default) or 20 (retail)
         public bool WeightedHitNumbers;         // false (the default): hit rolls match the chance shown; true: retail's hidden weighting (patch 255)
         public string Dlss = DlssOff;           // off (retail's TAA) or dlaa (NVIDIA DLAA in its place, RTX GPUs; patch 246)
@@ -72,16 +73,29 @@ namespace ReleaseGate
             {
                 s = Read(own);
                 if (!Lines.Fits(s.Install)) s.Install = "";
+                s.FollowCard(Gate.U7);
                 return s;
             }
             s = Read(Path.Combine(FolderFor(!Gate.U7), IniName));
             if (Lines.Of(s.Install) != Lines.Current) s.Install = "";
             s.CombatSavesEnabled = true;        // a setting of one install, not a preference
+            s.FollowCard(Gate.U7);
             return s;
         }
 
+        void FollowCard(bool unity7)
+        {
+            if (!unity7 && GraphicsApi == Vulkan) ApiChosen = false;    // carried over from 3.x; 2.x has no Vulkan shaders
+            if (!ApiChosen) GraphicsApi = GraphicsCards.DefaultApi(unity7);
+        }
+
         /// <summary>A line's saved settings, to read: the defaults when it has none.</summary>
-        public static LauncherSettings ForLine(int line) { return Read(Path.Combine(FolderFor(line == Lines.Three), IniName)); }
+        public static LauncherSettings ForLine(int line)
+        {
+            LauncherSettings s = Read(Path.Combine(FolderFor(line == Lines.Three), IniName));
+            s.FollowCard(line == Lines.Three);
+            return s;
+        }
 
         static LauncherSettings Read(string file)
         {
@@ -102,7 +116,12 @@ namespace ReleaseGate
                         case "OfficialChosen": s.OfficialChosen = v; break;
                         case "CheckOnStart": s.CheckOnStart = v != "0"; break;
                         case "CloseOnPlay": s.CloseOnPlay = v != "0"; break;
-                        case "GraphicsApi": s.GraphicsApi = v == D3D11 || v == D3D12NoJobs ? v : D3D12; break;
+                        // d3d12 alone doesn't say whether the player picked it: launchers before ApiChosen saved it either way.
+                        case "GraphicsApi":
+                            s.GraphicsApi = v == D3D11 || v == D3D12NoJobs || v == Vulkan ? v : D3D12;
+                            if (s.GraphicsApi != D3D12) s.ApiChosen = true;
+                            break;
+                        case "GraphicsApiChosen": if (v == "1") s.ApiChosen = true; break;
                         case "AiThinking": s.AiThinking = v == "20" ? 20 : 30; break;
                         case "WeightedHitNumbers": s.WeightedHitNumbers = v == "true"; break;
                         case "Dlss": s.Dlss = v == DlssDlaa ? DlssDlaa : DlssOff; break;
@@ -146,7 +165,10 @@ namespace ReleaseGate
             }
             b.Append("CheckOnStart=").Append(CheckOnStart ? "1" : "0").Append("\r\n");
             b.Append("CloseOnPlay=").Append(CloseOnPlay ? "1" : "0").Append("\r\n");
-            b.Append("GraphicsApi=").Append(GraphicsApi).Append("\r\n");
+            // A card's default is never saved as a choice, so it follows the card when the player changes it.
+            bool cardDefault = !ApiChosen && GraphicsApi == GraphicsCards.DefaultApi(_u7);
+            b.Append("GraphicsApi=").Append(cardDefault ? D3D12 : GraphicsApi).Append("\r\n");
+            if (ApiChosen) b.Append("GraphicsApiChosen=1\r\n");
             b.Append("AiThinking=").Append(AiThinking).Append("\r\n");
             b.Append("WeightedHitNumbers=").Append(WeightedHitNumbers ? "true" : "false").Append("\r\n");
             if (!_u7) b.Append("Dlss=").Append(Dlss == DlssDlaa ? DlssDlaa : DlssOff).Append("\r\n");    // in 3.x it is the game's own option
@@ -191,6 +213,85 @@ namespace ReleaseGate
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
+    }
+
+    /// <summary>The PC's graphics cards, and the Graphics API setting a player who never picked one gets on them.</summary>
+    public static class GraphicsCards
+    {
+        // Public issue 113: with split graphics jobs on D3D12 single draws go missing for a frame, so the screen or parts of the UI
+        // flicker. Seen in 3.x on an RTX 3080 and an RTX 3060 Laptop GPU, and in 2.x with DLAA on the RTX 40 series (issue 67); an
+        // RTX 5090 doesn't show it. Desktop and laptop GeForce RTX 30 and 40 only: no report names any other card.
+        static readonly System.Text.RegularExpressions.Regex Flickers = new System.Text.RegularExpressions.Regex(@"\bGeForce RTX (30|40)[5-9]0(?!\d)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        static string[] _names;
+
+        public static bool FlickersWithJobs(string name) { return Flickers.IsMatch(name ?? ""); }
+
+        /// <summary>The default for a line on the given cards. Any listed card counts: on a laptop the game may run on the second one.</summary>
+        public static string DefaultApi(bool unity7, string[] names)
+        {
+            return unity7 && names.Any(FlickersWithJobs) ? LauncherSettings.D3D12NoJobs : LauncherSettings.D3D12;
+        }
+
+        public static string DefaultApi(bool unity7) { return unity7 ? DefaultApi(true, Names()) : LauncherSettings.D3D12; }
+
+        /// <summary>The cards DXGI lists, the same list the game picks from; empty when it can't be read.</summary>
+        public static string[] Names()
+        {
+            if (_names != null) return _names;
+            var l = new List<string>();
+#if !UCU_MAC && !UCU_LINUX
+            try
+            {
+                Guid iid = typeof(IDXGIFactory).GUID;
+                IDXGIFactory f;
+                if (CreateDXGIFactory(ref iid, out f) >= 0)
+                {
+                    IDXGIAdapter a;
+                    for (uint i = 0; i < 16 && f.EnumAdapters(i, out a) >= 0; i++)
+                    {
+                        AdapterDesc d;
+                        if (a.GetDesc(out d) >= 0) l.Add(d.Description);
+                        Marshal.ReleaseComObject(a);
+                    }
+                    Marshal.ReleaseComObject(f);
+                }
+            }
+            catch (Exception e) when (e is COMException || e is DllNotFoundException || e is EntryPointNotFoundException || e is InvalidCastException) { }
+#endif
+            return _names = l.ToArray();
+        }
+
+#if !UCU_MAC && !UCU_LINUX
+        [DllImport("dxgi.dll")]
+        static extern int CreateDXGIFactory(ref Guid riid, out IDXGIFactory factory);
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct AdapterDesc
+        {
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Description;
+            public uint VendorId, DeviceId, SubSysId, Revision;
+            public UIntPtr DedicatedVideoMemory, DedicatedSystemMemory, SharedSystemMemory;
+            public long Luid;
+        }
+
+        // Only the methods up to the one called are declared; the unused ones hold their places in the vtable.
+        [ComImport, Guid("7b7166ec-21c7-44ae-b21a-c9ae321ae369"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IDXGIFactory
+        {
+            void SetPrivateData(); void SetPrivateDataInterface(); void GetPrivateData(); void GetParent();
+            [PreserveSig] int EnumAdapters(uint index, out IDXGIAdapter adapter);
+        }
+
+        [ComImport, Guid("2411e7e1-12ac-4ccf-bd14-9798e8534dc0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IDXGIAdapter
+        {
+            void SetPrivateData(); void SetPrivateDataInterface(); void GetPrivateData(); void GetParent();
+            void EnumOutputs();
+            [PreserveSig] int GetDesc(out AdapterDesc desc);
+        }
+#endif
     }
 
     /// <summary>How the install's mod pack is linked: .mod-link.json, which link-mods.ps1 writes. Null fields when unknown.</summary>
@@ -314,9 +415,10 @@ namespace ReleaseGate
             var l = new List<string>();
             string extra = (s.ExtraArgs ?? "").Trim();
             // The 2.x build itself ships on D3D11 with graphics jobs off; the launcher's default starts D3D12 with split jobs (the maintainer,
-            // 2026-11-30). 3.x ships both APIs' shaders; a -force-d3d11 kept in its Extra launch options from before the setting still wins.
+            // 2026-11-30), without them in 3.x on the cards that flicker (GraphicsCards). 3.x ships the shaders of both, and Vulkan's since 3.1.2; a -force-d3d11 kept in its Extra launch options from before the setting still wins.
             if (!Gate.U7 || extra.IndexOf("-force-d3d11", StringComparison.OrdinalIgnoreCase) < 0)
                 l.Add(s.GraphicsApi == LauncherSettings.D3D11 ? "-force-d3d11"
+                    : s.GraphicsApi == LauncherSettings.Vulkan ? "-force-vulkan"
                     : s.GraphicsApi == LauncherSettings.D3D12NoJobs ? "-force-d3d12 -force-gfx-jobs off" : "-force-d3d12 -force-gfx-jobs split");
             // The game reads ai-thinking=20 or 30 (BattleTech-Unity6 patch 226); anything else is 20 there.
             l.Add("-ai-thinking=" + (s.AiThinking == 20 ? 20 : 30));
@@ -327,6 +429,13 @@ namespace ReleaseGate
             if (!Gate.U7 && s.Dlss == LauncherSettings.DlssDlaa) l.Add("-dlss=dlaa");
             if (extra.Length > 0) l.Add(extra);
             return string.Join(" ", l);
+        }
+
+        /// <summary>False for an install whose version is known and older than the first one with Vulkan shaders (3.1.2).</summary>
+        public static bool HasVulkan(string installedVersion)
+        {
+            Version v;
+            return installedVersion == null || !Version.TryParse(Bare(installedVersion).Split('-')[0], out v) || v >= new Version(3, 1, 2);
         }
 
         public static Process StartGame(string dest, LauncherSettings s)

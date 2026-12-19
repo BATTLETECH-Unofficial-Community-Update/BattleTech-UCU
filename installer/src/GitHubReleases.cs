@@ -362,6 +362,7 @@ namespace ReleaseGate
         /// Deletes the data parts (never package.vault, the manifest, the installer copy or the release itself) of every regular
         /// (non-prerelease) published release past the newest <paramref name="keep"/>, and says so in that release's notes.
         /// Drafts and pre-releases are never counted or touched here (pre-releases have their own cap in PrunePrereleases).
+        /// The last 2.x release always keeps its parts (the maintainer, 2026-12-18: never delete the last 2.x build).
         /// Refuses to run when the newest regular published release has no data parts: something is wrong there and nothing should be deleted.
         /// </summary>
         internal static string PruneData(GitHub data, string dataName, int keep, bool dryRun, Action<string> log)
@@ -372,8 +373,9 @@ namespace ReleaseGate
             if (pub.Count <= keep) return string.Format("Nothing to prune: {0} has {1} published releases and keeps {2}.", dataName, pub.Count, keep);
             if (!GitHub.Assets(pub[0]).Any(a => IsDataPart(a["name"] as string)))
                 throw new IOException("The newest published release " + pub[0]["tag_name"] + " in " + dataName + " has no data parts; pruned nothing.");
+            var last2x = pub.FirstOrDefault(r => ((string)r["tag_name"]).StartsWith("v2.", StringComparison.OrdinalIgnoreCase));
             int releases = 0, files = 0; long bytes = 0;
-            foreach (var r in pub.Skip(keep))
+            foreach (var r in pub.Skip(keep).Where(r => r != last2x))
             {
                 var parts = GitHub.Assets(r).Where(a => IsDataPart(a["name"] as string)).ToList();
                 if (parts.Count == 0) continue;

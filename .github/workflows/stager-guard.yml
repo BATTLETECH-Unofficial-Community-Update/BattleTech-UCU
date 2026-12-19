@@ -1,0 +1,35 @@
+# Automatically deletes untrusted issue/PR comments (and closes/locks untrusted issues) that contain command-delivery
+# stagers or obfuscated PowerShell/shell one-liners. Runs from main on public issue/comment events; no secrets or paid
+# APIs required.
+name: Stager Guard
+
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  guard:
+    if: >-
+      github.actor != 'github-actions[bot]' &&
+      (
+        (github.event_name == 'issues' && !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)) ||
+        ((github.event_name == 'issue_comment' || github.event_name == 'pull_request_review_comment') && !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Check for malicious command stagers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/stager-guard.mjs

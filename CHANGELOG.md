@@ -1,6 +1,18 @@
 # Changelog
 
-The latest release is [3.1.0-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.0-2B).
+The latest release is [3.1.2-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.2-2B).
+
+## 3.1.2-2B (BTUCU 3.1.2 Beta 2)
+
+Adds experimental Vulkan shaders to Windows builds as an alternative to D3D. 
+
+- [Launcher] **Vulkan shaders implemented for Windows builds. *Settings* > *Graphics API* > *Vulkan (experimental)*.** Vulkan shaders were implemented for our native Linux release, and they're now available to Windows builds and will be weighed against D3D12 for stability. D3D12 is still the default.
+- [Settings] **Quality presets set Upscaling and turn ray tracing off.** LOW uses STP PERFORMANCE, MEDIUM uses STP QUALITY, and HIGH and ULTRA draw at native resolution. Every preset and Restore Defaults also turn off Ray Traced Shadows and Reflections. 
+- [UCU Bugfix] **'Mechs in motion no longer smear when Upscaling or anti-aliasing is on.** The picture was rebuilt from the wrong pixels of earlier frames. With STP upscaling, the same fix covers rubble from collapsing buildings, billboards knocked loose and the NARC missile.
+- [Launcher] **GeForce RTX 30 and 40 cards now default to DirectX 12 without multi-core rendering.** Multi-core rendering made the screen flicker for some players on these cards. If multi-core rendering is saved on your PC, the launcher turns it off once; turn it back on under *Settings* and it stays on. A saved DirectX 11 setting doesn't change. This issue investigation is ongoing. ([issue #113](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/113))
+- [Mod Adapter] **Mod models that use Unity's Standard shader draw instead of vanishing.** CAB's DropShips were among them.
+- [Mod Support] **AI ground-target attacks and outside damage.** A mod can have the AI attack ground targets, and damage that comes from outside the game's weapons can apply status effects such as burning. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Extra evasion for vehicles.** A mod can give a vehicle extra evasion pips when it moves, as it already can for 'Mechs. Dormant in UCU unless activated by a mod.
 
 ## 3.1.1-2B (BTUCU 3.1.1 Beta 2)
 

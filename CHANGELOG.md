@@ -1,6 +1,12 @@
 # Changelog
 
-The latest release is [3.1.3-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.3-2B).
+The latest release is [3.1.4-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.4-2B).
+
+## 3.1.4-2B (BTUCU 3.1.4 Beta 2)
+
+Fixes 'Mechs that were missing one of their two company logos.
+
+- [UCU Bugfix] **'Mechs with two company logos show both again.** Drawing the second logo erased the first. The Awesome, Griffin, Highlander, Jenner, Kintaro, Locust, Marauder, Stalker, Vindicator, Warhammer and Wolverine were affected, along with mod 'Mechs that have more than one logo.
 
 ## 3.1.3-2B (BTUCU 3.1.3 Beta 2)
 

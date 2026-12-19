@@ -1,6 +1,14 @@
 # Changelog
 
-The latest release is [3.1.2-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.2-2B).
+The latest release is [3.1.3-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.3-2B).
+
+## 3.1.3-2B (BTUCU 3.1.3 Beta 2)
+
+Fixes mission lighting that came out far too bright or too dark after a wait on the briefing screen.
+
+- [UCU Bugfix] **Waiting on the briefing screen no longer ruins a mission's lighting.** The longer you waited before starting, the further off the light could get: some maps turned white, and others went dark with deep purple shadows. The loading screen's own lights also showed up in the map's reflections, which turned 'Mechs, rocks and trees white. Night maps were hit hardest. ([issue #131](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/131), [issue #133](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/133))
+- [Retail Bugfix] **The salvage screen no longer hides parts you didn't get.** If you claimed two of three identical parts, the third could vanish from the list of salvage left behind. What you receive hasn't changed.
+- [Multiplayer] **The "Game data mismatch" message now says what to do.** It asks both players to install the same version of every mod, and names the file to compare (`mp-defhash.tsv`) if joining still fails.
 
 ## 3.1.2-2B (BTUCU 3.1.2 Beta 2)
 

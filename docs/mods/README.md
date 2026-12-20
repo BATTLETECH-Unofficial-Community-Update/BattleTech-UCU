@@ -28,7 +28,7 @@ behind them and what a mod can do so it saves and loads correctly with no help.
 | [Abilifier](https://github.com/ajkroeg/Abilifier) | [abilifier.md](abilifier.md) | combat saves, Barracks pip clicks miss the panel on screen |
 | AttackImprovementMod | [attackimprovementmod.md](attackimprovementmod.md) | co-op, with CustomUnits |
 | [BTDebug](https://github.com/CWolfs/BTDebug) | [btdebug.md](btdebug.md) | gizmo shaders not found, load never ends |
-| BTX_ExpansionPack (BEX:T submods) | [btx-expansionpack.md](btx-expansionpack.md) | Unity 7 has extra `in` overloads, so a by-name method lookup is ambiguous |
+| BTX_ExpansionPack (BEX:T submods) | [btx-expansionpack.md](btx-expansionpack.md) | Unity 7 has extra `in` overloads, so a by-name method lookup is ambiguous; co-op |
 | [CustomActivatableEquipment](https://github.com/BattletechModders/CustomActivatableEquipment) | [customactivatableequipment.md](customactivatableequipment.md) | combat saves, co-op |
 | CBTBehaviorsEnhanced | [cbtbehaviorsenhanced.md](cbtbehaviorsenhanced.md) | co-op |
 | [CustomAmmoCategories](https://github.com/BattletechModders/CustomAmmoCategories/tree/master/CustomAmmoCategories) | [customammocategories.md](customammocategories.md) | combat saves, co-op |

@@ -1,6 +1,12 @@
 # Changelog
 
-The latest release is [3.1.4-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.4-2B).
+The latest release is [3.1.5-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.5-2B).
+
+## 3.1.5-2B (BTUCU 3.1.5 Beta 2)
+
+Fixes stuttering when your ship jumps between systems.
+
+- [UCU Bugfix] **Jumping between systems no longer stutters.** For 20 seconds after you changed rooms on the ship, UCU stopped once a second to check every object in the scene. Setting a course counts as a room change, so the pauses ran into the jump, and lower graphics settings didn't help. The check is now spread over many frames. Large mod packs like BEX:T were hit hardest. ([issue #134](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/134))
 
 ## 3.1.4-2B (BTUCU 3.1.4 Beta 2)
 

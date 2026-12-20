@@ -1,6 +1,20 @@
 # Changelog
 
-The latest release is [3.1.5-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.5-2B).
+The latest release is [3.1.6-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.6-2B).
+
+## 3.1.6-2B (BTUCU 3.1.6 Beta 2)
+
+Added an adapter to manage a non-functioning engineering screen in BTA, and adds mod support for player vehicles, boarding and powered facilities.
+
+- [UCU Bugfix] **Saves made during a mission load again on Apple Silicon Macs with MissionControl.** After a long session, the mod's data could be written to the save incorrectly, and loading it hung on the mission loading screen. Some saves that were already broken may load now too, but MissionControl's extra objectives can be missing from that battle. ([issue #140](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/140))
+- [UCU Bugfix] **Scrolling CustomAmmoCategories' weapon panel no longer zooms the camera.** This affected mod packs that use its scrolling panel, including BTA and BEX:T.
+- [Retail Bugfix] **Hits near the edge of an arc count from the attacker's position.** The animated gun muzzle could change which side a shot came from, so overflow damage could reach the wrong front or rear torso and quirks could use the wrong side. In co-op, the two PCs could also record different sides for the same hit.
+- [Mod Adapter] **The Argo's engineering upgrades respond again after you load a save.** With UsedDropshipSalesman installed, as in BTA, clicks on the upgrade icons went to the engineering screen of the career you had open before, so nothing happened. ([issue #137](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/137))
+- [Multiplayer] **Co-op battles with mods stay in sync after a single-player battle.** UCU makes the random rolls in some mods match on both PCs. If the first battle after starting the game was single player, that protection stayed off for co-op battles until you restarted.
+- [Mod Support] **Player vehicles.** A mod can have vehicles you own come back from a contract with their losses and damage recorded, down to each weapon and ammo box. Damaged vehicles must be repaired before they can be stored, and VTOLs and hovercraft can follow their own altitude and terrain rules. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Transport, boarding and abandoned 'Mechs.** A mod can let units carry others, start a battle with 'Mechs shut down, have pilots abandon a 'Mech, and send infantry or pilots to board one. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Linked facilities, lighting and false identification.** A mission can wire generators, turrets, searchlights, gates and radio relays together, so destroying one shuts down whatever depends on it. Mods can also make darkness shorten spotting range and hide a unit from the AI for a number of rounds. Dormant in UCU unless activated by a mod.
+- [Mod Support] **More control over AI targeting.** A mod can reorder an AI unit's threats, change a lance's chosen target, make a unit's attack order, or stop it from charging an enemy. Dormant in UCU unless activated by a mod.
 
 ## 3.1.5-2B (BTUCU 3.1.5 Beta 2)
 

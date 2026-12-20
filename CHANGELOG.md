@@ -1,6 +1,16 @@
 # Changelog
 
-The latest release is [3.1.6-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.6-2B).
+The latest release is [3.1.7-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.7-2B).
+
+## 3.1.7-2B (BTUCU 3.1.7 Beta 2)
+
+Fixes three causes of co-op battles going out of sync, two of them with the mods in BTA.
+
+- [Multiplayer] **Both players now meet the same random enemies.** With the same mods installed, the two PCs could list the available units in a different order and spawn different 'Mechs from the same roll. ([issue #141](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/141))
+- [Multiplayer] **Abilifier abilities cost resolve on both PCs.** Using an ability such as Battlelord only took the resolve on the PC of the player who clicked it, and the battle fell out of sync soon after. ([issue #141](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/141))
+- [Multiplayer] **The melee attack you choose with CBTBehaviorsEnhanced reaches the other player's PC.** A punch, kick or charge could hit on one PC and miss on the other, because only the attacker's PC knew which attack was chosen. ([issue #141](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/141))
+- [Mod Support] **Repairing a company vehicle's destroyed weapon or ammo box uses a replacement from storage, as it does for 'Mechs.** Without one, the rest of the vehicle is repaired and that part stays destroyed. If a vehicle with a destroyed part is already being repaired in your save, cancel the repair before you update and start it again afterwards. Dormant in UCU unless activated by a mod.
+- [Enhancement] **UCU's own Windows game files are now digitally signed.** Windows players download those 40 files again with this update.
 
 ## 3.1.6-2B (BTUCU 3.1.6 Beta 2)
 

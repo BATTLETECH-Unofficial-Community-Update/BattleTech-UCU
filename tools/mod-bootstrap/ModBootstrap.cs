@@ -171,7 +171,6 @@ namespace BattleTechPort
                 RegisterCoop("CustomAmmoCategoriesCoopBraceModes", () => CustomAmmoCategoriesCoopBraceModes.Register(Log));   // CustomAmmoCategories
                 RegisterCoop("CustomAmmoCategoriesCoopModeSync", () => CustomAmmoCategoriesCoopModeSync.Register(Log));   // CustomAmmoCategories (needs UCU patch 166)
                 RegisterCoop("PracticeMakesPerfectCoopStratCom", () => PracticeMakesPerfectCoopStratCom.Register(Log));   // PracticeMakesPerfect
-                RegisterCoop("ExtendedCEPathingCoopSync", () => ExtendedCEPathingCoopSync.Register(Log));            // Extended_CE (BEX:T run rules read the planning peer's path; needs UCU patch 166)
                 if (CombatSavesRuntimeGate.IsEnabled())
                 {
                     RegisterSaveAdapters(true);
@@ -565,8 +564,6 @@ namespace BattleTechPort
         // marker: the opt-in marker is present. Each adapter acts only while CombatSavesRuntimeGate.SaveDataEnabled() (the
         // marker, or a co-op combat running). IRTweaks changes its DisableCombatSaves setting only with the marker, and
         // MechEngineerSaveCompat (SaveGameStructure.Save, not on a co-op snapshot's path) is registered only with it.
-        // ExtendedCESaveCompat switches BEX:T's save button on only with the marker; its unit-state carry and load dedupe are on a
-        // co-op snapshot's path too (logic-bext-fixes finding S), so it is registered either way.
         static void RegisterSaveAdapters(bool marker)
         {
             saveAdaptersRegistered = true;
@@ -576,7 +573,6 @@ namespace BattleTechPort
             MissionControlSaveCompat.Register(Log);
             DesignMaskStickyLoadCompat.Register(Log);  // CustomStatisticEffects: design-mask sticky not applied again on a load (issue 24, CBTBE-3b)
             MechAffinityLoadDedupe.Register(Log);      // MechAffinity: pilot effects not added again on a load (logic-bext-fixes finding S)
-            BEXTimelineLoadSkip.Register(Log);         // BEX Timeline: ammo/component conversions not rolled again on a load (logic-bext-fixes layer H)
             EncounterLoadDeferral.Register(Log);
             ExpandedInitiativeSaveCompat.Register(Log);
             CustomAmmoCategoriesSaveCompat.Register(Log);
@@ -584,7 +580,6 @@ namespace BattleTechPort
             CustomActivatableEquipmentAuraLoadCompat.Register(Log);   // CustomActivatableEquipment aura effects on a load (issue 24 fault W, C3)
             StartDialogueSaveCompat.Register(Log);
             if (marker) MechEngineerSaveCompat.Register(Log);
-            ExtendedCESaveCompat.Register(Log, marker);   // BEX:T (Extended_CE): save button with the marker; state carry and load dedupe always
         }
 
         // CombatSavesRuntimeGate.NoteCoopCombat(true), marker absent: the first co-op combat registers the adapters; a later

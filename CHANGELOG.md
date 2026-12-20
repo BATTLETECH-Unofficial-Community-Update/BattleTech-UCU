@@ -1,6 +1,10 @@
 # Changelog
 
-The latest release is [3.1.7-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.7-2B).
+The latest release is [3.1.8-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.8-2B).
+
+## 3.1.8-2B (BTUCU 3.1.8 Beta 2)
+
+- [Mod Adapter] **WarTechIIC travel contracts start again after you reload a save.** With WarTechIIC and JwTweaks installed, as in BTA, launching such a contract on arrival did nothing if you had saved and loaded after it was offered. ([issue #142](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/142))
 
 ## 3.1.7-2B (BTUCU 3.1.7 Beta 2)
 

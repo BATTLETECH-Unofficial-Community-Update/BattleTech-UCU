@@ -1,5 +1,5 @@
-// Links a mod pack into a Unity 7 install on macOS and Linux (ucu link, ucu unlink, and the launcher's link window through them): what
-// ../../mod-link/link-mods.ps1 does on Windows and link-mods.sh in a Linux shell, with the same .mod-link.json, so any of them can
+// Links a mod pack into a Unity 7 install on macOS and Linux, for ../src/ModPacks.cs (ucu link, ucu switch and the launcher's link window):
+// what ../../mod-link/link-mods.ps1 does on Windows and link-mods.sh in a Linux shell, with the same .mod-link.json, so any of them can
 // re-sync or undo what another made. Each folder of the pack's Mods becomes a symbolic link in UCU's Mods, or a copy with --copy.
 // ModTek, the official mods and Mech Painter's folders stay UCU's own; the pack's ModTek gives only its injectors. The pack is only
 // read. Links are removed as links, never through them.
@@ -10,7 +10,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Threading;
 
 namespace ReleaseGate
 {
@@ -58,14 +57,6 @@ namespace ReleaseGate
             else if (Directory.Exists(path)) Directory.Delete(path, true);
         }
 
-        /// <summary>The Mods folders that are UCU's own: kept on a link, a copy and an unlink. A link with such a name is the pack's.</summary>
-        static Func<string, bool> Owned(string dest)
-        {
-            Installer.WritePlacedModsIndex(dest);
-            var names = new HashSet<string>(File.ReadAllLines(Path.Combine(dest, Installer.PlacedModsIndexName)), Names) { "ModTek", ".modoptions" };
-            return path => !IsLink(path) && Directory.Exists(path) && (names.Contains(Path.GetFileName(path)) || File.Exists(Path.Combine(path, MacMods.BundledMarker)));
-        }
-
         static void CheckReady(string dest)
         {
             string problem = Problem(dest);
@@ -80,27 +71,7 @@ namespace ReleaseGate
             foreach (string f in link.Injectors) File.Delete(Path.Combine(mods, "ModTek", "Injectors", Path.GetFileName(f)));
         }
 
-        public static void Unlink(string dest)
-        {
-            CheckReady(dest);
-            PackLink link = Launcher.ReadLink(dest);
-            if (link == null) throw new IOException("No mod pack is linked to " + dest + ".");
-            Step("mods", 0, 0, "Removing the pack's mods");
-            string root = Root(dest), mods = Path.Combine(root, "Mods");
-            Func<string, bool> owned = Owned(dest);
-            if (Directory.Exists(mods))
-            {
-                if (Directory.Exists(Path.Combine(mods, "ModTek", "Injectors"))) RemoveCarried(mods, link);
-                foreach (string e in Directory.GetFileSystemEntries(mods)) if (!owned(e)) Remove(e);
-            }
-            foreach (string d in SideDirs) Remove(Path.Combine(root, d));
-            File.Delete(Path.Combine(dest, Launcher.LinkMarker));
-            Step(LinkProgress.Finished, 1, 1, "Done");
-            Say("Unlinked. The pack's mods are gone; UCU's own ModTek, official mods and paint jobs were kept, and so were the saves.");
-        }
-
-        /// <param name="skipPaint">Stops Mech Painter; the link is complete by then, and the result is still success.</param>
-        public static void Link(string dest, string pack, bool copy, bool saves, CancellationToken skipPaint)
+        public static void Link(string dest, string pack, bool copy, bool saves)
         {
             Step("check", 0, 0, "Checking both installs");
             CheckReady(dest);
@@ -119,7 +90,7 @@ namespace ReleaseGate
             // Any other Mods folder (Mods_HyadesRim) brings its mods only: what is beside it belongs to the pack in the install's own Mods.
             string packRoot = packMods == pack ? null : Path.GetDirectoryName(packMods);
             PackLink before = Launcher.ReadLink(dest);
-            Func<string, bool> owned = Owned(dest);
+            Func<string, bool> owned = ModPacks.Owned(dest);
             if (before == null)
             {
                 if (Directory.Exists(mods) && (IsLink(mods) || Directory.GetFileSystemEntries(mods).Any(e => !owned(e) && !CacheDirs.Contains(Path.GetFileName(e), Names))))
@@ -149,8 +120,10 @@ namespace ReleaseGate
             Say((copy ? "Copying" : "Linking") + string.Format(" the mods. {0:F1} GiB to copy. The pack's folder is only read.", need / 1073741824.0));
             if (packRoot == null) Say("That is a Mods folder: only its mods are taken, not the music or saves beside it.");
 
-            // Written before the first mod, so a link that stops halfway can be run again instead of finding mods it doesn't know.
-            if (before == null) WriteMarker(marker, pack, copy, saveDirs.Count > 0, new string[0]);
+            // Incomplete before the first mod and whole at the end, so a link that stops halfway can be run again and the launcher doesn't start
+            // the game on it. Until the end a copy's mods count as copies, so the next run replaces them.
+            bool copies = copy || before != null && !before.Junction;
+            WriteMarker(marker, pack, copies, saveDirs.Count > 0, before == null ? new string[0] : before.Injectors, true);
             Directory.CreateDirectory(mods);
             var kept = new List<string>();
             var copied = new Copier("mods", modBytes);
@@ -187,7 +160,7 @@ namespace ReleaseGate
 
             Step("modtek", 0, 0, "Setting up ModTek");
             MacMods.Place(dest, root);
-            List<string> carried = CarryInjectors(mods, packMods, before);
+            List<string> carried = CarryInjectors(mods, packMods, before, names => WriteMarker(marker, pack, copies, saveDirs.Count > 0, names, true));
             if (carried.Count > 0) Say("Carried " + carried.Count + " injector file(s) from the pack's ModTek into UCU's: " + string.Join(", ", carried));
 
             if (saveDirs.Count > 0)
@@ -197,10 +170,7 @@ namespace ReleaseGate
                 foreach (var s in saveDirs) saver.AddNewer(s.From, s.To);
                 Say("Copied the pack's saves; a save made in UCU since is kept.");
             }
-            WriteMarker(marker, pack, copy, saveDirs.Count > 0, carried);
-
-            PreparePaint(dest, root, skipPaint);
-            Step(LinkProgress.Finished, 1, 1, "Done");
+            WriteMarker(marker, pack, copy, saveDirs.Count > 0, carried, false);
             Say("");
             Say("The pack is " + (copy ? "copied. Run this again after the pack updates." : "linked. Its updates reach UCU on their own; run this again when the pack adds or removes a mod. Both games share the linked mods' settings and logs."));
 #if UCU_LINUX
@@ -286,60 +256,29 @@ namespace ReleaseGate
         }
 
         // The pack's own injectors are what add fields such as CustomComponents' ccCustoms; ModTek runs only those in its own folder.
-        static List<string> CarryInjectors(string mods, string packMods, PackLink before)
+        static List<string> CarryInjectors(string mods, string packMods, PackLink before, Action<List<string>> record)
         {
             string ours = Path.Combine(mods, "ModTek", "Injectors"), packs = Path.Combine(packMods, "ModTek", "Injectors");
             Directory.CreateDirectory(ours);
             if (before != null) RemoveCarried(mods, before);
-            var carried = new List<string>();
-            if (!Directory.Exists(packs)) return carried;
+            if (!Directory.Exists(packs)) return new List<string>();
             var skip = new HashSet<string>(Installer.OwnInjectorFiles.Concat(Installer.DisabledInjectors(Path.Combine(mods, "ModTek", "ucu-mod-policy.json"))), Names);
-            foreach (string f in Directory.GetFiles(packs).OrderBy(f => f, Names))
-            {
-                string name = Path.GetFileName(f);
-                if (skip.Contains(name)) continue;
-                File.Copy(f, Path.Combine(ours, name), true);
-                carried.Add(name);
-            }
+            List<string> carried = Directory.GetFiles(packs).Select(Path.GetFileName).Where(n => !skip.Contains(n)).OrderBy(n => n, Names).ToList();
+            record(carried);    // before the first is copied, so a link that stops here leaves none that nothing names
+            foreach (string name in carried) File.Copy(Path.Combine(packs, name), Path.Combine(ours, name), true);
             return carried;
         }
 
         // Indented, one value a line: link-mods.sh reads it with awk.
-        static void WriteMarker(string path, string pack, bool copy, bool saves, IEnumerable<string> injectors)
+        static void WriteMarker(string path, string pack, bool copy, bool saves, IEnumerable<string> injectors, bool incomplete)
         {
             var d = new Dictionary<string, object>
             {
                 { "linkedAt", DateTime.Now.ToString("s") }, { "source", pack }, { "skipped", new string[0] }, { "saves", saves },
                 { "junction", !copy }, { "modtek", null }, { "injectors", injectors }, { "os", RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ? "macos" : "linux" },
             };
+            if (incomplete) d.Add("incomplete", true);
             File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(d, new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n");
-        }
-
-        // The link is complete whatever Mech Painter does: without its map, paint jobs still match by chassis name.
-        static void PreparePaint(string dest, string root, CancellationToken skip)
-        {
-            ProcessStartInfo psi = MacMods.PaintCommand(dest, root);
-            if (psi == null) { Say("This release has no Mech Painter tool for this system, so the pack's own mechs keep the paint jobs that match by name."); return; }
-            Step(LinkProgress.Paint, 0, 0, "Starting Mech Painter");
-            Say("Mech Painter is preparing the linked mechs...");
-            psi.RedirectStandardOutput = psi.RedirectStandardError = true;
-            if (Report) psi.Environment[LinkProgress.EnvName] = "1";
-            try
-            {
-                using (Process p = Process.Start(psi))
-                using (skip.Register(() => p.Kill(true)))
-                {
-                    DataReceivedEventHandler relay = (s, e) => { if (e.Data != null) Say(e.Data); };
-                    p.OutputDataReceived += relay;
-                    p.ErrorDataReceived += relay;
-                    p.BeginOutputReadLine();
-                    p.BeginErrorReadLine();
-                    p.WaitForExit();
-                    if (skip.IsCancellationRequested) Say("Skipped preparing the mechs.");
-                    else if (p.ExitCode != 0) Say("Mech Painter stopped (exit " + p.ExitCode + "). The pack is linked.");
-                }
-            }
-            catch (System.ComponentModel.Win32Exception e) { Say("Mech Painter couldn't start: " + e.Message + " The pack is linked."); }
         }
     }
 }

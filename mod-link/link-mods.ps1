@@ -42,6 +42,7 @@
 .PARAMETER Unlink    Remove what this script added. Saves are kept. Junctions are removed as links: what they point to,
                      the BTA install, is never touched.
 .PARAMETER PackName  Display name of the mod pack for messages (defaults to BTA).
+.PARAMETER NoPaint   Don't run Mech Painter after the link: the launcher does that itself, and only when the pack needs it.
 .PARAMETER PaintTool Run this in place of the install's MechPainterPrep.exe, with the same arguments (UCU's test harness).
 #>
 [CmdletBinding()]
@@ -54,6 +55,7 @@ param(
     [switch]$Junction,
     [switch]$Unlink,
     [string]$PackName,
+    [switch]$NoPaint,
     [string]$PaintTool
 )
 $ErrorActionPreference = 'Stop'
@@ -124,6 +126,8 @@ function Is-Ucu($p) { (Test-Path (Join-Path $p 'BattleTech.exe')) -and (Test-Pat
 # The pack's mods folder: $p\Mods for an install, or $p itself when it is a Mods folder; $null when neither holds ModTek v4.
 function Pack-Mods($p) {
     foreach ($m in (Join-Path $p 'Mods'), $p) { if (Test-Path -LiteralPath (Join-Path $m 'ModTek\lib\ModTek.Preloader.dll')) { return $m } }
+    # A pack that says it is one needs no ModTek (release-gate/docs/mod-packs.md).
+    if ((Test-Path -LiteralPath (Join-Path $p 'ucu-pack.json')) -and (Test-Path -LiteralPath (Join-Path $p 'Mods') -PathType Container)) { return (Join-Path $p 'Mods') }
     $null
 }
 function Is-Bta($p) { [bool](Pack-Mods $p) }
@@ -243,9 +247,9 @@ $ucuOwn = @($ucuOwn | Select-Object -Unique)
 function Is-UcuOwn($item) { ($ucuOwn -contains $item.Name) -and -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) }
 # A copy-mode run leaves real mod folders that a junction run must replace, not keep as local overrides. Markers written
 # before junction mode existed have no "junction" field: those were copy runs.
-$prevCopy = $false
+$prevCopy = $false; $prevInjectors = @()
 if ($linked) {
-    try { $prevCopy = -not (Get-Content $markerPath -Raw | ConvertFrom-Json).junction } catch { $prevCopy = $true }
+    try { $m = Get-Content -LiteralPath $markerPath -Raw -Encoding UTF8 | ConvertFrom-Json; $prevCopy = -not $m.junction; $prevInjectors = @($m.injectors | Where-Object { $_ }) } catch { $prevCopy = $true }
 }
 
 # --- unlink ---
@@ -254,7 +258,7 @@ if ($Unlink) {
     Step 'mods' 0 0 'Removing the pack''s mods'
     if ($CoreClr) {
         $ucuInj = Join-Path $Ucu 'Mods\ModTek\Injectors'
-        try { foreach ($f in @((Get-Content $markerPath -Raw | ConvertFrom-Json).injectors)) { if ($f) { Remove-Item -LiteralPath (Join-Path $ucuInj $f) -Force -ErrorAction SilentlyContinue } } } catch { }
+        foreach ($f in $prevInjectors) { Remove-Item -LiteralPath (Join-Path $ucuInj $f) -Force -ErrorAction SilentlyContinue }
     }
     # With a ModSupport folder the installer owns the loader files (its mod support setting); with no Mods they do nothing.
     if (-not (Test-Path (Join-Path $Ucu 'ModSupport'))) {
@@ -364,6 +368,14 @@ Say ("`n${label}: $Bta`nUCU: $Ucu`n$verb Mods. {0:N1} GiB to copy. This script o
 
 if (-not $btaRoot) { Say "$Bta is a Mods folder: only its mods are taken, not Mods_sfx, Music or saves beside it.`n" }
 $ucuMods = Join-Path $Ucu 'Mods'
+# What is linked. Written as incomplete before the first change and whole at the end: a run that stops in between can be run
+# again, and the launcher doesn't start the game on it. Until the end a copy run's mods count as copies, so the next run replaces them.
+function Write-Marker($incomplete, $injectors, $modtek) {
+    $d = [ordered]@{ linkedAt = (Get-Date).ToString('s'); source = $Bta; skipped = @($Skip); saves = (-not $NoSaves) -and [bool]$btaRoot; junction = [bool]$Junction -and -not ($incomplete -and $prevCopy); modtek = $modtek; injectors = @($injectors) }
+    if ($incomplete) { $d.incomplete = $true }
+    [IO.File]::WriteAllText($markerPath, ($d | ConvertTo-Json))   # UTF-8: a folder's name may hold any letter
+}
+Write-Marker $true $prevInjectors
 foreach ($s in $Skip) {
     $p = Join-Path $ucuMods $s
     if (Is-Link $p) { Remove-Link $p } elseif (Test-Path -LiteralPath $p) { Remove-Dir $p }
@@ -473,17 +485,12 @@ if ($CoreClr) {
     $ownInj = 'ModTekInjector.dll', 'ModTekSimpleInjector.dll', 'ModTekSimpleInjector.Example.xml'
     $policy = @((Join-Path $ucuModTek 'ucu-mod-policy.json'), (Join-Path $Payload 'ModTek\ucu-mod-policy.json')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     $disabledInj = @(if ($policy) { (Get-Content -LiteralPath $policy -Raw | ConvertFrom-Json).DisabledInjectors })
-    if ($linked) {
-        try { foreach ($f in @((Get-Content $markerPath -Raw | ConvertFrom-Json).injectors)) { if ($f) { Remove-Item -LiteralPath (Join-Path $ucuInj $f) -Force -ErrorAction SilentlyContinue } } } catch { }
-    }
-    $carried = @()
+    foreach ($f in $prevInjectors) { Remove-Item -LiteralPath (Join-Path $ucuInj $f) -Force -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $packInj) {
         $null = New-Item -ItemType Directory -Force $ucuInj
-        foreach ($f in Get-ChildItem -LiteralPath $packInj -File) {
-            if ($ownInj -contains $f.Name -or $disabledInj -contains $f.Name) { continue }
-            Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $ucuInj $f.Name) -Force
-            $carried += $f.Name
-        }
+        $carried = @(Get-ChildItem -LiteralPath $packInj -File | Where-Object { $ownInj -notcontains $_.Name -and $disabledInj -notcontains $_.Name } | ForEach-Object { $_.Name })
+        Write-Marker $true $carried   # before the first is copied, so a run that stops here leaves none that nothing names
+        foreach ($f in $carried) { Copy-Item -LiteralPath (Join-Path $packInj $f) -Destination (Join-Path $ucuInj $f) -Force }
     }
     Say ("Carried {0} injector file(s) from the pack's ModTek into UCU's: {1}" -f $carried.Count, ($carried -join ', '))
     if ($disabledInj) { Say ("Left out (their mods are off in UCU's mod policy): " + ($disabledInj -join ', ')) }
@@ -509,7 +516,7 @@ if ($bad) { Fail ('These did not arrive intact: ' + ($bad -join ', ')) }
 # modtek: ModTek.dll's file version, so the launcher can tell a pack update from the link it made (null on CoreCLR, where UCU's ModTek runs).
 $modtekDll = Join-Path $Ucu 'Mods\ModTek\lib\ModTek.dll'
 $modtek = if (-not $CoreClr -and (Test-Path -LiteralPath $modtekDll)) { (Get-Item -LiteralPath $modtekDll).VersionInfo.FileVersion } else { $null }
-@{ linkedAt = (Get-Date).ToString('s'); source = $Bta; skipped = @($Skip); saves = (-not $NoSaves) -and [bool]$btaRoot; junction = [bool]$Junction; modtek = $modtek; injectors = @($carried) } | ConvertTo-Json | Set-Content -Path $markerPath -Encoding ASCII
+Write-Marker $false $carried $modtek
 
 # Link completed successfully. Use the active Mods directory, before ModTek rebuilds its cache.
 $paintSupport = Join-Path $Ucu 'ModSupport\MechPainterPrep'
@@ -517,8 +524,10 @@ $paintExe = Join-Path $paintSupport 'MechPainterPrep.exe'
 if (-not $PaintTool) { $PaintTool = $paintExe }
 if (Test-Path -LiteralPath $paintExe -PathType Leaf) {
     $paintOutput = Join-Path $Ucu 'MechPainter\target-map.json'
-    Say 'Preparing mech paint mappings for the linked modpack ...'
-    Step 'paint' 0 0 'Starting Mech Painter'
+    if (-not $NoPaint) {
+        Say 'Preparing mech paint mappings for the linked modpack ...'
+        Step 'paint' 0 0 'Starting Mech Painter'
+    }
     try {
         $paintLoader = Join-Path $paintSupport 'MechPaintProof'
         $activeLoader = Join-Path $ucuMods 'MechPaintProof'
@@ -541,14 +550,16 @@ if (Test-Path -LiteralPath $paintExe -PathType Leaf) {
                 }
             }
         }
-        & $PaintTool --game $Ucu --mods $ucuMods --after-link --catalog (Join-Path $paintSupport 'catalog.json.gz') --output $paintOutput
-        if ($LASTEXITCODE -ne 0) { Say "Mech Painter Prep exited with $LASTEXITCODE. The modpack link succeeded." }
+        if (-not $NoPaint) {
+            & $PaintTool --game $Ucu --mods $ucuMods --after-link --catalog (Join-Path $paintSupport 'catalog.json.gz') --output $paintOutput
+            if ($LASTEXITCODE -ne 0) { Say "Mech Painter Prep exited with $LASTEXITCODE. The modpack link succeeded." }
+        }
     } catch {
         Say "Mech Painter Prep failed: $_. The modpack link succeeded."
     }
 }
 
-Step 'done' 1 1 'Done'
+if (-not $NoPaint) { Step 'done' 1 1 'Done' }
 Say "`nDone. Start BattleTech UCU as usual. The first start builds ModTek's cache and is slow; later starts are quicker."
 if ($CoreClr) { Say "If the game opens without mods, read UcuCoreClrBootstrap.log and Mods\.modtek\ModTekPreloader.log in $Ucu ." }
 else { Say "If the game opens without mods, read BattleTechPortBootstrap.log in $Ucu : a good run ends with 'done|retargeted=5'." }

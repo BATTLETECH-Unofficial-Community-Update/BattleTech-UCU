@@ -65,7 +65,7 @@ namespace ReleaseGate
         }
 
         /// <summary>A symbolic link or junction, whether or not its target exists.</summary>
-        static bool IsLink(string p)
+        internal static bool IsLink(string p)
         {
             try
             {
@@ -290,7 +290,7 @@ namespace ReleaseGate
         }
 
         // A junction or a link to a folder is removed as a folder on Windows, a link of any kind as a file elsewhere; neither follows it.
-        static void RemoveLink(string p)
+        internal static void RemoveLink(string p)
         {
 #if UCU_MAC
             File.Delete(p);
@@ -314,20 +314,23 @@ namespace ReleaseGate
         }
 
         // .NET Framework's recursive delete is written out here so that a link inside is removed as a link on every system.
-        static void RemoveTree(string dir)
+        internal static void RemoveTree(string dir)
         {
             if (IsLink(dir)) throw new IOException("it is a link now");
             foreach (string e in Directory.GetFileSystemEntries(dir))
             {
                 if (IsLink(e)) RemoveLink(e);
                 else if (Directory.Exists(e)) RemoveTree(e);
-                else
-                {
-                    if ((File.GetAttributes(e) & FileAttributes.ReadOnly) != 0) File.SetAttributes(e, FileAttributes.Normal);   // copies, never links to BATTLETECH
-                    File.Delete(e);
-                }
+                else RemoveCopy(e);
             }
             Directory.Delete(dir, false);
+        }
+
+        /// <summary>Deletes a file that is a copy, never a link to BATTLETECH's, read-only or not.</summary>
+        internal static void RemoveCopy(string f)
+        {
+            if ((File.GetAttributes(f) & FileAttributes.ReadOnly) != 0) File.SetAttributes(f, FileAttributes.Normal);
+            File.Delete(f);
         }
 
         static void RemoveEmpty(string dir)

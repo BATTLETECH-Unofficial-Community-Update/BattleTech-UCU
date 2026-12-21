@@ -80,6 +80,7 @@ namespace ReleaseGate
             Span(p, StepHeading("Choose where and how to install"));
             AddRow(p, "Install to", _dest, _browseDest, _destNote);
             Span(p, _mods);
+            if (Installer.SmartAppControl) Span(p, Wrapping(new Label { Name = "SmartAppControlNote", Text = Installer.SmartAppControlNote, ForeColor = Bad, AutoSize = true, Margin = new Padding(3, 0, 3, 8) }));
             var official = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 8), WrapContents = true };
             official.Controls.Add(_official);
             official.Controls.Add(_officialNote);
@@ -94,7 +95,7 @@ namespace ReleaseGate
             // 4: a mod pack, for a new install with mod support on.
             p = _pages[3] = StepPage();
             Span(p, StepHeading("Use a mod pack?"));
-            Span(p, Wrapping(new Label { Text = "UCU can run a ModTek mod pack you already installed for retail BATTLETECH (BTA, RogueTech, BEX:T, Hyades Rim or another ModTek v4 pack). The pack's own install isn't changed. You can link one later on the Mods tab too.", AutoSize = true, Margin = new Padding(3, 0, 3, 10) }));
+            Span(p, Wrapping(new Label { Text = "UCU can run a ModTek mod pack you already installed for retail BATTLETECH (BTA, RogueTech, BEX:T, Hyades Rim or another ModTek v4 pack). The pack's own install isn't changed. You can add more packs on the Mods tab and choose between them beside Play.", AutoSize = true, Margin = new Padding(3, 0, 3, 10) }));
             Span(p, _noPack);
             Span(p, _wantPack);
             Span(p, _wizPackSlot);
@@ -248,11 +249,18 @@ namespace ReleaseGate
             {
                 case Step.Confirm: ShowStep(Step.Options); break;
                 case Step.ModPack:
-                    if (!_wantPack.Checked) { FinishToHome("UCU is installed."); break; }
+                    if (!_wantPack.Checked)
+                    {
+                        _settings.PackSelected = "";
+                        SaveSettings();
+                        FinishToHome("UCU is installed.");
+                        break;
+                    }
+                    if (!AddPack()) break;
                     _linking = true;
                     Show(_wizPackState, "Linking...", SystemColors.ControlText);
                     ShowFooter();
-                    RunLink(false, code =>
+                    RunSwitch(ModPacks.Selected(_settings), false, code =>
                     {
                         _linking = false;
                         if (code == 0) FinishToHome("UCU is installed and your mod pack is linked.");
@@ -301,10 +309,22 @@ namespace ReleaseGate
 
         void BorrowPack()
         {
+            if (_packFolder.Text.Length == 0) _packFolder.Text = SteamPack();
             RefreshMods();
             Show(_wizPackState, "", Good);
             if (_packPanel.Parent != _wizPackSlot) _wizPackSlot.Controls.Add(_packPanel);
             _wizPackSlot.Visible = _wantPack.Checked;
+        }
+
+        /// <summary>The one mod pack in the Steam libraries, or "" when there is none or a choice to make.</summary>
+        static string SteamPack()
+        {
+            try
+            {
+                System.Collections.Generic.List<string> found = ModPacks.Search();
+                return found.Count == 1 ? found[0] : "";
+            }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { return ""; }
         }
 
         void ReturnPack()

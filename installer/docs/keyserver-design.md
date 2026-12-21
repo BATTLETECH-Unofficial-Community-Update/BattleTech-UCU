@@ -388,7 +388,7 @@ The maintainer, 2026-11-20: a handful of developers run release players with no 
 `POST /v1/dev-token {"code"}` answers a code with a `developers` row (`admin.ps1 dev-grant`) with a token signed by the
 `DEV_SIGNING_KEY` Worker secret (RSA 2048 JWK, RSASSA-PKCS1-v1_5 SHA-256). The share's HMAC can't serve: the player would
 need the master secret to check it. The player carries only the public key and checks the token offline, so a run needs
-no network. Expiry (1-90 days per grant) is the only revocation. Use and commands: `../keyserver/README.md`.
+no network. Tokens last five years (the maintainer, 2026-12-21); only a new signing key ends one sooner. Use and commands: `../keyserver/README.md`.
 
 Tested on `wrangler dev --local` (2026-11-20, scratch copy): a granted code got a token that checked `VALID`; a token
 with an edited payload and a token checked against another key read `BAD-SIGNATURE`; a token past `exp` read `EXPIRED`;

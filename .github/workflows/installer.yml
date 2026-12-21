@@ -55,7 +55,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.WINDOWS_SIGNING_PUBLISHER != ''
     needs: build
     runs-on: windows-2025
-    environment: windows-signing   # its required reviewer approves each run; Azure trusts only this environment
+    environment: windows-signing   # main only, no approval step; Azure trusts only this environment
     steps:   # no checkout, and every action pinned: nothing here runs code from this repository
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8
         with:

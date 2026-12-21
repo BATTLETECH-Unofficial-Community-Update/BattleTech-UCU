@@ -31,10 +31,10 @@ namespace ReleaseGate
         public bool WeightedHitNumbers;         // false (the default): hit rolls match the chance shown; true: retail's hidden weighting (patch 255)
         public string Dlss = DlssOff;           // off (retail's TAA) or dlaa (NVIDIA DLAA in its place, RTX GPUs; patch 246)
         public string ExtraArgs = "";           // passed to BattleTech.exe after the launcher's own
-        public string PackKind = Launcher.PackBta;
-        public string PackFolder = "";
-        public bool PackCopy;                   // copy the pack instead of linking it with junctions
-        public bool PackNoSaves;                // leave the pack's saves (BTASaves, ModSaves) out
+        public bool PackCopy;                   // PackCopy and PackNoSaves: the form that adds a mod pack, as the player left it
+        public bool PackNoSaves;
+        public readonly List<ModPack> Packs = new List<ModPack>();      // the player's mod packs (ModPacks.cs)
+        public string PackSelected;             // the id of the pack Play starts, "" for none; null = never chosen, so the linked one
         public bool CombatSavesEnabled = true;  // the UCU combat-save shim: on unless unticked; the install's marker files decide (DefaultCombatSaves)
 
         readonly bool _u7 = Gate.U7;            // the line these settings belong to
@@ -126,10 +126,10 @@ namespace ReleaseGate
                         case "WeightedHitNumbers": s.WeightedHitNumbers = v == "true"; break;
                         case "Dlss": s.Dlss = v == DlssDlaa ? DlssDlaa : DlssOff; break;
                         case "ExtraArgs": s.ExtraArgs = v; break;
-                        case "PackKind": s.PackKind = Launcher.PackKinds.Contains(v) ? v : Launcher.PackBta; break;
-                        case "PackFolder": s.PackFolder = v; break;
                         case "PackCopy": s.PackCopy = v == "1"; break;
                         case "PackNoSaves": s.PackNoSaves = v == "1"; break;
+                        case "Pack": ModPack pack = ModPack.FromLine(v); if (pack != null) s.Packs.Add(pack); break;
+                        case "PackSelected": s.PackSelected = v; break;
                         case "CombatSavesEnabled": s.CombatSavesEnabled = v == "1"; break;
                     }
                 }
@@ -173,10 +173,10 @@ namespace ReleaseGate
             b.Append("WeightedHitNumbers=").Append(WeightedHitNumbers ? "true" : "false").Append("\r\n");
             if (!_u7) b.Append("Dlss=").Append(Dlss == DlssDlaa ? DlssDlaa : DlssOff).Append("\r\n");    // in 3.x it is the game's own option
             b.Append("ExtraArgs=").Append((ExtraArgs ?? "").Replace("\r", " ").Replace("\n", " ")).Append("\r\n");
-            b.Append("PackKind=").Append(PackKind).Append("\r\n");
-            b.Append("PackFolder=").Append(PackFolder).Append("\r\n");
             b.Append("PackCopy=").Append(PackCopy ? "1" : "0").Append("\r\n");
             b.Append("PackNoSaves=").Append(PackNoSaves ? "1" : "0").Append("\r\n");
+            foreach (ModPack p in Packs) b.Append("Pack=").Append(p.ToLine()).Append("\r\n");
+            if (PackSelected != null) b.Append("PackSelected=").Append(PackSelected).Append("\r\n");
             b.Append("CombatSavesEnabled=").Append(CombatSavesEnabled ? "1" : "0").Append("\r\n");
             try
             {
@@ -300,6 +300,7 @@ namespace ReleaseGate
         public string Source;
         public bool Junction;
         public bool Saves;
+        public bool Incomplete;                 // the link started and hasn't finished
         public string LinkedAt;
         public string ModTek;                   // ModTek.dll's file version when linked; null in markers from before it was recorded
         public string[] Skipped = new string[0];
@@ -316,8 +317,7 @@ namespace ReleaseGate
         /// <summary>The marker's name before the rename (2026-12-09); link-mods.ps1 moves it to LinkMarker when it runs.</summary>
         public const string LegacyLinkMarker = ".bta-link.json";
         public const string LinkScript = "link-mods.ps1";
-        public const string PackBta = "bta", PackRogueTech = "roguetech", PackBex = "bex", PackHyades = "hyadesrim", PackOther = "other";
-        public static readonly string[] PackKinds = { PackBta, PackRogueTech, PackBex, PackHyades, PackOther };
+        public const string PackBta = "bta", PackRogueTech = "roguetech", PackBex = "bex", PackHyades = "hyadesrim";
         public const string IssuesPage = "https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/new/choose";
         public const string ReleasesPage = "https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases";
 
@@ -563,8 +563,8 @@ namespace ReleaseGate
 
         /// <summary>
         /// The pack's mods folder: folder\Mods for a pack install, or the folder itself when it is a Mods folder (a pack kept
-        /// beside retail's own, such as BATTLETECH\Mods_HyadesRim). Null when neither holds ModTek v4. What link-mods.ps1
-        /// accepts (Pack-Mods). On a Mac an install's Mods is inside BattleTech.app.
+        /// beside retail's own, such as BATTLETECH\Mods_HyadesRim). Null when neither holds ModTek v4 and the folder has no
+        /// ucu-pack.json beside a Mods folder (../docs/mod-packs.md). What link-mods.ps1 accepts (Pack-Mods). On a Mac an install's Mods is inside BattleTech.app.
         /// </summary>
         public static string PackMods(string folder)
         {
@@ -577,6 +577,7 @@ namespace ReleaseGate
                 foreach (string m in new[] { Path.Combine(folder, "Mods"), folder })
 #endif
                     if (File.Exists(Path.Combine(m, "ModTek", "lib", "ModTek.Preloader.dll"))) return m;
+                if (File.Exists(Path.Combine(folder, ModPacks.InfoName)) && Directory.Exists(Path.Combine(folder, "Mods"))) return Path.Combine(folder, "Mods");
             }
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException) { }
             return null;
@@ -589,7 +590,7 @@ namespace ReleaseGate
 
         public static string PackName(string kind)
         {
-            return kind == PackRogueTech ? "RogueTech" : kind == PackBex ? "BEX:T" : kind == PackHyades ? "Hyades Rim" : kind == PackOther ? "ModTek pack" : "BTA";
+            return kind == PackRogueTech ? "RogueTech" : kind == PackBex ? "BEX:T" : kind == PackHyades ? "Hyades Rim" : "BTA";
         }
 
         /// <summary>A guess at which pack a folder holds, from its name and its Mods folders; for display only.</summary>
@@ -633,6 +634,7 @@ namespace ReleaseGate
                 // Markers from before junction mode have no "junction" field: those were copy runs (link-mods.ps1).
                 l.Junction = d.TryGetValue("junction", out v) && true.Equals(v);
                 l.Saves = !d.TryGetValue("saves", out v) || !false.Equals(v);
+                l.Incomplete = d.TryGetValue("incomplete", out v) && true.Equals(v);
                 if (d.TryGetValue("modtek", out v)) l.ModTek = v as string;
                 if (d.TryGetValue("skipped", out v)) l.Skipped = Strings(v);
                 if (d.TryGetValue("injectors", out v)) l.Injectors = Strings(v);
@@ -746,26 +748,18 @@ namespace ReleaseGate
         static string Ps(string s) { return "'" + s.Replace("'", "''") + "'"; }
 
         /// <summary>
-        /// The command that runs this exe's link-mods.ps1 on the install, for LinkForm. An empty pack lets the script search for BTA.
+        /// The command that runs this exe's link-mods.ps1 on the install, for the link window. Mech Painter is left to ModPacks.Switch.
         /// The script makes every check itself (game running, NTFS, free space, a Mods folder it didn't make).
         /// </summary>
-        public static ProcessStartInfo LinkCommand(string dest, string pack, bool copy, bool noSaves, bool unlink, string packName = null)
+        public static ProcessStartInfo LinkCommand(string dest, ModPack pack, bool saves)
         {
-            Installer.WritePlacedModsIndex(dest);
             string script = WriteLinkScript();
-            // UTF-8 for the pipe LinkForm reads: the console's own code page can't carry every folder name.
+            // UTF-8 for the pipe the window reads: the console's own code page can't carry every folder name.
             const string before = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; & ", after = "; exit $LASTEXITCODE", options = "-NoProfile -NonInteractive";
-            var cmd = new StringBuilder(before).Append(Ps(script)).Append(" -Ucu ").Append(Ps(dest.TrimEnd('\\')));
-            if (unlink) cmd.Append(" -Unlink");
-            else
-            {
-                pack = pack ?? "";
-                // An empty pack folder lets the script search the Steam libraries for BTA.
-                if (pack.Length > 0) cmd.Append(" -Bta ").Append(Ps(pack.TrimEnd('\\')));
-                if (copy) cmd.Append(" -Copy");
-                if (noSaves) cmd.Append(" -NoSaves");
-                if (!string.IsNullOrEmpty(packName)) cmd.Append(" -PackName ").Append(Ps(packName));
-            }
+            var cmd = new StringBuilder(before).Append(Ps(script)).Append(" -Ucu ").Append(Ps(dest.TrimEnd('\\'))).Append(" -Bta ").Append(Ps(pack.Folder.TrimEnd('\\')))
+                .Append(" -PackName ").Append(Ps(pack.Name)).Append(" -NoPaint");
+            if (pack.Copy) cmd.Append(" -Copy");
+            if (!saves) cmd.Append(" -NoSaves");
             cmd.Append(after);
             string ps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe");
             return new ProcessStartInfo(ps, options + " -ExecutionPolicy Bypass -Command \"" + cmd.ToString().Replace("\"", "\\\"") + "\"") { WorkingDirectory = dest, UseShellExecute = false };

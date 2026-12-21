@@ -1,13 +1,14 @@
-// The Windows link window: runs link-mods.ps1 hidden and shows its progress lines as two bars under the paint scene, and its messages
-// in a box (LinkProgress.cs). The macOS and Linux launchers' counterpart is ../mac/MacLinkWindow.cs.
+// The Windows link window: runs a pack switch (ModPacks.Switch, which runs link-mods.ps1 hidden) and shows its progress lines as two bars
+// under the paint scene, and its messages in a box (LinkProgress.cs). The macOS and Linux launchers' counterpart is ../mac/MacLinkWindow.cs.
 using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
-using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Timer = System.Windows.Forms.Timer;
 
 namespace ReleaseGate
 {
@@ -78,16 +79,14 @@ namespace ReleaseGate
         readonly Button _button = new UcuButton { Name = "LinkClose", Text = "Close", Enabled = false, Anchor = AnchorStyles.Right };
         readonly Timer _tick = new Timer { Interval = 33 };
         readonly Action<int> _done;
-        Process _process;
-        Action _skip;               // ends Mech Painter, while the link runs
+        readonly CancellationTokenSource _skip = new CancellationTokenSource();     // ends Mech Painter, while the link runs
         bool _running;
         string _error;
-        bool _skipped;
 
         /// <summary>The link is running, so the window and the launcher stay open.</summary>
         public bool Running { get { return _running; } }
 
-        /// <param name="done">Gets the script's exit code, on this thread, when it ends.</param>
+        /// <param name="done">Gets the job's exit code, on this thread, when it ends.</param>
         public LinkForm(string title, Action<int> done)
         {
             _done = done;
@@ -120,48 +119,19 @@ namespace ReleaseGate
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { _tick.Dispose(); _heading.Font.Dispose(); }
+            if (disposing) { _tick.Dispose(); _heading.Font.Dispose(); _skip.Dispose(); }
             base.Dispose(disposing);
         }
 
-        /// <summary>Starts the script and shows the window. Throws what Process.Start throws, with nothing shown.</summary>
-        public void Run(IWin32Window owner, ProcessStartInfo psi)
+        /// <summary>Shows the window and runs the job: it gives its lines to its first argument, stops Mech Painter on its second, and returns an exit code.</summary>
+        public void Run(IWin32Window owner, Func<Action<string>, CancellationToken, int> job)
         {
-            psi.UseShellExecute = false;
-            psi.CreateNoWindow = true;
-            psi.RedirectStandardOutput = psi.RedirectStandardError = true;
-            psi.StandardOutputEncoding = psi.StandardErrorEncoding = Encoding.UTF8;
-            psi.EnvironmentVariables[LinkProgress.EnvName] = "1";
-            _process = new Process { StartInfo = psi };
-            try { _process.Start(); }
-            catch { _process.Dispose(); _process = null; throw; }
             _running = true;
             Show(owner);
             _tick.Start();
-            Process p = _process;
-            _skip = () =>
-            {
-                // .NET Framework can't end a process tree; the script's child is the one doing the work.
-                string kill = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "taskkill.exe");
-                using (Process.Start(new ProcessStartInfo(kill, "/T /F /PID " + p.Id) { UseShellExecute = false, CreateNoWindow = true })) { }
-            };
-            DataReceivedEventHandler take = (s, e) => { if (e.Data != null) Post(() => Take(e.Data)); };
-            p.OutputDataReceived += take;
-            p.ErrorDataReceived += take;
-            p.BeginOutputReadLine();
-            p.BeginErrorReadLine();
-            // WaitForExit also waits for both streams' last lines, so they are posted before Ended is.
-            Task.Run(() => { p.WaitForExit(); int code = p.ExitCode; Post(() => Ended(code)); });
-        }
-
-        /// <summary>Shows the window and runs the link under Wine or Proton (WineLink.cs).</summary>
-        public void Run(IWin32Window owner, WineLink link)
-        {
-            _running = true;
-            _skip = link.Skip;
-            Show(owner);
-            _tick.Start();
-            Task.Run(() => { int code = link.Run(line => Post(() => Take(line))); Post(() => Ended(code)); });
+            CancellationToken skip = _skip.Token;
+            Task.Run(() => job(line => Post(() => Take(line)), skip))
+                .ContinueWith(t => Post(() => { if (t.IsFaulted) Take("ERROR: " + t.Exception.GetBaseException().Message); Ended(t.IsFaulted ? 1 : t.Result); }));
         }
 
         void Post(Action a)
@@ -172,7 +142,6 @@ namespace ReleaseGate
 
         void Take(string line)
         {
-            line = line.TrimStart('﻿');
             if (_progress.Feed(line)) { ShowProgress(); return; }
             if (LinkProgress.IsProgress(line) || line.Length == 0 && _log.TextLength == 0) return;
             if (line.StartsWith("ERROR: ", StringComparison.Ordinal)) _error = line.Substring(7);
@@ -191,23 +160,19 @@ namespace ReleaseGate
             _allBar.Value = (int)(_progress.Overall * 1000);
             // The pack is linked by the time Mech Painter runs, so stopping that leaves nothing half done; any earlier stop would.
             _button.Text = painting ? "Skip painting" : "Close";
-            _button.Enabled = painting && !_skipped;
+            _button.Enabled = painting && !_skip.IsCancellationRequested;
         }
 
         void SkipPaint()
         {
-            if (MessageBox.Show(this, "The pack is linked. Stop preparing the mechs?\n\nMechs the pack adds may have fewer paint jobs until you re-sync the pack.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes || !Running) return;
-            _skipped = true;
+            if (MessageBox.Show(this, "The mods are in place. Stop preparing the mechs?\n\nMechs the pack adds may have fewer paint jobs until the next switch or re-sync.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes || !Running) return;
             _button.Enabled = false;
-            _skip();
+            _skip.Cancel();
         }
 
         void Ended(int code)
         {
-            if (_process != null) _process.Dispose();
-            _process = null;
             _running = false;
-            if (_skipped) { code = 0; _log.AppendText("Skipped preparing the mechs. The pack is linked." + Environment.NewLine); }
             _stageBar.Style = ProgressBarStyle.Continuous;
             if (code == 0)
             {

@@ -47,6 +47,8 @@ New-SynthInstalls "$Root\src"
 $player = "$Root\player"
 New-Item -ItemType Directory -Force "$player\BattleTech_Data" | Out-Null
 Copy-Item "$Root\stub-ucu.exe" "$player\BattleTech.exe"
+# The pack refuses an unsigned exe in a Unity 7 player unless the retail install holds the same file, so this one does.
+foreach ($s in 'steam', 'gog') { New-Item -ItemType Directory "$Root\src\$s\stub" | Out-Null; Copy-Item "$Root\stub-ucu.exe" "$Root\src\$s\stub\BattleTech.exe" }
 Copy-Item "$Root\src\steam\BattleTech_Data\resources.assets" "$player\BattleTech_Data\"
 Rand "$player\BattleTech_Data\own.bin" 1000000 9
 Rand "$player\CoreCLR\coreclr.dll" 100000 10   # UCU 3.x player layout: the current launcher installs 3.x only

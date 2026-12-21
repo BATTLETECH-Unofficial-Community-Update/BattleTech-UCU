@@ -16,6 +16,6 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $define = if ($Linux) { '-define:PACK;UCU_MAC;UCU_LINUX' } else { '-define:PACK;UCU_MAC' }
 $common = @('-nologo', '-noconfig', '-nostdlib+', '-platform:x64', '-optimize+', '-langversion:7.3', '-deterministic+', '-debug-', "-pathmap:$root=installer")
 $refs = 'mscorlib', 'System', 'System.Core', 'System.Drawing', 'System.Windows.Forms', 'System.Xml' | ForEach-Object { "-r:$fx\$_.dll" }
-& dotnet $csc @common -target:exe "-resource:$src\gog-accept.tsv,gog-accept.tsv" "-out:$Out\ReleasePack.exe" $define @refs "$src\AssemblyInfo.cs" "$src\GateCore.cs" "$src\PublicManifest.cs" "$src\RetailRanges.cs" "$src\Pack.cs" "$src\MacLayout.cs"
+& dotnet $csc @common -target:exe "-resource:$src\gog-accept.tsv,gog-accept.tsv" "-resource:$src\player-signing.tsv,player-signing.tsv" "-out:$Out\ReleasePack.exe" $define @refs "$src\AssemblyInfo.cs" "$src\GateCore.cs" "$src\PublicManifest.cs" "$src\RetailRanges.cs" "$src\Signing.cs" "$src\Pack.cs" "$src\MacLayout.cs"
 if ($LASTEXITCODE -ne 0) { throw 'csc failed for ReleasePack (macOS/Linux)' }
 Get-ChildItem $Out -Filter ReleasePack.exe | ForEach-Object { "$($_.Name) $($_.Length)" }

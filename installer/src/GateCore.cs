@@ -842,30 +842,7 @@ namespace ReleaseGate
         public static string FindSteam(out string windowsCopy)
         {
             windowsCopy = null;
-            string steam = null;
-#if UCU_LINUX
-            // Steam's two usual roots on Linux; the second is the legacy link most installs also have.
-            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            foreach (string root in new[] { Path.Combine(home, ".local", "share", "Steam"), Path.Combine(home, ".steam", "steam") })
-                if (Directory.Exists(root)) { steam = root; break; }
-            if (steam == null) return null;
-#elif UCU_MAC
-            steam = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Steam");
-            if (!Directory.Exists(steam)) return null;
-#else
-            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam"))
-                if (k != null) steam = k.GetValue("SteamPath") as string;
-            if (string.IsNullOrEmpty(steam)) return null;
-#endif
-            var libraries = new List<string> { steam };
-            string vdf = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
-            if (File.Exists(vdf))
-                foreach (string line in File.ReadAllLines(vdf))
-                {
-                    string v = VdfValue(line, "path");
-                    if (v != null) libraries.Add(v);
-                }
-            foreach (string lib in libraries)
+            foreach (string lib in SteamLibraries())
             {
                 string acf = Path.Combine(lib, "steamapps", "appmanifest_" + AppId + ".acf");
                 if (!File.Exists(acf)) continue;
@@ -883,6 +860,36 @@ namespace ReleaseGate
                 }
             }
             return null;
+        }
+
+        /// <summary>Steam's own folder and its libraries, which may be on drives that are gone; empty without Steam.</summary>
+        internal static List<string> SteamLibraries()
+        {
+            var libraries = new List<string>();
+            string steam = null;
+#if UCU_LINUX
+            // Steam's two usual roots on Linux; the second is the legacy link most installs also have.
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            foreach (string root in new[] { Path.Combine(home, ".local", "share", "Steam"), Path.Combine(home, ".steam", "steam") })
+                if (Directory.Exists(root)) { steam = root; break; }
+            if (steam == null) return libraries;
+#elif UCU_MAC
+            steam = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Steam");
+            if (!Directory.Exists(steam)) return libraries;
+#else
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam"))
+                if (k != null) steam = k.GetValue("SteamPath") as string;
+            if (string.IsNullOrEmpty(steam)) return libraries;
+#endif
+            libraries.Add(steam);
+            string vdf = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
+            if (File.Exists(vdf))
+                foreach (string line in File.ReadAllLines(vdf))
+                {
+                    string v = VdfValue(line, "path");
+                    if (v != null) libraries.Add(v);
+                }
+            return libraries;
         }
 
         static string VdfValue(string line, string key)

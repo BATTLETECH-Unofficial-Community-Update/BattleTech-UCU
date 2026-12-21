@@ -1,0 +1,56 @@
+# Which executables of a Unity 7 Windows player outside ModSupport/ carry a signature (Signing.cs, PlayerSigning;
+# docs/windows-signing-plan.md, Phase 2). Embedded in the packer. A file equal to the retail one needs no row. An unsigned
+# file that isn't listed stops the pack: decide, then add a row.
+# sign, path: tools/build-probe/sign-player.ps1 signs it
+# leave, path, SHA-512: stays unsigned while it has these bytes (a vendor's own file, and a retail one UCU retargeted).
+#   SHA-512 only: this file is public source (PublicManifest.cs)
+# vendor, name: a signer whose valid signature is kept as it is
+sign	BattleTech.exe
+sign	BattleTech_Data/Plugins/x86_64/lib_burst_generated.dll
+sign	BattleTech_Data/Plugins/x86_64/sqlite3.dll
+sign	BattleTech_Data/Plugins/x86_64/svgimporter_core.dll
+sign	Managed/Assembly-CSharp-firstpass.dll
+sign	Managed/Assembly-CSharp.dll
+sign	Managed/BattleTech.Common.dll
+sign	Managed/HBSNet.dll
+sign	Managed/HBSNetUdp.dll
+sign	Managed/Newtonsoft.Json.dll
+sign	Managed/ShadowrunDTO.dll
+sign	Managed/ShadowrunSerializer.dll
+sign	Managed/StringObfuscator.dll
+sign	Managed/Unity.Burst.dll
+sign	Managed/Unity.Collections.LowLevel.ILSupport.dll
+sign	Managed/Unity.Collections.dll
+sign	Managed/Unity.DynamicAmbientProbe.Runtime.dll
+sign	Managed/Unity.InternalAPIEngineBridge.004.dll
+sign	Managed/Unity.InternalAPIEngineBridge.ObjectDispatcher.Runtime.dll
+sign	Managed/Unity.InternalAPIEngineBridge.RenderPipelines.Core.Runtime.dll
+sign	Managed/Unity.Mathematics.dll
+sign	Managed/Unity.PathTracing.Runtime.dll
+sign	Managed/Unity.Profiling.Core.dll
+sign	Managed/Unity.RenderPipeline.Universal.ShaderLibrary.dll
+sign	Managed/Unity.RenderPipelines.Core.Runtime.Shared.dll
+sign	Managed/Unity.RenderPipelines.Core.Runtime.dll
+sign	Managed/Unity.RenderPipelines.Core.ShaderLibrary.dll
+sign	Managed/Unity.RenderPipelines.GPUDriven.Runtime.dll
+sign	Managed/Unity.RenderPipelines.ShaderGraph.ShaderGraphLibrary.dll
+sign	Managed/Unity.RenderPipelines.Universal.2D.Runtime.dll
+sign	Managed/Unity.RenderPipelines.Universal.Config.Runtime.dll
+sign	Managed/Unity.RenderPipelines.Universal.Runtime.dll
+sign	Managed/Unity.RenderPipelines.Universal.Shaders.dll
+sign	Managed/Unity.ScriptableBuildPipeline.dll
+sign	Managed/Unity.SurfaceCache.Runtime.dll
+sign	Managed/Unity.TextMeshPro.dll
+sign	Managed/Unity.UnifiedRayTracing.Runtime.dll
+sign	Managed/UnityEngine.UI.dll
+sign	Managed/UnityUIExtensions.dll
+sign	Managed/com.rlabrecque.steamworks.net.dll
+leave	Managed/GalaxyCSharp.dll	c00d02cda71afea94c58c9dd2d0f537ec748bfa094fab740c115cb8386232ca798a38111666eb1ad6c76a4e5b364072f5893c7bc333089e3f61b12b574e3ea9e
+leave	Managed/InControl.dll	f2804fad92a889fc3da3838d0f8c26a96c3096d89772a34dee830ad73c1fb6521c8cdbe7380cdefedf560e0525cf717178f4cb6ed294e11dd2eeac880ddfc316
+vendor	.NET
+vendor	Microsoft Corporation
+vendor	Microsoft Windows
+vendor	Microsoft Windows Software Compatibility Publisher
+vendor	NVIDIA Corporation
+vendor	Unity Technologies SF
+vendor	Valve Corp.

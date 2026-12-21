@@ -70,6 +70,8 @@ is_ucu() { [[ -f $1/BattleTech.exe && -f $1/.btu6-install.tsv ]]; }
 pack_mods() {
     local m
     for m in "$1/Mods" "$1"; do [[ -f $m/ModTek/lib/ModTek.Preloader.dll ]] && { printf '%s' "$m"; return 0; }; done
+    # A pack that says it is one needs no ModTek (release-gate/docs/mod-packs.md).
+    [[ -f $1/ucu-pack.json && -d $1/Mods ]] && { printf '%s' "$1/Mods"; return 0; }
     return 1
 }
 is_bta() { pack_mods "$1" >/dev/null; }
@@ -329,6 +331,27 @@ say ''
 
 [[ -n $BTA_ROOT ]] || { say "$BTA is a Mods folder: only its mods are taken, not Mods_sfx, Music or saves beside it."; say ''; }
 UCU_MODS=$UCU/Mods
+# What is linked: write_marker incomplete|done [injector...]. Written as incomplete before the first change and whole at the end:
+# a run that stops in between can be run again, and the launcher doesn't start the game on it. Until the end a copy run's mods
+# count as copies, so the next run replaces them.
+write_marker() {
+    local state=$1 skipped='' saves=true junction=false injectors='' s extra=
+    shift
+    for s in "${SKIP[@]}"; do skipped+=${skipped:+,}$(json_str "$s"); done
+    for s; do injectors+=${injectors:+,}$(json_str "$s"); done
+    if ((NO_SAVES)) || [[ -z $BTA_ROOT ]]; then saves=false; fi
+    ((JUNCTION)) && junction=true
+    if [[ $state == incomplete ]]; then
+        extra=$',\n    "incomplete": true'
+        ((PREV_COPY)) && junction=false
+    fi
+    ((CORECLR)) && extra=$',\n    "modtek": null'$extra
+    printf '{\n    "linkedAt": "%s",\n    "source": %s,\n    "skipped": [%s],\n    "saves": %s,\n    "junction": %s,\n    "injectors": [%s],\n    "os": "linux"%s\n}\n' \
+        "$(date +%Y-%m-%dT%H:%M:%S)" "$(json_str "$BTA")" "$skipped" "$saves" "$junction" "$injectors" "$extra" >"$MARKER_PATH"
+}
+PREV_INJECTORS=()
+((LINKED)) && mapfile -t PREV_INJECTORS < <(read_json_strings injectors "$MARKER_PATH")
+write_marker incomplete "${PREV_INJECTORS[@]}"
 for s in "${SKIP[@]}"; do remove_dir "$UCU_MODS/$s"; done
 shopt -s dotglob nullglob
 
@@ -426,11 +449,7 @@ if ((CORECLR)); then
     done
     disabled_inj=()
     if [[ -n $policy ]]; then mapfile -t disabled_inj < <(read_json_strings DisabledInjectors "$policy"); fi
-    if ((LINKED)) && [[ -f $MARKER_PATH && -d $ucu_inj ]]; then
-        while IFS= read -r inj; do
-            [[ -n $inj ]] && rm -f -- "$ucu_inj/$inj"
-        done < <(read_json_strings injectors "$MARKER_PATH")
-    fi
+    for inj in "${PREV_INJECTORS[@]}"; do rm -f -- "$ucu_inj/$inj"; done
     if [[ -d $pack_inj ]]; then
         mkdir -p -- "$ucu_inj"
         for f in "$pack_inj"/*; do
@@ -438,9 +457,10 @@ if ((CORECLR)); then
             b=${f##*/}
             in_list "$b" "${own_inj[@]}" && continue
             ((${#disabled_inj[@]})) && in_list "$b" "${disabled_inj[@]}" && continue
-            cp -f -- "$f" "$ucu_inj/$b"
             CARRIED+=("$b")
         done
+        write_marker incomplete "${CARRIED[@]}"   # before the first is copied, so a run that stops here leaves none that nothing names
+        for b in "${CARRIED[@]}"; do cp -f -- "$pack_inj/$b" "$ucu_inj/$b"; done
     fi
     carried_list=$(if ((${#CARRIED[@]})); then IFS=,; printf '%s' "${CARRIED[*]}" | sed 's/,/, /g'; fi)
     say "Carried ${#CARRIED[@]} injector file(s) from the pack's ModTek into UCU's: $carried_list"
@@ -462,17 +482,7 @@ for f in "${LOADER_FILES[@]}"; do [[ $(sha "$PAYLOAD/$f") == "$(sha "$UCU/$f")" 
 is_bta "$UCU" || bad+=('Mods/ModTek/lib/ModTek.Preloader.dll')
 ((${#bad[@]} == 0)) || fail "These did not arrive intact: ${bad[*]}"
 
-skipped=$(if ((${#SKIP[@]})); then for s in "${SKIP[@]}"; do json_str "$s"; printf ','; done | sed 's/,$//'; fi)
-saves=true; ((NO_SAVES)) || [[ -z $BTA_ROOT ]] && saves=false
-junction=false; ((JUNCTION)) && junction=true
-inj_json=$(if ((${#CARRIED[@]})); then for inj in "${CARRIED[@]}"; do json_str "$inj"; printf ','; done | sed 's/,$//'; fi)
-if ((CORECLR)); then
-    printf '{\n    "linkedAt": "%s",\n    "source": %s,\n    "skipped": [%s],\n    "saves": %s,\n    "junction": %s,\n    "modtek": null,\n    "injectors": [%s],\n    "os": "linux"\n}\n' \
-        "$(date +%Y-%m-%dT%H:%M:%S)" "$(json_str "$BTA")" "$skipped" "$saves" "$junction" "$inj_json" >"$MARKER_PATH"
-else
-    printf '{\n    "linkedAt": "%s",\n    "source": %s,\n    "skipped": [%s],\n    "saves": %s,\n    "junction": %s,\n    "os": "linux"\n}\n' \
-        "$(date +%Y-%m-%dT%H:%M:%S)" "$(json_str "$BTA")" "$skipped" "$saves" "$junction" >"$MARKER_PATH"
-fi
+write_marker done "${CARRIED[@]}"
 
 say ''
 say "Done. The first start builds ModTek's cache and is slow; later starts are quicker."

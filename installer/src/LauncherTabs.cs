@@ -1,5 +1,5 @@
-// The launcher's tabs for an installed copy: Home (version, update, Play), Mods (mod support and a linked mod pack: BTA,
-// RogueTech, BEX:T, Hyades Rim or another ModTek v4 pack), Settings (how the game starts, update check) and Tools (verify,
+// The launcher's tabs for an installed copy: Home (version, update, Play), Mods (mod support, official mods and the mod packs,
+// PackTab.cs), Settings (how the game starts, update check) and Tools (verify,
 // repair, another folder, folders, shortcuts, reporting a problem). Installing and updating run in the step flow
 // (InstallWizard.cs). Every tab works on the install named in its "Install to" box: the folder this exe sits in for the
 // launcher copy, otherwise the last install the launcher managed.
@@ -43,24 +43,8 @@ namespace ReleaseGate
         readonly Button _modsOfficial = new UcuButton { Name = "ModsOfficialMods", Text = "Official mods..." };
         readonly Label _modsOfficialNote = new Label { Name = "ModsOfficialModsNote", AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(6, 9, 3, 3) };
         readonly Label _modsOfficialState = Note("ModsOfficialState");
-        readonly RadioButton _packBta = new RadioButton { Name = "PackBta", Text = "BTA (BattleTech Advanced 3062)", AutoSize = true };
-        readonly RadioButton _packRt = new RadioButton { Name = "PackRogueTech", Text = "RogueTech", AutoSize = true };
-        readonly RadioButton _packBex = new RadioButton { Name = "PackBex", Text = "BEX:T (BattleTech Extended: Tactics)", AutoSize = true };
-        readonly RadioButton _packHr = new RadioButton { Name = "PackHyadesRim", Text = "Hyades Rim", AutoSize = true };
-        readonly RadioButton _packOther = new RadioButton { Name = "PackOther", Text = "Another ModTek v4 pack", AutoSize = true };
-        readonly TextBox _packFolder = new TextBox { Name = "PackFolder", AccessibleName = "Mod pack folder", Dock = DockStyle.Fill };
-        readonly Button _packBrowse = new UcuButton(UcuButton.Look.Compact) { Name = "PackBrowse", Text = "Browse..." };
-        readonly Label _packNote = Note("PackNote");
-        readonly RadioButton _packJunction = new RadioButton { Name = "PackJunction", Text = "Link (no extra disk space; both games share the mods' settings)", AutoSize = true, Checked = true };
-        readonly RadioButton _packCopy = new RadioButton { Name = "PackCopy", Text = "Copy (about 20 GiB; UCU's copy is its own)", AutoSize = true };
-        readonly CheckBox _packSaves = new CheckBox { Name = "PackSaves", Text = "Bring the pack's saves (BTASaves, ModSaves) across", AutoSize = true, Checked = true };
         readonly CheckBox _combatSaves = new CheckBox { Name = "CombatSaves", Text = "EXPERIMENTAL: Enable in-mission saves. Modpacks disable this for a good reason! We try to take away the reason with some on-the-fly changes to many mods. Make sure you still save before and after missions as this feature is a priority but it is still new! These saves can only be loaded by UCU with this option enabled.", AutoSize = true, MaximumSize = new Size(480, 0), Margin = new Padding(3, 4, 3, 2) };
         readonly Label _combatSavesNote = Note("CombatSavesNote");
-        readonly Button _packLink = new UcuButton { Name = "PackLink", Text = "Link pack" };
-        readonly Button _packUnlink = new UcuButton { Name = "PackUnlink", Text = "Unlink" };
-        readonly Label _packState = Note("PackState");
-        // The pack's choices, which the install flow's mod pack step borrows (InstallWizard.cs BorrowPack).
-        readonly TableLayoutPanel _packPanel = new TableLayoutPanel { Name = "PackPanel", ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
 
         // Settings
         readonly ComboBox _api = new ComboBox { Name = "GraphicsApi", AccessibleName = "Graphics API", DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
@@ -83,8 +67,6 @@ namespace ReleaseGate
         byte[] _newLauncher;        // a newer published launcher, downloaded and checked; null when there is none
         int _homeId;
         bool _loadingSettings;
-        LinkForm _linkForm;         // the link window while its script runs, else null
-        bool Linking { get { return _linkForm != null; } }
         bool _updateAvailable;      // Home knows of a newer release than the installed one
 
         static readonly int[] AiThinkingValues = { 30, 20 };
@@ -148,6 +130,7 @@ namespace ReleaseGate
             Span(t, _homeMods);
             Span(t, Heading("Newest release"));
             Span(t, _homeLatest);
+            Span(t, Row(new Label { Text = "Play with", AutoSize = true, Margin = new Padding(3, 7, 3, 3) }, _playPack));
             Span(t, Row(_play, _homeUpdate, _homeNotes, _homeLauncher));
             Span(t, _homeStatus);
             Span(t, _homeOther);
@@ -193,11 +176,8 @@ namespace ReleaseGate
             {
                 Show(_homeInstall, dest, SystemColors.ControlText);
                 Show(_homeVersion, "Installed version: reading...", SystemColors.ControlText);
-                bool mods = Installer.ModsWanted(dest);
-                PackLink link = Launcher.ReadLink(dest);
-                string pack = link == null ? "no mod pack linked" : (link.Junction ? "linked to " : "copied from ") + (link.Source ?? "a mod pack");
-                Show(_homeMods, "Mod support " + (mods ? "on" : "off") + "; " + pack + ".", SystemColors.ControlText);
             }
+            RefreshPacks();
             ShowLatest(null);
             if (!installed) return;
             Task.Run(() => Launcher.InstalledVersion(dest)).ContinueWith(t =>
@@ -341,15 +321,11 @@ namespace ReleaseGate
                 if (r == DialogResult.Yes) StartUpdate(true);
                 if (r != DialogResult.No) return;
             }
-            var link = Launcher.LinkProblems(dest);
-            if (link.Count > 0)
-            {
-                DialogResult r = MessageBox.Show(this, "The linked mod pack has changed since it was linked, so the game may not start or mods may be missing:\n\n- " +
-                    string.Join("\n- ", link) + "\n\nLink it again now? No starts the game as it is.",
-                    Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
-                if (r == DialogResult.Yes) Relink(dest);
-                if (r != DialogResult.No) return;
-            }
+            PlayPack(dest);
+        }
+
+        void StartGame(string dest)
+        {
             string loader = Gate.U7 || _settings.GraphicsApi != LauncherSettings.D3D11 ? Installer.CheckD3D12Loader(dest) : null;
             try { Launcher.StartGame(dest, _settings); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException)
@@ -373,86 +349,17 @@ namespace ReleaseGate
             Span(t, Heading("Official mods"));
             Span(t, Row(_modsOfficial, _modsOfficialNote));
             Span(t, _modsOfficialState);
-            Span(t, Heading("Mod pack"));
-            var intro = new Label
-            {
-                AutoSize = true,
-                MaximumSize = new Size(590, 0),
-                Margin = new Padding(3, 0, 3, 6),
-                Text = "Uses a mod pack you already installed for retail BATTLETECH. The pack's own install stays as it is; UCU links or copies its Mods folder.",
-            };
-            Span(t, intro);
-            _packPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            _packPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            Span(_packPanel, Row(_packBta, _packRt, _packBex, _packHr, _packOther));
-            _packPanel.Controls.Add(_packFolder);
-            _packPanel.Controls.Add(_packBrowse);
-            Span(_packPanel, _packNote);
-            var mode = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Margin = new Padding(0, 0, 0, 4) };
-            mode.Controls.AddRange(new Control[] { _packJunction, _packCopy });
-            Span(_packPanel, mode);
-            Span(_packPanel, _packSaves);
-            _packSlot = Slot("PackSlot");
-            _packSlot.Controls.Add(_packPanel);
-            Span(t, _packSlot);
+            BuildPacks(t);
+            Span(t, Heading("In-mission saves"));
             Span(t, _combatSaves);
             Span(t, _combatSavesNote);
-            Span(t, Row(_packLink, _packUnlink));
-            Span(t, _packState);
 
             _modsOn.CheckedChanged += (s, e) => ModsToggled();
             // The step 2 button and note are the chooser's own; this pair mirrors them.
             _modsOfficial.Click += (s, e) => { Show(_modsOfficialState, "", Good); ChooseOfficial(); };
             _official.EnabledChanged += (s, e) => _modsOfficial.Enabled = _official.Enabled;
             _officialNote.TextChanged += (s, e) => _modsOfficialNote.Text = _officialNote.Text;
-            foreach (RadioButton r in new[] { _packBta, _packRt, _packBex, _packHr, _packOther }) r.CheckedChanged += (s, e) => { if (((RadioButton)s).Checked) PackChanged(); };
-            _packFolder.TextChanged += (s, e) => PackChanged();
-            _packJunction.CheckedChanged += (s, e) => PackChanged();
-            _packSaves.CheckedChanged += (s, e) => PackChanged();
             _combatSaves.CheckedChanged += (s, e) => CombatSavesToggled();
-            _packBrowse.Click += (s, e) =>
-            {
-                string picked = PathPicker.Pick(this, "Choose the mod pack's install (the folder that holds Mods\\ModTek), or its Mods folder", _packFolder.Text, true, false);
-                if (picked != null) _packFolder.Text = picked;
-            };
-            _packLink.Click += (s, e) => RunLink(false);
-            _packUnlink.Click += (s, e) => RunLink(true);
-        }
-
-        string PackKind()
-        {
-            return _packRt.Checked ? Launcher.PackRogueTech : _packBex.Checked ? Launcher.PackBex : _packHr.Checked ? Launcher.PackHyades : _packOther.Checked ? Launcher.PackOther : Launcher.PackBta;
-        }
-
-        void PackChanged()
-        {
-            if (_loadingSettings) return;
-            _settings.PackKind = PackKind();
-            _settings.PackFolder = _packFolder.Text.Trim().Trim('"');
-            _settings.PackCopy = _packCopy.Checked;
-            _settings.PackNoSaves = !_packSaves.Checked;
-            SaveSettings();
-            RefreshPackNote();
-        }
-
-        void RefreshPackNote()
-        {
-            string folder = _packFolder.Text.Trim().Trim('"');
-            string name = Launcher.PackName(PackKind());
-            string rt = PackKind() == Launcher.PackRogueTech ? " " + name + " hasn't been tested on UCU yet; report what you find." : "";
-            if (folder.Length == 0)
-                Show(_packNote, (PackKind() == Launcher.PackBta ? "Leave empty to search your Steam libraries for BTA, or choose its folder." : "Choose the " + name + " install (the folder that holds Mods\\ModTek), or its Mods folder" +
-                    (PackKind() == Launcher.PackHyades ? ", such as BATTLETECH\\Mods or BATTLETECH\\Mods_HyadesRim." : ".")) + rt, SystemColors.ControlText);
-            else if (!Launcher.IsModTekPack(folder))
-                Show(_packNote, "No ModTek v4 there (neither Mods\\ModTek\\lib\\ModTek.Preloader.dll nor ModTek\\lib\\ModTek.Preloader.dll). Choose the folder the pack's installer filled, or its Mods folder." + rt, Bad);
-            else
-            {
-                string guess = Launcher.GuessPack(folder);
-                // "Another ModTek v4 pack" claims no identity, so a guess can't contradict it.
-                string mismatch = guess != null && PackKind() != Launcher.PackOther && guess != PackKind() ?" It looks like " + Launcher.PackName(guess) + ", though." : "";
-                Show(_packNote, "ModTek v4 found." + mismatch + rt, mismatch.Length > 0 ? Bad : Good);
-            }
-            RefreshModsButtons();
         }
 
         void RefreshMods()
@@ -469,40 +376,20 @@ namespace ReleaseGate
             _loadingSettings = false;
             if (!installed) Show(_modsNote, "Install UCU first; the choice here is then applied to it. Until then it is the install steps' setting.", SystemColors.ControlText);
             else if (!hasSupport) Show(_modsNote, "This release has no ModSupport folder, so mod support can't be turned on here.", Bad);
+            else if (Installer.SmartAppControl) Show(_modsNote, "Takes effect the next time the game starts. " + Installer.SmartAppControlNote, Bad);
             else Show(_modsNote, "Takes effect the next time the game starts.", SystemColors.ControlText);
             _combatSaves.Enabled = installed && hasSupport && Installer.ModsWanted(dest) && !_installing;
             if (!installed || !hasSupport || !Installer.ModsWanted(dest))
                 Show(_combatSavesNote, "Turn on mod support and install its ModSupport files before enabling combat saves.", SystemColors.ControlText);
             else Show(_combatSavesNote, "Takes effect the next time the game starts. Story-mission-start autosaves stay skipped, and the in-combat quit popup keeps IRTweaks' wording.", SystemColors.ControlText);
-            PackLink link = installed ? Launcher.ReadLink(dest) : null;
-            if (!installed) Show(_packState, "", Good);
-            else if (link == null) Show(_packState, "No mod pack is linked to this install.", SystemColors.ControlText);
-            else
-                Show(_packState, string.Format("{0} {1}{2}.", link.Junction ? "Linked to" : "Copied from", link.Source ?? "a mod pack",
-                    link.LinkedAt != null ? " on " + link.LinkedAt.Replace('T', ' ') : ""), Good);
-            _packLink.Text = link != null ? "Re-sync pack" : "Link pack";
-            RefreshPackNote();
+            RefreshPacks();
         }
 
         void RefreshModsButtons()
         {
-            string dest = CurrentInstall();
-            bool installed = Launcher.IsInstall(dest);
-            bool script = installed && Launcher.CanLink(dest);
-            _packLink.Enabled = PackReady();
-            _packUnlink.Enabled = script && Launcher.ReadLink(dest) != null && !_installing && !Linking;
             _modsOn.Enabled = !_installing && !Linking;
-            if (installed && !script) Show(_packState, "This install has no ModSupport loader files; update UCU to link a pack.", Bad);
+            RefreshPackButtons();
             if (_wizard.Visible && _step == Step.ModPack) ShowFooter();
-        }
-
-        /// <summary>Whether Link can run: an install with the link script's files, and a pack folder that holds ModTek v4 (or BTA's search).</summary>
-        bool PackReady()
-        {
-            string dest = CurrentInstall();
-            string folder = _packFolder.Text.Trim().Trim('"');
-            bool folderOk = folder.Length == 0 ? PackKind() == Launcher.PackBta : Launcher.IsModTekPack(folder);
-            return Launcher.IsInstall(dest) && Launcher.CanLink(dest) && folderOk && !_installing && !Linking;
         }
 
         void ModsToggled()
@@ -555,60 +442,6 @@ namespace ReleaseGate
                 Show(_combatSavesNote, "Combat saves are " + (enabled ? "on" : "off") + ", but the launcher setting couldn't be saved: " + settingsProblem, Bad);
             else
                 Show(_combatSavesNote, "Combat saves " + (enabled ? "on" : "off") + ". Takes effect the next time the game starts.", Good);
-        }
-
-        /// <summary>Re-runs the link with what the install's marker says it was linked with, from the Mods tab.</summary>
-        void Relink(string dest)
-        {
-            PackLink l = Launcher.ReadLink(dest);
-            _tabs.SelectedTab = _modsTab;
-            if (l == null) return;
-            if (!string.IsNullOrEmpty(l.Source)) _packFolder.Text = l.Source;
-            _packJunction.Checked = l.Junction;
-            _packCopy.Checked = !l.Junction;
-            _packSaves.Checked = l.Saves;
-            RunLink(false);
-        }
-
-        /// <summary>RunLink's code when the player answered the support notice with "Huh?": nothing ran.</summary>
-        const int LinkDeclined = -2;
-
-        /// <summary>Runs the link script in the link window, after the support notice for a link; done (optional) gets its exit code, -1 when it couldn't run, or LinkDeclined.</summary>
-        void RunLink(bool unlink, Action<int> done = null)
-        {
-            string dest = CurrentInstall();
-            if (!Launcher.IsInstall(dest)) { if (done != null) done(-1); return; }
-            string folder = _packFolder.Text.Trim().Trim('"');
-            if (unlink && MessageBox.Show(this, "Remove the linked or copied mods from this install? The mod pack's own install isn't touched, and saves stay.", Title,
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
-                return;
-            if (!unlink && !SupportNoticeForm.Confirm(this)) { if (done != null) done(LinkDeclined); return; }
-            string name = Launcher.PackName(PackKind());
-            var form = new LinkForm(unlink ? "Unlinking the mod pack" : (_packCopy.Checked ? "Copying " : "Linking ") + name, code =>
-            {
-                _linkForm = null;
-                SetLauncherInputs(true);
-                RefreshMods();
-                QueueHome();
-                if (code != 0) Show(_packState, "The link stopped with an error (exit " + code + "); its window says why. " + _packState.Text, Bad);
-                if (done != null) done(code);
-            });
-            try
-            {
-                // Wine's powershell.exe runs nothing, so under Proton the Linux script does the link.
-                if (Launcher.UnderWine) form.Run(this, new WineLink(dest, folder, _packCopy.Checked, !_packSaves.Checked, unlink));
-                else form.Run(this, Launcher.LinkCommand(dest, folder, _packCopy.Checked, !_packSaves.Checked, unlink, name));
-            }
-            catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException)
-            {
-                form.Dispose();
-                Show(_packState, "The link script couldn't be started: " + e.Message, Bad);
-                if (done != null) done(-1);
-                return;
-            }
-            _linkForm = form;
-            SetLauncherInputs(false);
-            Show(_packState, (unlink ? "Unlinking" : "Linking") + "...", SystemColors.ControlText);
         }
 
         // ---- Settings ----
@@ -707,12 +540,6 @@ namespace ReleaseGate
             _extraArgs.Text = _settings.ExtraArgs;
             _closeOnPlay.Checked = _settings.CloseOnPlay;
             _checkOnStart.Checked = _settings.CheckOnStart;
-            _packRt.Checked = _settings.PackKind == Launcher.PackRogueTech;
-            _packBex.Checked = _settings.PackKind == Launcher.PackBex;
-            _packHr.Checked = _settings.PackKind == Launcher.PackHyades;
-            _packOther.Checked = _settings.PackKind == Launcher.PackOther;
-            _packBta.Checked = !_packRt.Checked && !_packBex.Checked && !_packHr.Checked && !_packOther.Checked;
-            _packFolder.Text = _settings.PackFolder;
             _packCopy.Checked = _settings.PackCopy;
             _packJunction.Checked = !_settings.PackCopy;
             _packSaves.Checked = !_settings.PackNoSaves;
@@ -887,7 +714,7 @@ namespace ReleaseGate
             _homeUpdate.Enabled = on;
             _play.Enabled = on && Launcher.IsInstall(CurrentInstall());
             if (on) RefreshModsButtons();
-            else _packLink.Enabled = _packUnlink.Enabled = _modsOn.Enabled = false;
+            else { _modsOn.Enabled = false; RefreshPackButtons(); }
         }
     }
 }

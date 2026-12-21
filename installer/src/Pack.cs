@@ -346,7 +346,7 @@ namespace ReleaseGate
             return k;
         }
 
-        static string Rel(string root, string path)
+        public static string Rel(string root, string path)
         {
             return path.Substring(root.TrimEnd('\\', '/').Length + 1).Replace('\\', '/');
         }
@@ -376,6 +376,26 @@ namespace ReleaseGate
             if (slash > 0 && rel.Substring(0, slash).EndsWith(UnityBackUpSuffix, StringComparison.OrdinalIgnoreCase)) return false;
             if (SkipDirs.Any(d => rel.StartsWith(d + "/", StringComparison.OrdinalIgnoreCase))) return false;
             return !SkipFiles.Contains(Path.GetFileName(rel), StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>The retail install's files by "name|size", for finding the ones a player carries unchanged.</summary>
+        public static Dictionary<string, List<string>> IndexRetail(string retail)
+        {
+            var index = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (string f in Directory.EnumerateFiles(retail, "*", SearchOption.AllDirectories))
+            {
+                string rel = Rel(retail, f);
+                if (rel.StartsWith("DumpBox/", StringComparison.OrdinalIgnoreCase)) continue;
+                // Steam's depot has no ModSupport/ or Mods/ (GitHub issue 101: a packaging retail folder with ModTek in it made
+                // 3.0.0-16A and 17A mark three ModTek files retail, and a clean install then failed to find them). A modded
+                // retail folder must not turn a mod loader file into a retail copy, so neither folder is ever indexed.
+                if (rel.StartsWith("ModSupport/", StringComparison.OrdinalIgnoreCase) || rel.StartsWith("Mods/", StringComparison.OrdinalIgnoreCase)) continue;
+                string k = Path.GetFileName(f) + "|" + new FileInfo(f).Length;
+                List<string> l;
+                if (!index.TryGetValue(k, out l)) index[k] = l = new List<string>();
+                l.Add(rel);
+            }
+            return index;
         }
 
         public static PackResult Run(string player, string retail, string output, byte[] key, List<byte[]> extra, PackProgress progress, CancellationToken stop,
@@ -448,20 +468,14 @@ namespace ReleaseGate
                 lk = new VaultLock { ReleaseId = Gate.Random(16), Url = unlockUrl };
             }
 
-            var index = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-            foreach (string f in Directory.EnumerateFiles(retail, "*", SearchOption.AllDirectories))
-            {
-                string rel = Rel(retail, f);
-                if (rel.StartsWith("DumpBox/", StringComparison.OrdinalIgnoreCase)) continue;
-                // Steam's depot has no ModSupport/ or Mods/ (GitHub issue 101: a packaging retail folder with ModTek in it made
-                // 3.0.0-16A and 17A mark three ModTek files retail, and a clean install then failed to find them). A modded
-                // retail folder must not turn a mod loader file into a retail copy, so neither folder is ever indexed.
-                if (rel.StartsWith("ModSupport/", StringComparison.OrdinalIgnoreCase) || rel.StartsWith("Mods/", StringComparison.OrdinalIgnoreCase)) continue;
-                string k = Path.GetFileName(f) + "|" + new FileInfo(f).Length;
-                List<string> l;
-                if (!index.TryGetValue(k, out l)) index[k] = l = new List<string>();
-                l.Add(rel);
-            }
+            Dictionary<string, List<string>> index = IndexRetail(retail);
+#if UCU_MAC
+            bool u7 = lay != Layout.Mac ? Directory.Exists(Path.Combine(player, "CoreCLR")) : IsCoreClrMacApp(Path.Combine(player, "BattleTech.app"));
+            if (u7 && lay.Platform == null) PlayerSigning.Require(player, retail, index);
+#else
+            bool u7 = Directory.Exists(Path.Combine(player, "CoreCLR"));
+            if (u7) PlayerSigning.Require(player, retail, index);
+#endif
             // The earlier package whose work is reused, if one was given. A full pack of the same player is the reference result.
             PreviousPack previous = null;
             if (previousPackage != null)
@@ -617,11 +631,6 @@ namespace ReleaseGate
                 List<Entry> section = GogSection(player, gog, key, entries, rows, sealOnce, stop, gogRanged, previous, gogReuse, out gogRows, out gogSummary);
                 stores = new Dictionary<string, List<Entry>> { { Gate.Gog, section } };
             }
-#if UCU_MAC
-            bool u7 = lay != Layout.Mac ? Directory.Exists(Path.Combine(player, "CoreCLR")) : IsCoreClrMacApp(Path.Combine(player, "BattleTech.app"));
-#else
-            bool u7 = Directory.Exists(Path.Combine(player, "CoreCLR"));
-#endif
             string vaultName = Gate.VaultNameFor(u7);
             string manifestName = PublicManifest.FileNameForUnity7(u7);
             string gogManifestName = PublicManifest.GogFileNameForUnity7(u7);

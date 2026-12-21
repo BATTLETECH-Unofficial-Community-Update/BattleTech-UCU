@@ -17,8 +17,12 @@
 //                                                                                tool opens when it is started with no arguments
 //                                                                                from "BattleTech UCU Launcher.app", which install,
 //                                                                                update and repair write into the install (MacLauncher.cs)
-//   ucu link      --dest <folder> --pack <folder> [--copy] [--no-saves]          links (or copies) a mod pack's mods into a UCU 3.x install
-//   ucu unlink    --dest <folder>                                                takes them out again (PackLinker.cs)
+//   ucu link      --dest <folder> --pack <folder> [--copy] [--no-saves]          links (or copies) a mod pack's mods into a UCU 3.x install, puts
+//                                                                                it on the launcher's list and chooses it (../src/ModPacks.cs); for
+//                                                                                a linked pack it follows the pack's changes
+//   ucu unlink    --dest <folder>                                                plays without a pack again; the pack's setup is kept
+//   ucu packs     --dest <folder>                                                the list: id, state, name, version, folder, tab-separated
+//   ucu switch    <id>|none --dest <folder>                                      links the listed pack, or none
 //   ucu uninstall --dest <folder> [--dry-run]                                    removes an existing UCU 2.x install (Uninstall.cs): UCU's
 //                                                                                files go, saves and the player's own mods stay; it doesn't ask.
 //                                                                                --dry-run only says what would go and stay
@@ -131,6 +135,12 @@ namespace ReleaseGate
                 mods = a[1] == "on";
                 first = 2;
             }
+            if (cmd == "switch")
+            {
+                if (a.Length < 2 || a[1].StartsWith("--", StringComparison.Ordinal)) return Fail("Usage: ucu switch <id>|none --dest <folder>", Usage);
+                pack = a[1];
+                first = 2;
+            }
             if (cmd == "official-mods")
             {
                 if (a.Length < 2 || a[1].StartsWith("--", StringComparison.Ordinal)) return Fail("Usage: ucu official-mods <id,id,...>|none --dest <folder>", Usage);
@@ -171,18 +181,15 @@ namespace ReleaseGate
                 if (dest == null) return Fail("Usage: ucu uninstall --dest <folder> [--dry-run]", Usage);
                 return Uninstall(Path.GetFullPath(dest), dryRun);
             }
-            if (cmd == "link" || cmd == "unlink")
+            if (new[] { "link", "unlink", "switch", "packs" }.Contains(cmd))
             {
-                if (dest == null || cmd == "link" && pack == null) return Fail("Usage: ucu link --dest <folder> --pack <folder> [--copy] [--no-saves], or ucu unlink --dest <folder>", Usage);
-                dest = Path.GetFullPath(dest);
-                if (cmd == "link") PackLinker.Link(dest, pack, copy, saves, Stop);
-                else PackLinker.Unlink(dest);
-                return 0;
+                if (dest == null || cmd == "link" && pack == null) return Fail("Usage: ucu link --dest <folder> --pack <folder> [--copy] [--no-saves], ucu unlink --dest <folder>, ucu switch <id>|none --dest <folder>, or ucu packs --dest <folder>", Usage);
+                return Packs(cmd, Path.GetFullPath(dest), pack, copy, saves);
             }
 #if UCU_LINUX
-            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu mods on|off --dest <folder>, ucu official-mods <id,id,...>|none --dest <folder>, ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, ucu uninstall --dest <folder>, ucu launcher [--dest <folder>], or ucu check-report --retail <folder> --report <file>", Usage);
+            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu mods on|off --dest <folder>, ucu official-mods <id,id,...>|none --dest <folder>, ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, ucu switch <id>|none --dest <folder>, ucu packs --dest <folder>, ucu uninstall --dest <folder>, ucu launcher [--dest <folder>], or ucu check-report --retail <folder> --report <file>", Usage);
 #else
-            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu mods on|off --dest <folder>, ucu official-mods <id,id,...>|none --dest <folder>, ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, or ucu uninstall --dest <folder>", Usage);
+            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu mods on|off --dest <folder>, ucu official-mods <id,id,...>|none --dest <folder>, ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, ucu switch <id>|none --dest <folder>, ucu packs --dest <folder>, or ucu uninstall --dest <folder>", Usage);
 #endif
             if (dest == null) return Fail("Give the folder with --dest <folder>.", Usage);
             dest = Path.GetFullPath(dest);
@@ -291,6 +298,46 @@ namespace ReleaseGate
         }
 
 #endif
+        /// <summary>link, unlink, switch and packs: the launcher's list of mod packs, and what the install plays.</summary>
+        static int Packs(string cmd, string dest, string pack, bool copy, bool saves)
+        {
+            string problem = PackLinker.Problem(dest);
+            if (problem != null) return Fail(problem, (int)InstallResult.Failed);
+            LauncherSettings s = LauncherSettings.Load();
+            problem = ModPacks.Sync(s, dest);
+            if (problem != null) return Fail("The list of mod packs couldn't be saved: " + problem, (int)InstallResult.Failed);
+            if (cmd == "packs")
+            {
+                foreach (ModPack x in s.Packs) Console.Out.WriteLine(string.Join("\t", x.Id, ModPacks.Status(s, dest, x) + (x.Id == s.PackSelected ? ", chosen" : ""), x.Name, ModPacks.ReadInfo(x.Folder).Version ?? "", x.Folder));
+                return 0;
+            }
+            ModPack p = null;
+            if (cmd == "link")
+            {
+                pack = Path.GetFullPath(pack);
+                if (ReleaseGate.Launcher.PackMods(pack) == null) return Fail(pack + " holds no ModTek v4 pack. Choose the pack's install, or its Mods folder.", (int)InstallResult.Failed);
+                if (ModPacks.IsOwnMods(dest, pack)) return Fail(pack + " is UCU's own Mods folder. Choose the pack's folder in its own install.", (int)InstallResult.Failed);
+                p = ModPacks.Add(s, pack);
+                p.Copy = copy;
+                p.NoSaves = !saves;
+            }
+            else if (cmd == "switch" && pack != ModPacks.None)
+            {
+                p = ModPacks.Find(s, pack);
+                if (p == null) return Fail("No mod pack on the list has the id " + pack + ": see ucu packs.", (int)InstallResult.Failed);
+            }
+            else if (cmd == "unlink" && ReleaseGate.Launcher.ReadLink(dest) == null) return Fail("No mod pack is linked to " + dest + ".", (int)InstallResult.Failed);
+            s.PackSelected = p == null ? "" : p.Id;
+            problem = s.Save();
+            if (problem != null) return Fail("The list of mod packs couldn't be saved: " + problem, (int)InstallResult.Failed);
+            return ModPacks.Switch(s, dest, p, cmd == "link", (x, withSaves, line) => { PackLinker.Link(dest, x.Folder, x.Copy, withSaves); return 0; }, line =>
+            {
+                const string error = "ERROR: ";
+                if (line.StartsWith(error, StringComparison.Ordinal)) Console.Error.WriteLine(line.Substring(error.Length));
+                else if (PackLinker.Report || !LinkProgress.IsProgress(line)) Console.Out.WriteLine(line);
+            }, Stop);
+        }
+
         static HashSet<string> OfficialIds(string list)
         {
             return new HashSet<string>(list == "none" ? new string[0] : list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.OrdinalIgnoreCase);

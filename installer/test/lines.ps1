@@ -67,6 +67,8 @@ foreach ($p in $p2, $p3) {
     Rand "$p\BattleTech_Data\both.bin" 700000 40
 }
 Copy-Item "$Root\u6.exe" "$p2\BattleTech.exe"; Copy-Item "$Root\u7.exe" "$p3\BattleTech.exe"
+# The pack refuses an unsigned exe in a Unity 7 player unless the retail install holds the same file, so this one does.
+New-Item -ItemType Directory "$steam\stub" | Out-Null; Copy-Item "$Root\u7.exe" "$steam\stub\BattleTech.exe"
 Copy-Item "$steam\BattleTech_Data\sharedassets0.assets" "$p2\BattleTech_Data\"      # BATTLETECH's own, only in 2.x: may be a hard link
 Rand "$p2\BattleTech_Data\Managed\Assembly-CSharp.dll" 400000 41; Rand "$p2\BattleTech_Data\two.bin" 3000000 42; Rand "$p2\MonoBleedingEdge\mono.dll" 200000 43
 Rand "$p2\ModSupport\winhttp.dll" 1200 31; Rand "$p2\ModSupport\BattleTechPortBootstrap.dll" 900 32; Put "$p2\ModSupport\doorstop_config.ini" "target_assembly=BattleTechPortBootstrap.dll`r`n"

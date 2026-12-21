@@ -1,6 +1,6 @@
 // The Windows launcher's mod-pack link under Wine or Proton (public issue 118). Wine's powershell.exe is a stub that runs
 // nothing and exits 0, so link-mods.ps1 there "finishes" with nothing linked. This runs link-mods.sh (embedded, as
-// link-mods.ps1 is) on the host's bash, which can make the symbolic links, then Mech Painter Prep as link-mods.ps1 does.
+// link-mods.ps1 is) on the host's bash, which can make the symbolic links, then places Mech Painter's files as link-mods.ps1 does.
 // A host process gets no pipe from Wine and gives no exit code back, so the script writes both to files that are read here.
 using System;
 using System.Collections.Generic;
@@ -17,17 +17,14 @@ namespace ReleaseGate
         const int StartSeconds = 60;
 
         readonly string _dest, _pack;
-        readonly bool _copy, _noSaves, _unlink;
-        volatile bool _skip;
-        Process _paint;
+        readonly bool _copy, _saves;
 
-        public WineLink(string dest, string pack, bool copy, bool noSaves, bool unlink)
+        public WineLink(string dest, string pack, bool copy, bool saves)
         {
             _dest = dest.TrimEnd('\\');
-            _pack = (pack ?? "").Trim();
+            _pack = pack;
             _copy = copy;
-            _noSaves = noSaves;
-            _unlink = unlink;
+            _saves = saves;
         }
 
         /// <summary>Single-quoted for the shell.</summary>
@@ -45,35 +42,28 @@ namespace ReleaseGate
             c.Append("unset LD_LIBRARY_PATH LD_PRELOAD\n");
             c.Append("export PATH=\"$PATH:/usr/bin:/bin\"\n");
             c.Append("/bin/bash ").Append(Sh(unix(script))).Append(" --ucu ").Append(Sh(unix(_dest)));
-            if (_unlink) c.Append(" --unlink");
-            else
-            {
-                if (_pack.Length > 0)
-                {
-                    // A path typed as the host sees it is passed as it is.
-                    string pack = _pack.StartsWith("/", StringComparison.Ordinal) ? _pack : unix(_pack.TrimEnd('\\'));
-                    c.Append(" --bta ").Append(Sh(pack));
-                }
-                if (_copy) c.Append(" --copy");
-                if (_noSaves) c.Append(" --no-saves");
-            }
+            // A path typed as the host sees it is passed as it is.
+            c.Append(" --bta ").Append(Sh(_pack.StartsWith("/", StringComparison.Ordinal) ? _pack : unix(_pack.TrimEnd('\\'))));
+            if (_copy) c.Append(" --copy");
+            if (!_saves) c.Append(" --no-saves");
             // Renamed into place, so a half-written exit code is never read.
             string part = Sh(unix(status) + ".part");
             c.Append("\necho $? >").Append(part).Append("\nmv ").Append(part).Append(' ').Append(Sh(unix(status))).Append('\n');
             return c.ToString();
         }
 
-        /// <summary>The script's own lines, with what only makes sense in a terminal replaced.</summary>
+        /// <summary>A link script's own lines, with what only makes sense in a terminal replaced. link-mods.ps1's go through it too.</summary>
         public static string Reword(string line)
         {
-            if (line.StartsWith("To go back to vanilla:", StringComparison.Ordinal)) return "To go back to vanilla: use Unlink on the Mods tab.";
+            if (line.StartsWith("To go back to vanilla:", StringComparison.Ordinal)) return "To play without the pack, choose No mod pack beside Play.";
+            if (line.StartsWith("To keep the two games apart", StringComparison.Ordinal)) return "To keep the two games apart, choose Copy for this pack on the Mods tab.";
             if (line.StartsWith("Under Proton the mod loader needs", StringComparison.Ordinal))
                 return "Start the game with Play in this launcher, which turns the mod loader on. To start it any other way, set this Steam launch option there:";
             return line;
         }
 
         /// <summary>
-        /// Links (or unlinks), giving each message and progress line to line. Returns the exit code; a failure to start is an
+        /// Links the pack, giving each message and progress line to line. Returns the exit code; a failure to start is an
         /// "ERROR: " line and 1. Blocks, so call it off the UI thread.
         /// </summary>
         public int Run(Action<string> line)
@@ -81,20 +71,17 @@ namespace ReleaseGate
             string dir = Path.Combine(Path.GetTempPath(), "BattleTechUCU", "link-" + Guid.NewGuid().ToString("N"));
             try
             {
-                Installer.WritePlacedModsIndex(_dest);
                 Directory.CreateDirectory(dir);
                 string script = Path.Combine(dir, Script), runner = Path.Combine(dir, "run.sh"), log = Path.Combine(dir, "link.log"), status = Path.Combine(dir, "status");
                 using (Stream s = typeof(WineLink).Assembly.GetManifestResourceStream(Script))
                 using (var f = File.Create(script))
                     s.CopyTo(f);
                 File.WriteAllText(runner, Runner(script, log, status, Launcher.UnixPath), new UTF8Encoding(false));
-                line(LinkProgress.Line("mods", 0, 0, _unlink ? "Removing the pack's mods" : "Setting up the pack's mods"));
                 var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "start.exe"), "/unix /bin/bash \"" + Launcher.UnixPath(runner) + "\"")
                 { WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true };
                 using (Process.Start(psi)) { }
                 int code = Follow(log, status, line, TimeSpan.FromSeconds(StartSeconds));
-                if (code == 0 && !_unlink) Paint(line);
-                if (code == 0) line(LinkProgress.Line(LinkProgress.Finished, 1, 1, "Done"));
+                if (code == 0) Installer.InstallPaintFiles(_dest);
                 return code;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception || e is InvalidOperationException || e is ArgumentException)
@@ -151,53 +138,6 @@ namespace ReleaseGate
             if (pending.Length > 0) line(Reword(pending.ToString()));
             int code;
             return int.TryParse(File.ReadAllText(status).Trim(), out code) ? code : 1;
-        }
-
-        // link-mods.ps1's last step. The pack is linked by now, so nothing here fails the link.
-        void Paint(Action<string> line)
-        {
-            try
-            {
-                Installer.InstallPaintFiles(_dest);
-                ProcessStartInfo psi = Installer.PaintPrepCommand(_dest);
-                if (psi == null) return;
-                line("Preparing mech paint mappings for the linked modpack ...");
-                line(LinkProgress.Line(LinkProgress.Paint, 0, 0, "Starting Mech Painter"));
-                psi.RedirectStandardOutput = psi.RedirectStandardError = true;
-                psi.StandardOutputEncoding = psi.StandardErrorEncoding = Encoding.UTF8;
-                psi.EnvironmentVariables[LinkProgress.EnvName] = "1";
-                using (var p = new Process { StartInfo = psi })
-                {
-                    DataReceivedEventHandler take = (s, e) => { if (e.Data != null) line(e.Data); };
-                    p.OutputDataReceived += take;
-                    p.ErrorDataReceived += take;
-                    p.Start();
-                    _paint = p;
-                    p.BeginOutputReadLine();
-                    p.BeginErrorReadLine();
-                    while (!p.WaitForExit(200)) if (_skip) Kill(p);
-                    if (_skip) return;
-                    p.WaitForExit();   // the streams' last lines
-                    if (p.ExitCode != 0) line("Mech Painter Prep exited with " + p.ExitCode + ". The modpack link succeeded.");
-                }
-            }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception || e is InvalidOperationException)
-            {
-                line("Mech Painter Prep failed: " + e.Message + ". The modpack link succeeded.");
-            }
-            finally { _paint = null; }
-        }
-
-        /// <summary>Stops Mech Painter; the pack stays linked.</summary>
-        public void Skip() { _skip = true; }
-
-        static void Kill(Process p)
-        {
-            // /T: the tool's own child does the work.
-            string kill = Path.Combine(Environment.SystemDirectory, "taskkill.exe");
-            using (Process k = Process.Start(new ProcessStartInfo(kill, "/T /F /PID " + p.Id) { UseShellExecute = false, CreateNoWindow = true })) k.WaitForExit();
-            try { if (!p.HasExited) p.Kill(); }
-            catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is InvalidOperationException) { }
         }
     }
 }

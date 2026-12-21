@@ -3,7 +3,6 @@
 // carries package.vault, the data parts and a copy of the installer.
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -14,46 +13,6 @@ using System.Web.Script.Serialization;
 
 namespace ReleaseGate
 {
-    /// <summary>
-    /// The Windows installer's Authenticode signature (off if Publisher is ever empty). The upload checks it beside the attestation,
-    /// because CI attests its unsigned build too (ci/installer.yml).
-    /// </summary>
-    static class Signing
-    {
-        /// <summary>SHA-256 of the certificate's publisher name (its CN), as in the public repository's WINDOWS_SIGNING_PUBLISHER.</summary>
-        public const string Publisher = "054b5c1115fa7c10b77f54521c4c9f4b0e80004cb0e8c53658514240ebccafd8";
-
-        /// <summary>Why this file isn't a valid, timestamped installer of that publisher; null when it is, or when publisher is empty.</summary>
-        public static string Problem(string file, string publisher)
-        {
-            if (publisher.Length == 0) return null;
-            // Windows PowerShell does the trust check. The path goes through the environment, so no character in it is code.
-            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-                "-NoProfile -NonInteractive -Command \"$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
-                "$s=Get-AuthenticodeSignature -LiteralPath $env:UCU_SIGNED_FILE; $s.Status; [bool]$s.TimeStamperCertificate; " +
-                "if ($s.SignerCertificate) { $s.SignerCertificate.GetNameInfo('SimpleName',$false) }\"")
-            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
-            start.EnvironmentVariables["UCU_SIGNED_FILE"] = Path.GetFullPath(file);
-            start.EnvironmentVariables.Remove("PSModulePath");   // PowerShell 7's, inherited, hides Windows PowerShell's own modules
-            string[] said;
-            using (var p = Process.Start(start))
-            {
-                said = p.StandardOutput.ReadToEnd().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                p.WaitForExit();
-                if (p.ExitCode != 0 || said.Length < 2) return "its signature couldn't be checked";
-            }
-            if (said[0] != "Valid") return "its signature is " + said[0];
-            if (said.Length < 3 || !string.Equals(Sha256(said[2]), publisher, StringComparison.OrdinalIgnoreCase)) return "it is signed by \"" + (said.Length < 3 ? "" : said[2]) + "\", not by this project's publisher";
-            return said[1] == "True" ? null : "its signature has no timestamp, so it would expire with the certificate";
-        }
-
-        static string Sha256(string s)
-        {
-            using (var sha = System.Security.Cryptography.SHA256.Create())
-                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(s))).Replace("-", "");
-        }
-    }
-
     /// <summary>GitHub's REST API with a fine-grained token read from a file on every call. The token is never logged.</summary>
     sealed class GitHub
     {

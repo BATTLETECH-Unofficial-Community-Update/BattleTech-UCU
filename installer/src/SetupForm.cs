@@ -81,7 +81,7 @@ namespace ReleaseGate
         readonly Label _codeCaption = new Label { Text = "Access code (only if you were given one: a Steam or GOG copy unlocks without one)", AutoSize = true, Margin = new Padding(3, 0, 3, 3) };
         readonly Label _codeNote = Note("CodeNote");
         readonly Label _destNote = Note("DestNote");
-        readonly CheckBox _mods = new CheckBox { Name = "ModSupport", AutoSize = true, Checked = true, Margin = new Padding(3, 0, 3, 8) };    // its text is the line's (ShowLine)
+        readonly CheckBox _mods = new CheckBox { Name = "ModSupport", AutoSize = true, Checked = !Installer.SmartAppControl, Margin = new Padding(3, 0, 3, 8) };    // its text is the line's (ShowLine)
         // Official mods (SCOPE.md entry 16, OfficialMods.cs): opens the selection window; the choice applies after the install.
         readonly Button _official = new UcuButton { Name = "OfficialMods", Text = "Official mods..." };
         readonly Label _officialNote = new Label { Name = "OfficialModsNote", AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(6, 9, 3, 3) };

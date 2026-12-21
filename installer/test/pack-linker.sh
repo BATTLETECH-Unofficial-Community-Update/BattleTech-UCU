@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests ucu link and ucu unlink (../mac/PackLinker.cs) on stand-in installs: link, re-sync, copy, switching both ways, local
-# overrides, refusals and unlink. After every step it checks that the pack is unchanged. Runs on Linux.
+# overrides, refusals and unlink. After every step it checks that the pack is unchanged. Runs on Linux. The list and switching
+# between packs: mod-packs.sh.
 #   bash pack-linker.sh <ucu> linux|native|mac <scratch folder>
 # <ucu>: the linux-x64 build of UcuLinux.csproj (linux: a Windows install under Proton; native: the Linux player), or of UcuMac.csproj with -p:UcuUnity7=true (mac: the Mac layout).
 # The scratch folder is deleted and rebuilt.
@@ -9,7 +10,8 @@ UCU=$(realpath "$1") KIND=$2 W=$3
 export UCU_PROGRESS=1
 fail=0
 chk() { if eval "$2"; then echo "PASS  $1"; else echo "FAIL  $1"; echo "$OUT" | tail -5 | sed "s/^/      /"; fail=$((fail + 1)); fi; }
-rm -rf "$W"; mkdir -p "$W"; W=$(realpath "$W")
+rm -rf "$W"; mkdir -p "$W/home"; W=$(realpath "$W")
+export HOME="$W/home" XDG_CONFIG_HOME="$W/home/.config"     # the launcher's settings, with its list of packs
 D="$W/UCU é 1" P="$W/BTA pack"
 if [ "$KIND" = mac ]; then R="$D/BattleTech.app/Contents/Resources" PR="$P/BattleTech.app/Contents/Resources"; mkdir -p "$R/Data"; else R=$D PR=$P; fi
 put() { mkdir -p "$(dirname "$1")"; printf '%s' "$2" > "$1"; }

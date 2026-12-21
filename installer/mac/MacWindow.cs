@@ -60,6 +60,7 @@ namespace ReleaseGate
         readonly TextBlock _homeInstall = Note(), _homeVersion = Note(), _homeMods = Note(), _homeSound = Note(), _homeLatest = Note(), _homeStatus = Note();
         readonly Button _play = Primary("Play"), _homeUpdate = new Button { Content = "Check for updates" }, _homeNotes = new Button { Content = "Release notes" };
         readonly Button _homeLauncher = new Button { Content = "Update launcher", IsVisible = false };
+        Control _playWith;      // the mod pack beside Play, 3.x only
 
         // Install / Update
 #if UCU_LINUX
@@ -343,7 +344,7 @@ namespace ReleaseGate
             _homeLauncher.Click += (s, e) => UpdateLauncher();
             _homeSound.IsVisible = false;   // Linux only, and only when the install would start silent
             return Page(Heading("Your install"), _homeInstall, _homeVersion, _homeMods, _homeSound, Heading("Newest release"), _homeLatest,
-                Row(_play, _homeUpdate, _homeNotes, _homeLauncher), _homeStatus, _homeOther);
+                _playWith = Row(new TextBlock { Text = "Play with", VerticalAlignment = VerticalAlignment.Center }, _playPack), Row(_play, _homeUpdate, _homeNotes, _homeLauncher), _homeStatus, _homeOther);
         }
 
         string NotesPage()
@@ -357,6 +358,8 @@ namespace ReleaseGate
             bool installed = ReleaseGate.Launcher.IsInstall(dest);
             int id = ++_homeId;
             ShowLine();
+            _playWith.IsVisible = Gate.U7;
+            if (!_busy) RefreshPacks();
             _play.IsEnabled = installed && !_busy && MacLines.NotHere(Lines.Current) == null;
             if (!installed)
             {
@@ -375,7 +378,7 @@ namespace ReleaseGate
             if (!MacMods.Native(dest)) Show(_homeMods, "This is the Windows version. Start it with its own launcher, under Proton.", Plain);
             else
 #endif
-            Show(_homeMods, "Mod support " + (Installer.ModsWanted(dest) ? "on" : "off") + (MacLauncher.PlaysModded(dest) ? ": Play starts the game with mods." : "."), Plain);
+            Show(_homeMods, "Mod support " + (Installer.ModsWanted(dest) ? "on" : "off") + (MacLauncher.PlaysModded(dest) ? ": Play starts the game with mods. " : ". ") + (Gate.U7 ? PackLine(dest) : ""), Plain);
             Show(_homeVersion, "Installed version: reading...", Plain);
             Task.Run(() => ReleaseGate.Launcher.InstalledVersion(dest)).ContinueWith(t =>
             {
@@ -476,6 +479,10 @@ namespace ReleaseGate
                 if (repair) { StartUpdate(true); return; }
             }
 #if UCU_LINUX
+            if (!MacMods.Native(dest)) { Show(_homeStatus, "This is the Windows version. Start it with its own launcher, under Proton.", Bad); return; }
+#endif
+            if (!await PreparePack(dest)) return;
+#if UCU_LINUX
             await PlayLinux(dest);
             return;
 #endif
@@ -517,7 +524,6 @@ namespace ReleaseGate
         /// <summary>Play on Linux: the install's own BattleTech player, with mods when they are on, started by the shell with its output in the play log.</summary>
         async Task PlayLinux(string dest)
         {
-            if (!MacMods.Native(dest)) { Show(_homeStatus, "This is the Windows version. Start it with its own launcher, under Proton.", Bad); return; }
             string silent = Installer.SoundProblem(dest);
             if (silent != null && !await Ask(silent, "Start without sound", "Cancel")) return;
             Process p;
@@ -876,7 +882,7 @@ namespace ReleaseGate
 #endif
             else if (!hasSupport) Show(_modsNote, "This release has no mod loader for this system in its ModSupport folder, so mod support can't be turned on here.", Bad);
             else Show(_modsNote, "Takes effect the next time the game starts.", Plain);
-            RefreshPack();
+            RefreshPacks();
             bool canSaves = installed && hasSupport && Installer.ModsWanted(dest) && !_busy;
             _combatSaves.IsEnabled = canSaves;
             Show(_combatSavesNote, canSaves ? "Takes effect the next time the game starts. Story-mission-start autosaves stay skipped, and the in-combat quit popup keeps IRTweaks' wording."

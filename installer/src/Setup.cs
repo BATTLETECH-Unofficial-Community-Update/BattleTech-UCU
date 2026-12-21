@@ -21,7 +21,8 @@
 //   --share-file <file>                                      unlocks a locked package with its share, asking no server (tests)
 //   --unlock-url <url>                                       asks this unlock server instead of the package's (tests)
 //   --mods | --no-mods                                       turns mod support (ModTek) on or off with no window; without
-//                                                            either, the install keeps its last choice, on for a new one
+//                                                            either, the install keeps its last choice; a new one starts
+//                                                            on, or off when Smart App Control is on
 //   --accept-modified-retail                                 copies whole retail-sourced files whose hash differs instead
 //                                                            of failing; fingerprint, ranged, missing and packed files still fail
 //   BattleTechUCUSetup --verify <install folder>             checks every installed file against the install's copy of

@@ -1281,11 +1281,36 @@ namespace ReleaseGate
         }
         public const string ModsOffName = ".ucu-mods-off";
 
-        /// <summary>The install's last choice: on unless the player turned it off. A new install starts on.</summary>
+        /// <summary>
+        /// Whether Windows' Smart App Control blocks unsigned files here. ModTek writes unsigned copies of game DLLs when the game
+        /// starts, so signing UCU's own files doesn't help with mod support on (GitHub issue 130). Read once, never changed.
+        /// </summary>
+        public static bool SmartAppControl = ReadSmartAppControl();
+        public const string SmartAppControlNote = "Smart App Control is on in Windows. It can block the files ModTek makes, and mods' own files, so the game may not start with mod support on.";
+
+        static bool ReadSmartAppControl()
+        {
+#if UCU_MAC || UCU_LINUX
+            return false;
+#else
+            try
+            {
+                using (var hklm = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64))
+                using (var k = hklm.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\CI\Policy"))
+                    return k != null && 1.Equals(k.GetValue("VerifiedAndReputablePolicyState"));   // 0 off, 1 on, 2 evaluating
+            }
+            catch (Exception e) when (e is System.Security.SecurityException || e is UnauthorizedAccessException || e is IOException) { return false; }
+#endif
+        }
+
+        /// <summary>
+        /// The install's last choice: on unless the player turned it off. A new install starts on, or off under Smart App Control;
+        /// there, an install whose loader is in place keeps it.
+        /// </summary>
         public static bool ModsWanted(string dest)
         {
-            try { return !File.Exists(Path.Combine(dest, ModsOffName)); }
-            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException) { return true; }
+            try { return !File.Exists(Path.Combine(dest, ModsOffName)) && (!SmartAppControl || File.Exists(Path.Combine(dest, "winhttp.dll"))); }
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException) { return !SmartAppControl; }
         }
 
         /// <summary>
@@ -1302,7 +1327,7 @@ namespace ReleaseGate
             string bundledModTek = Path.Combine(src, "ModTek");
             bool hasBundledModTek = File.Exists(Path.Combine(bundledModTek, "lib", "ModTek.Preloader.dll"));
             if (!hasLoader && !hasBundledModTek) return null;
-            string off = Path.Combine(dest, ModsOffName);
+            string off = Path.Combine(dest, ModsOffName), why = SmartAppControl ? " " + SmartAppControlNote : "";
             try
             {
                 if (on)
@@ -1321,9 +1346,9 @@ namespace ReleaseGate
                     PreparePaintTargets(dest, Path.Combine(src, "MechPainterPrep"));
                     WritePlacedModsIndex(dest);
                     if (File.Exists(off)) File.Delete(off);
-                    return hasBundledModTek
+                    return (hasBundledModTek
                         ? "Mod support is on: universal ModTek is installed in Mods\\ModTek."
-                        : "Mod support is on: ModTek mods in the Mods folder load when the game starts.";
+                        : "Mod support is on: ModTek mods in the Mods folder load when the game starts.") + why;
                 }
                 foreach (string f in loader)
                 {
@@ -1331,7 +1356,7 @@ namespace ReleaseGate
                     if (File.Exists(from) && File.Exists(target) && File.ReadAllBytes(target).SequenceEqual(File.ReadAllBytes(from))) File.Delete(target);
                 }
                 File.WriteAllText(off, "Mod support was turned off in the installer. Run the installer with it ticked to turn it on.\r\n");
-                return "Mod support is off.";
+                return "Mod support is off." + why;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
@@ -1391,6 +1416,7 @@ namespace ReleaseGate
             {
                 string target = Path.Combine(dest, "Mods", Path.GetFileName(pack));
                 if (!CanReplaceBundledDir(target, marker, out bool exists)) continue;
+                if (exists && HasCopy(pack, target)) continue;
                 if (exists) Directory.Delete(target, true);
                 foreach (string file in Directory.GetFiles(pack, "*", SearchOption.AllDirectories))
                 {
@@ -1402,9 +1428,20 @@ namespace ReleaseGate
             }
         }
 
+        /// <summary>True when target holds pack's files by size and time and nothing else but the marker: about 750 MB that needn't be copied again.</summary>
+        internal static bool HasCopy(string pack, string target)
+        {
+            string[] files = Directory.GetFiles(pack, "*", SearchOption.AllDirectories);
+            return Directory.GetFiles(target, "*", SearchOption.AllDirectories).Length == files.Length + 1 && files.All(f =>
+            {
+                FileInfo a = new FileInfo(f), b = new FileInfo(target + f.Substring(pack.Length));
+                return b.Exists && a.Length == b.Length && a.LastWriteTimeUtc == b.LastWriteTimeUtc;
+            });
+        }
+
         // Maps the installed mechs (base game, DLC and any mods already in Mods\) to paint-job families, so a mech added
-        // by a mod gets the paint jobs of its MW5 counterpart. Runs on every install and mod-support switch-on; link-mods.ps1
-        // runs the same tool after linking a modpack. Without a map, paint jobs still match by chassis name.
+        // by a mod gets the paint jobs of its MW5 counterpart. Runs on every install and mod-support switch-on; ModPacks.Switch
+        // and link-mods.ps1 run the same tool after linking a modpack. Without a map, paint jobs still match by chassis name.
         static string PrepQuote(string path) { return "\"" + path.TrimEnd('\\') + "\""; }
 
         static void PreparePaintTargets(string dest, string prep)
@@ -1415,10 +1452,13 @@ namespace ReleaseGate
             {
                 // Not waited on: a large modpack's scan takes minutes and this runs from the launcher's UI thread. The mod
                 // reads the map when the game starts and ignores one that is missing or half-written.
-                using (System.Diagnostics.Process.Start(psi)) { }
+                Painting = System.Diagnostics.Process.Start(psi);
             }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException) { }
         }
+
+        /// <summary>The Mech Painter run that an install or mod support's switch-on left behind. A pack switch ends it, or its map would land on another pack.</summary>
+        internal static System.Diagnostics.Process Painting;
 
         static System.Diagnostics.ProcessStartInfo PaintPrepCommand(string dest, string prep)
         {

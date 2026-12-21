@@ -184,7 +184,7 @@ namespace ReleaseGate
                 string target = Path.Combine(res, "Mods", Path.GetFileName(pack));
                 if (Directory.Exists(target))
                 {
-                    if (new DirectoryInfo(target).LinkTarget != null || !File.Exists(Path.Combine(target, BundledMarker))) continue;
+                    if (new DirectoryInfo(target).LinkTarget != null || !File.Exists(Path.Combine(target, BundledMarker)) || Installer.HasCopy(pack, target)) continue;
                     Directory.Delete(target, true);
                 }
                 foreach (string file in Directory.GetFiles(pack, "*", SearchOption.AllDirectories))
@@ -216,12 +216,12 @@ namespace ReleaseGate
             return psi;
         }
 
-        // Not waited on: it takes minutes on a large pack, and turning mod support on shouldn't. The link window waits (PackLinker).
+        // Not waited on: it takes minutes on a large pack, and turning mod support on shouldn't. A pack switch waits (ModPacks).
         static void PreparePaintTargets(string dest, string res)
         {
             System.Diagnostics.ProcessStartInfo psi = PaintCommand(dest, res);
             if (psi == null) return;
-            try { using (System.Diagnostics.Process.Start(psi)) { } }
+            try { Installer.Painting = System.Diagnostics.Process.Start(psi); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException) { }
         }
     }

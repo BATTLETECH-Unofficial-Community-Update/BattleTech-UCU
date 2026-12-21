@@ -37,8 +37,8 @@ CREATE TABLE IF NOT EXISTS unlocks (
 CREATE INDEX IF NOT EXISTS unlocks_by_code ON unlocks (code_hash, at);
 
 -- Developer grants (POST /v1/dev-token). hash = a code's hash (codes.hash); dlc = comma-separated content pack names
--- the token lends (flashpoint, shadowhawkdlc, urbanwarfare, heavymetal); days = how long each token lasts (1-90).
--- Revoking the code stops new tokens; a token already issued lives until it expires.
+-- the token lends (flashpoint, shadowhawkdlc, urbanwarfare, heavymetal); days is unused (tokens last five years).
+-- Revoking the code stops new tokens; a token already issued keeps working.
 CREATE TABLE IF NOT EXISTS developers (
   hash TEXT PRIMARY KEY,
   dlc TEXT NOT NULL DEFAULT '',

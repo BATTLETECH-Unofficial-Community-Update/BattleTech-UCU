@@ -156,7 +156,7 @@ namespace ReleaseGate
             FormBorderStyle = FormBorderStyle.Sizable;
             StartPosition = FormStartPosition.CenterScreen;
             // The tabs set the size: their width, and the banner's height at that width above their height (Load below).
-            ClientSize = new Size(660, 640);
+            ClientSize = new Size(1000, 640);
 
             // The install flow and the launcher tabs fill the same space below the banner; one shows at a time.
             Controls.Add(BuildWizard());
@@ -168,27 +168,32 @@ namespace ReleaseGate
                 // Open tall enough for the tallest step and for the tabs, as far as the screen allows. The step body scrolls and the
                 // footer stays docked to the bottom, so a short screen hides no button.
                 _tabs.Dock = DockStyle.Fill;
+                Rectangle area = Screen.FromControl(this).WorkingArea;
+                Width = Math.Min(Width, area.Width);
                 int natural = banner.Height;
+                _wizard.Size = new Size(ClientSize.Width, 500 * DeviceDpi / 96);     // hidden behind the tabs, it hasn't been laid out yet
                 int width = _body.ClientSize.Width;
                 int step = 0;
                 foreach (TableLayoutPanel page in _pages) step = Math.Max(step, page.GetPreferredSize(new Size(width, 0)).Height);
                 // The mod pack step grows by the pack's choices when the player wants one.
                 step = Math.Max(step, _pages[(int)Step.ModPack].GetPreferredSize(new Size(width, 0)).Height + _packPanel.GetPreferredSize(new Size(width, 0)).Height);
                 int wizard = _wizard.Height - _body.Height + step + 4 * Font.Height;  // notes fill in with the first check
-                int content = Math.Max(Math.Max(_tabs.Height, 430 * DeviceDpi / 96), wizard);
+                int content = Math.Max(Math.Max(_tabs.Height, 560 * DeviceDpi / 96), wizard);
                 int chrome = Height - ClientSize.Height;
-                int room = Screen.FromControl(this).WorkingArea.Height - chrome;
+                int room = area.Height - chrome;
                 ClientSize = new Size(ClientSize.Width, Math.Min(natural + content, room));
+                CenterToScreen();
                 // The banner gives up height first on a short screen, down to a strip.
                 banner.MaxHeight = Math.Max(Math.Min(natural, 90 * DeviceDpi / 96), Math.Min(natural, ClientSize.Height - content));
                 Resize += (s2, e2) => banner.MaxHeight = Math.Max(Math.Min(natural, 90 * DeviceDpi / 96), Math.Min(natural, ClientSize.Height - content));
-                MinimumSize = new Size(Math.Min(Width, 560 * DeviceDpi / 96), Math.Min(Height, 480 * DeviceDpi / 96));
+                MinimumSize = new Size(Math.Min(Width, 960 * DeviceDpi / 96), Math.Min(Height, 480 * DeviceDpi / 96));
                 _fitReady = true;
                 WrapLabels();
             };
-            // Content that grows after the window opened (an update check's result) must not turn Home into a scroll area.
+            // Content that grows after the window opened (an update check's result) must not turn Home or Mods into a scroll area.
             _homeTab.Controls[0].SizeChanged += (s, e) => FitPage(_homeTab);
-            _tabs.SelectedIndexChanged += (s, e) => FitPage(_tabs.SelectedTab);
+            // Later: a tab shown for the first time isn't laid out yet, and a page measured too narrow would grow the window for good.
+            _tabs.SelectedIndexChanged += (s, e) => { if (_fitReady) BeginInvoke(new Action(() => FitPage(_tabs.SelectedTab))); };
 
             _retail.TextChanged += (s, e) => QueueCheck();
             _code.TextChanged += (s, e) => QueueCheck();
@@ -229,7 +234,7 @@ namespace ReleaseGate
         /// </summary>
         void FitPage(TabPage tab)
         {
-            if (!_fitReady || _fitting || tab == null || tab != _homeTab || tab != _tabs.SelectedTab || !_tabs.Visible) return;
+            if (!_fitReady || _fitting || tab == null || tab != _homeTab && tab != _modsTab || tab != _tabs.SelectedTab || !_tabs.Visible) return;
             if (!IsHandleCreated || WindowState != FormWindowState.Normal || tab.Controls.Count == 0) return;
             int deficit = tab.Controls[0].Height - tab.ClientSize.Height;
             if (deficit <= 0) return;

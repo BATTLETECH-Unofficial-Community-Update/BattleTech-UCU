@@ -22,10 +22,11 @@ namespace ReleaseGate
         public string Id, Name, Folder;
         public bool Copy;                       // copy its mods instead of linking them
         public bool NoSaves;                    // leave its saves out when it is set up
+        public bool Unconfirmed;                // another program put it, or its folder, on the list, and the player hasn't agreed to link it
 
         public string ToLine()
         {
-            return new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "id", Id }, { "name", Name }, { "folder", Folder }, { "copy", Copy }, { "noSaves", NoSaves } });
+            return new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "id", Id }, { "name", Name }, { "folder", Folder }, { "copy", Copy }, { "noSaves", NoSaves }, { "unconfirmed", Unconfirmed } });
         }
 
         /// <summary>Null for a line that names no pack.</summary>
@@ -34,7 +35,8 @@ namespace ReleaseGate
             Dictionary<string, object> d = ModPacks.Object(json);
             string id = ModPacks.Text(d, "id"), folder = ModPacks.Text(d, "folder");
             if (!ModPacks.ValidId(id) || folder == null) return null;
-            return new ModPack { Id = id, Name = ModPacks.Text(d, "name") ?? id, Folder = folder, Copy = true.Equals(ModPacks.Value(d, "copy")), NoSaves = true.Equals(ModPacks.Value(d, "noSaves")) };
+            return new ModPack { Id = id, Name = ModPacks.Text(d, "name") ?? id, Folder = folder, Copy = true.Equals(ModPacks.Value(d, "copy")), NoSaves = true.Equals(ModPacks.Value(d, "noSaves")),
+                Unconfirmed = true.Equals(ModPacks.Value(d, "unconfirmed")) };
         }
     }
 
@@ -154,17 +156,18 @@ namespace ReleaseGate
         }
 
         /// <summary>Puts a folder on the list, or finds it there. Its name is what the pack says, else a guess. The caller saves the settings.</summary>
-        public static ModPack Add(LauncherSettings s, string folder)
+        /// <param name="registered">Another program asked for it, so the player is asked before its first link from this folder.</param>
+        public static ModPack Add(LauncherSettings s, string folder, bool registered)
         {
             ModPack p = At(s, folder);
-            if (p != null) return p;
+            if (p != null) { p.Unconfirmed &= registered; return p; }
             folder = Normal(folder);
             Info info = ReadInfo(folder);
             // The same pack put somewhere else: its old folder is gone.
             p = info.Id == null ? null : s.Packs.FirstOrDefault(x => x.Id == info.Id && !Launcher.IsModTekPack(x.Folder));
-            if (p != null) { p.Folder = folder; return p; }
+            if (p != null) { p.Folder = folder; p.Unconfirmed = registered; return p; }
             string guess = Launcher.GuessPack(folder);
-            p = new ModPack { Name = info.Name ?? (guess != null ? Launcher.PackName(guess) : Path.GetFileName(folder)), Folder = folder };
+            p = new ModPack { Name = info.Name ?? (guess != null ? Launcher.PackName(guess) : Path.GetFileName(folder)), Folder = folder, Unconfirmed = registered };
             string slug = info.Id ?? System.Text.RegularExpressions.Regex.Replace(p.Name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
             if (slug.Length > 36) slug = slug.Substring(0, 36);
             if (!ValidId(slug)) slug = "pack";
@@ -182,7 +185,30 @@ namespace ReleaseGate
             ModPack other = At(s, folder);
             if (other != null && other != pack) return "That folder is " + other.Name + "'s.";
             pack.Folder = folder;
+            pack.Unconfirmed = false;
             return null;
+        }
+
+        public const string ConfirmTitle = "Link this mod pack?";
+
+        /// <summary>What the player is asked before a pack that another program put on the list is linked. The pack chose its name, so line breaks and direction marks in it are dropped.</summary>
+        public static string ConfirmText(ModPack pack)
+        {
+            Func<string, string> plain = t => System.Text.RegularExpressions.Regex.Replace(t, @"[\p{Cc}\p{Cf}\s]+", " ");
+            string name = plain(pack.Name);
+            return "Another program added this mod pack to the launcher, or changed its folder:\n\n" + (name.Length > 80 ? name.Substring(0, 80) + "..." : name) + "\n" + plain(pack.Folder)
+                + "\n\nMods are programs and can do anything on this computer that you can. UCU hasn't checked this pack. Link it only if you installed it yourself and trust where it came from."
+                + "\n\nLink it? To play without it, choose No, then another pack or No mod pack beside Play.";
+        }
+
+        // Tested before the folder is looked at: on Windows, looking at a network path signs in to the server it names.
+        static bool IsLocal(string path)
+        {
+#if UCU_MAC
+            return Path.IsPathRooted(path);
+#else
+            return System.Text.RegularExpressions.Regex.IsMatch(path, @"\A[A-Za-z]:[\\/]");
+#endif
         }
 
         public static string InboxFolder { get { return Path.Combine(LauncherSettings.Folder, InboxName); } }
@@ -209,7 +235,7 @@ namespace ReleaseGate
                 PackLink link = Launcher.IsInstall(dest) ? Launcher.ReadLink(dest) : null;
                 if (link != null && link.Source != null && Linked(s, dest) == null)
                 {
-                    ModPack p = Add(s, link.Source);        // its folder may be gone by now; it is listed all the same, so the player can point to it
+                    ModPack p = Add(s, link.Source, false);        // its folder may be gone by now; it is listed all the same, so the player can point to it
                     p.Copy = !link.Junction;
                     p.NoSaves = !link.Saves;
                     p.Folder = Trim(link.Source);
@@ -221,8 +247,8 @@ namespace ReleaseGate
                 {
                     Dictionary<string, object> d = ReadObject(f);
                     string path = Text(d, "path");
-                    if (!1.Equals(Value(d, "schema")) || path == null || !Path.IsPathRooted(path) || !Launcher.IsModTekPack(path)) continue;
-                    ModPack p = Add(s, path);
+                    if (!1.Equals(Value(d, "schema")) || path == null || !IsLocal(path) || !Launcher.IsModTekPack(path)) continue;
+                    ModPack p = Add(s, path, true);
                     if (true.Equals(Value(d, "select"))) s.PackSelected = p.Id;
                     done.Add(f);
                     changed = true;

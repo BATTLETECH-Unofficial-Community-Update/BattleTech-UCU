@@ -12,7 +12,7 @@ namespace ReleaseGate
 {
     sealed partial class SetupForm
     {
-        const string NoPackName = "No mod pack (UCU as it is)";
+        const string NoPackName = "No mod pack (Vanilla)";
 
         readonly ComboBox _playPack = new ComboBox { Name = "PlayPack", AccessibleName = "Mod pack to play", DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
         readonly ListView _packList = new ListView { Name = "PackList", AccessibleName = "Mod packs", View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false, LabelEdit = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, Dock = DockStyle.Fill, Height = 124 };
@@ -36,19 +36,19 @@ namespace ReleaseGate
         LinkForm _linkForm;         // the link window while a switch runs, else null
         bool Linking { get { return _linkForm != null; } }
 
-        void BuildPacks(TableLayoutPanel t)
+        void BuildPacks(TableLayoutPanel t, TableLayoutPanel add)
         {
             Span(t, Heading("Mod packs"));
             Span(t, new Label
             {
-                AutoSize = true, MaximumSize = new Size(590, 0), Margin = new Padding(3, 0, 3, 6),
-                Text = "Mod packs you already installed for BATTLETECH. Choose one here or beside Play: Play links it first when it isn't the one in use. A pack's own install stays as it is, and each pack is set up once.",
+                AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(3, 0, 3, 6),
+                Text = "Mod packs you already installed for BATTLETECH. Choose one here or beside Play: Play links it first when it isn't the one in use.",
             });
             foreach (string c in new[] { "Pack", "Version", "State", "Folder" }) _packList.Columns.Add(c);
             Span(t, _packList);
             Span(t, Row(_packApply, _packRename, _packMove, _packRemove));
             Span(t, _packState);
-            Span(t, Heading("Add a mod pack"));
+            Span(add, Heading("Add a mod pack"));
             _packPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             _packPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             _packPanel.Controls.Add(_packFolder);
@@ -60,8 +60,8 @@ namespace ReleaseGate
             Span(_packPanel, _packSaves);
             _packSlot = Slot("PackSlot");
             _packSlot.Controls.Add(_packPanel);
-            Span(t, _packSlot);
-            Span(t, Row(_packAdd, _packFind));
+            Span(add, _packSlot);
+            Span(add, Row(_packAdd, _packFind));
 
             _packList.Resize += (s, e) => FitColumns();
             _packList.SelectedIndexChanged += (s, e) => { if (_packList.SelectedIndices.Count > 0) ChoosePack(_packList.SelectedIndices[0]); };
@@ -103,7 +103,7 @@ namespace ReleaseGate
         void FitColumns()
         {
             int w = _packList.ClientSize.Width;
-            int[] share = { 27, 13, 22, 38 };
+            int[] share = { 33, 12, 21, 34 };
             for (int i = 0; i < share.Length; i++) _packList.Columns[i].Width = w * share[i] / 100;
         }
 
@@ -209,7 +209,7 @@ namespace ReleaseGate
         {
             string folder = _packFolder.Text.Trim().Trim('"');
             if (!Launcher.IsModTekPack(folder)) return false;
-            ModPack p = ModPacks.Add(_settings, folder);
+            ModPack p = ModPacks.Add(_settings, folder, false);
             p.Copy = _packCopy.Checked;
             p.NoSaves = !_packSaves.Checked;
             _settings.PackSelected = p.Id;
@@ -224,7 +224,7 @@ namespace ReleaseGate
             try
             {
                 List<string> found = ModPacks.Search().Where(f => ModPacks.At(_settings, f) == null).ToList();
-                foreach (string f in found) ModPacks.Add(_settings, f);
+                foreach (string f in found) ModPacks.Add(_settings, f, false);
                 SaveSettings();
                 RefreshPacks();
                 Show(_packState, found.Count == 0 ? "No other mod pack was found in your Steam libraries." : "Added from your Steam libraries: " + string.Join(", ", found.Select(f => ModPacks.At(_settings, f).Name)) + ".", SystemColors.ControlText);
@@ -266,7 +266,7 @@ namespace ReleaseGate
             else remove();
         }
 
-        /// <summary>RunSwitch's code when the player answered the support notice with "Huh?": nothing ran.</summary>
+        /// <summary>RunSwitch's code when the player answered No to a pack another program added, or "Huh?" to the support notice: nothing ran.</summary>
         const int LinkDeclined = -2;
 
         /// <summary>
@@ -280,6 +280,16 @@ namespace ReleaseGate
             {
                 if (done != null) done(-1);
                 return;
+            }
+            if (pack != null && pack.Unconfirmed)
+            {
+                if (MessageBox.Show(this, ModPacks.ConfirmText(pack), ModPacks.ConfirmTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                {
+                    if (done != null) done(LinkDeclined);
+                    return;
+                }
+                pack.Unconfirmed = false;
+                SaveSettings();
             }
             if (pack != null && !ModPacks.IsSetUp(dest, pack) && !SupportNoticeForm.Confirm(this)) { if (done != null) done(LinkDeclined); return; }
             _linkForm = new LinkForm(pack == null ? "Putting the mod pack aside" : (pack.Copy ? "Copying " : "Linking ") + pack.Name, code =>

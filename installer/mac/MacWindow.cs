@@ -120,9 +120,9 @@ namespace ReleaseGate
         public MacWindow(string start)
         {
             Title = Title0;
-            Width = 720;
+            Width = 1060;
             Height = 680;
-            MinWidth = 560;
+            MinWidth = 860;
             MinHeight = 480;
             try { using (Stream s = typeof(MacWindow).Assembly.GetManifestResourceStream("ucu.ico")) if (s != null) Icon = new WindowIcon(s); } catch (Exception) { }
             _homeTab = Tab("Home", BuildHome());
@@ -210,6 +210,15 @@ namespace ReleaseGate
         static StackPanel Row(params Control[] c)
         {
             var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 2, 0, 6) };
+            p.Children.AddRange(c);
+            return p;
+        }
+
+        /// <summary>A row that wraps where its column ends.</summary>
+        static WrapPanel WrapRow(params Control[] c)
+        {
+            var p = new WrapPanel { Margin = new Thickness(0, 2, 0, 6) };
+            foreach (Control x in c) x.Margin = new Thickness(0, 0, 8, 4);
             p.Children.AddRange(c);
             return p;
         }
@@ -852,7 +861,7 @@ namespace ReleaseGate
         {
             _modsOn.IsCheckedChanged += (s, e) => ModsToggled();
             _combatSaves.IsCheckedChanged += (s, e) => CombatSavesToggled();
-            _packsLinker = BuildPacks();
+            _packsLinker = BuildPacks(out _packsAdd);
             _packsNote = new TextBlock      // 2.x on a Mac
             {
                 IsVisible = false,
@@ -861,10 +870,14 @@ namespace ReleaseGate
             };
             var packs = new StackPanel { Children = { _packsLinker, _packsNote } };
             _modsOfficial.Click += async (s, e) => { Show(_modsOfficialState, "", Plain); await ChooseOfficial(); };
-            var official = Row(_modsOfficial, _modsOfficialNote);
+            var official = WrapRow(_modsOfficial, _modsOfficialNote);
             official.IsVisible = _official.IsVisible;
             _modsOfficialState.IsVisible = false;
-            return Page(Heading("Mod support"), _modsOn, _modsNote, Heading("Official mods"), official, _modsOfficialState, Heading("Mod packs"), packs, Heading("In-mission saves"), _combatSaves, _combatSavesNote);
+            // Two columns, so that adding a pack needs no scrolling.
+            StackPanel left = Page(Heading("Mod support"), _modsOn, _modsNote, Heading("Official mods"), official, _modsOfficialState, Heading("Mod packs"), packs);
+            StackPanel right = Page(_packsAdd, Heading("In-mission saves"), _combatSaves, _combatSavesNote);
+            Grid.SetColumn(right, 1);
+            return new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Children = { left, right } };
         }
 
         void RefreshMods()

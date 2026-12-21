@@ -46,10 +46,12 @@ run packs --dest "$D"
 chk "adopt: the linked pack is listed, chosen and in use ($OUT)" '[ $CODE = 0 ] && [ "$(cut -f1,2 <<<"$OUT")" = "$(printf "alpha\tIn use, chosen")" ] && cmp -s "$W/marker" "$D/.mod-link.json"'
 register "$B" beta; run packs --dest "$D"
 chk "register: Beta is listed with its name and version, the file is gone" 'grep -q "^beta	Not set up yet, chosen	Beta Pack	1.4.0	" <<<"$OUT" && [ ! -e "$SET/add-packs/beta.json" ] && [ -L "$M/ModA" ]'
+chk "register: the window has to ask before it links Beta" 'grep "beta" "$SET/launcher.ini" | grep -q "\"unconfirmed\":true" && ! grep "alpha" "$SET/launcher.ini" | grep -q "\"unconfirmed\":true"'
 
 put "$M/.modtek/cache" alpha; rm "$M/ModA"; put "$M/ModA/mod.json" mine; rm "$R/BTASaves/two.sav"; put "$R/BTASaves/one.sav" played; n=$(runs)
 run switch beta --dest "$D"
 chk "switch: only Beta's mods, UCU's own kept, painted once ($(mods))" '[ $CODE = 0 ] && [ "$(mods)" = ModB,Shared, ] && [ -d "$M/UCU Official Mods/x" ] && grep -q ours "$M/ModTek/lib/ModTek.Preloader.dll" && [ ! -e "$M/ModTek/Injectors/AlphaInj.dll" ] && [ "$(runs)" = $((n + 1)) ]'
+chk "switch: naming the pack is agreeing to it" '! grep -q "\"unconfirmed\":true" "$SET/launcher.ini"'
 run switch alpha --dest "$D"; n=$(runs)
 chk "back: Alpha whole, with its cache, injector and the player's own folder ($(mods))" '[ $CODE = 0 ] && [ "$(mods)" = .modtek,ModA,Music,Shared,alpha.xml, ] && [ "$(cat "$M/ModA/mod.json")" = mine ] && [ -f "$M/.modtek/cache" ] && [ -f "$M/ModTek/Injectors/AlphaInj.dll" ]'
 chk "back: the saves are as the player left them" '[ "$(cat "$R/BTASaves/one.sav")" = played ] && [ ! -e "$R/BTASaves/two.sav" ]'
@@ -89,13 +91,17 @@ chk "unlink: UCU's own folders only ($(mods))" '[ $CODE = 0 ] && [ -z "$(mods)" 
 if [ -n "$SHOTS" ]; then
     mkdir -p "$W/shots"; run switch beta --dest "$D"; run switch alpha --dest "$D"
     printf 'CheckOnStart=0\n' >> "$SET/launcher.ini"
-    Xvfb :78 -screen 0 900x1000x24 >/dev/null 2>&1 & XV=$!; sleep 1
+    Xvfb :78 -screen 0 1200x1000x24 >/dev/null 2>&1 & XV=$!; sleep 1
     DISPLAY=:78 "$UCU" launcher --dest "$D" >"$W/gui.txt" 2>&1 & G=$!
     for i in $(seq 40); do id=$(DISPLAY=:78 xdotool search --name 'UCU\) Launcher' 2>/dev/null | head -1); [ -n "$id" ] && break; sleep 0.5; done
     sleep 3; DISPLAY=:78 import -window root "$W/shots/$KIND-home.png"
     # The Mods tab is the second header; the window opens in the middle of the screen.
     eval "$(DISPLAY=:78 xdotool getwindowgeometry --shell "$id")"
     DISPLAY=:78 xdotool mousemove $((X + 130)) $((Y + 28)) click 1; sleep 2; DISPLAY=:78 import -window root "$W/shots/$KIND-mods.png"
+    # Mod Options, the third: its first mod is chosen; the tick below its name turns it off.
+    DISPLAY=:78 xdotool mousemove $((X + 270)) $((Y + 28)) click 1; sleep 2
+    DISPLAY=:78 xdotool mousemove $((X + 318)) $((Y + 127)) click 1; sleep 1; DISPLAY=:78 import -window root "$W/shots/$KIND-options.png"
+    chk "mod options: the first mod is turned off, by ModTek's own file, and still there" '[ "$(cat "$M/MechPaint-x/modstate.json")" = "{\"Enabled\":false}" ] && [ -f "$M/MechPaint-x/mod.json" ]'
     OUT=$(cat "$W/gui.txt"); chk "the window opens and says nothing on standard error" '[ -n "$id" ] && ! grep -qiE "exception|unhandled" <<<"$OUT"'
     kill $G 2>/dev/null; kill $XV 2>/dev/null
 fi

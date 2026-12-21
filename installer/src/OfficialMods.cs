@@ -630,6 +630,9 @@ namespace ReleaseGate
                 string unpacked = Path.Combine(temp, folder);
                 if (!File.Exists(Path.Combine(unpacked, "mod.json"))) throw new InvalidDataException("the zip has no " + folder + "/mod.json");
                 string dst = Path.Combine(store, folder);
+                // A mod the player turned off (ModStates.cs) stays off across its update.
+                string state = Path.Combine(store, oldFolder ?? folder, "modstate.json");
+                if (File.Exists(state)) File.Copy(state, Path.Combine(unpacked, "modstate.json"), true);
                 if (oldFolder != null && Directory.Exists(Path.Combine(store, oldFolder))) Directory.Delete(Path.Combine(store, oldFolder), true);
                 if (Directory.Exists(dst)) Directory.Delete(dst, true);
                 Directory.Move(unpacked, dst);

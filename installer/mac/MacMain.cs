@@ -317,7 +317,7 @@ namespace ReleaseGate
                 pack = Path.GetFullPath(pack);
                 if (ReleaseGate.Launcher.PackMods(pack) == null) return Fail(pack + " holds no ModTek v4 pack. Choose the pack's install, or its Mods folder.", (int)InstallResult.Failed);
                 if (ModPacks.IsOwnMods(dest, pack)) return Fail(pack + " is UCU's own Mods folder. Choose the pack's folder in its own install.", (int)InstallResult.Failed);
-                p = ModPacks.Add(s, pack);
+                p = ModPacks.Add(s, pack, false);
                 p.Copy = copy;
                 p.NoSaves = !saves;
             }
@@ -327,6 +327,7 @@ namespace ReleaseGate
                 if (p == null) return Fail("No mod pack on the list has the id " + pack + ": see ucu packs.", (int)InstallResult.Failed);
             }
             else if (cmd == "unlink" && ReleaseGate.Launcher.ReadLink(dest) == null) return Fail("No mod pack is linked to " + dest + ".", (int)InstallResult.Failed);
+            if (p != null) p.Unconfirmed = false;     // the player named it
             s.PackSelected = p == null ? "" : p.Id;
             problem = s.Save();
             if (problem != null) return Fail("The list of mod packs couldn't be saved: " + problem, (int)InstallResult.Failed);

@@ -59,9 +59,13 @@ launcher leaves the file alone.
 { "schema": 1, "path": "/home/me/Games/My Pack", "select": true }
 ```
 
-- `path` (needed): the pack's folder, absolute. In JSON a Windows path's backslashes are doubled.
+- `path` (needed): the pack's folder, absolute. In JSON a Windows path's backslashes are doubled. On Windows it starts with a drive
+  letter; the launcher ignores a network path (`\\server\share`).
 - `select` (default false): makes it the pack that Play starts. The launcher shows the choice and links the pack when the
   player presses Play. Nothing is linked before that.
+- The launcher asks the player before it first links a registered pack, or a listed pack whose folder a registration changed. It
+  shows the pack's name and folder and says that another program added it. `ucu switch <id>` doesn't ask, because it names the pack.
+- Registering a pack doesn't mean UCU has checked it. Mods are programs and run with everything the player's account can do.
 - The file's name is free but must end in `.json`; use the pack's id. Create the folder if it isn't there. Write to another
   extension first and rename, so the launcher never reads half a file.
 - Write it last, after the pack's files are complete.
@@ -93,7 +97,8 @@ The launcher itself is `BattleTech UCU Launcher.exe` (`.app` on macOS) in that f
 ## Inside the launcher (not part of the contract)
 
 - **The list** is the `Pack=` lines of `launcher.ini` (`src/ModPacks.cs`), one JSON object each: id, name, folder, copy or
-  link, saves. `PackSelected=` is the pack Play starts, empty for none.
+  link, saves, and whether the player still has to agree to a pack another program added (`unconfirmed`).
+  `PackSelected=` is the pack Play starts, empty for none.
 - **`.mod-link.json`** in the install stays the record of what is linked. `"incomplete": true` marks a link that started
   and hasn't finished: Play finishes or replaces it and never starts the game on it.
 - **`.ucu-packs/<id>/`** in the install keeps each pack's setup while another is linked: its links or copies, its ModTek

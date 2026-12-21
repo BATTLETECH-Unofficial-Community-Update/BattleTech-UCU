@@ -180,21 +180,22 @@ namespace ReleaseGate
 
         // ---- the mod packs ----
 
-        const string NoPackName = "No mod pack (UCU as it is)";
+        const string NoPackName = "No mod pack (Vanilla)";
 
         readonly ComboBox _playPack = new ComboBox { Width = 300 };
         readonly ListBox _packList = new ListBox { SelectionMode = SelectionMode.Single, MaxHeight = 220, Margin = new Thickness(0, 0, 0, 4) };
         readonly Button _packApply = new Button { Content = "Link now" }, _packRename = new Button { Content = "Rename..." }, _packMove = new Button { Content = "Change folder..." }, _packRemove = new Button { Content = "Remove from list..." };
         readonly TextBlock _packNote = Note(), _packState = Note();
         readonly TextBox _packFolder = new TextBox { Watermark = "The folder that holds the pack's Mods, or that Mods folder" };
-        readonly RadioButton _packJunction = new RadioButton { Content = "Link (no extra disk space; both games share the mods' settings)", IsChecked = true };
-        readonly RadioButton _packCopy = new RadioButton { Content = "Copy (about 20 GiB for BTA; UCU's copy is its own)" };
+        readonly RadioButton _packJunction = new RadioButton { Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Link (no extra disk space; both games share the mods' settings)" }, IsChecked = true };
+        readonly RadioButton _packCopy = new RadioButton { Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Copy (about 20 GiB for BTA; UCU's copy is its own)" } };
         readonly CheckBox _packSaves = new CheckBox { Content = "Bring the pack's saves (BTASaves, ModSaves) across", IsChecked = true };
         readonly Button _packAdd = new Button { Content = "Add pack" };
         bool _showingPacks;     // the list and the choice are being filled, not changed by the player
         bool _switching;
 
-        Control BuildPacks()
+        /// <summary>The list, and the form that adds a pack: the Mods tab puts them in its two columns.</summary>
+        Control BuildPacks(out Control add)
         {
             var browse = new Button { Content = "Browse..." };
             _packCopy.IsChecked = _settings.PackCopy;
@@ -219,10 +220,15 @@ namespace ReleaseGate
             var p = new StackPanel { Spacing = 2 };
             p.Children.AddRange(new Control[]
             {
-                new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6), Text = "Mod packs you already installed for BATTLETECH. Choose one here or beside Play: Play links it first when it isn't the one in use. A pack's own install stays as it is, and each pack is set up once." },
-                _packList, Row(_packApply, _packRename, _packMove, _packRemove), _packState,
+                new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6), Text = "Mod packs you already installed for BATTLETECH. Choose one here or beside Play: Play links it first when it isn't the one in use." },
+                _packList, WrapRow(_packApply, _packRename, _packMove, _packRemove), _packState,
+            });
+            var a = new StackPanel { Spacing = 2 };
+            a.Children.AddRange(new Control[]
+            {
                 Heading("Add a mod pack"), PathRow(_packFolder, browse), _packNote, _packJunction, _packCopy, _packSaves, Row(_packAdd),
             });
+            add = a;
             return p;
         }
 
@@ -305,7 +311,7 @@ namespace ReleaseGate
         /// <summary>Puts the form's pack on the list, or changes how a listed one is linked, and chooses it.</summary>
         void AddPack()
         {
-            ModPack p = ModPacks.Add(_settings, PackFolder());
+            ModPack p = ModPacks.Add(_settings, PackFolder(), false);
             p.Copy = _packCopy.IsChecked == true;
             p.NoSaves = _packSaves.IsChecked != true;
             _settings.PackSelected = p.Id;
@@ -366,13 +372,19 @@ namespace ReleaseGate
             QueueHome();
         }
 
-        /// <summary>RunSwitch's code when the player answered the support notice with "Huh?": nothing ran.</summary>
+        /// <summary>RunSwitch's code when the player answered No to a pack another program added, or "Huh?" to the support notice: nothing ran.</summary>
         const int LinkDeclined = -2;
 
         /// <summary>Makes the install play this pack, or none (null), in the link window; a pack's first link asks the support notice. Gives the exit code.</summary>
         async Task<int> RunSwitch(ModPack pack, bool resync)
         {
             string dest = CurrentInstall();
+            if (pack != null && pack.Unconfirmed)
+            {
+                if (!await Ask(ModPacks.ConfirmTitle + "\n\n" + ModPacks.ConfirmText(pack))) return LinkDeclined;
+                pack.Unconfirmed = false;
+                SaveSettings();
+            }
             if (pack != null && !ModPacks.IsSetUp(dest, pack) && !await ConfirmSupport()) return LinkDeclined;
             var command = resync ? new List<string> { "link", "--dest", dest, "--pack", pack.Folder } : new List<string> { "switch", pack == null ? ModPacks.None : pack.Id, "--dest", dest };
             if (resync && pack.Copy) command.Add("--copy");

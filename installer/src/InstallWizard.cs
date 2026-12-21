@@ -28,7 +28,7 @@ namespace ReleaseGate
         readonly Label _releaseNote = new Label { Name = "ReleaseNote", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 10, 3, 3) };
         readonly Label _workTitle = StepHeading("");
         readonly Label _workNote = Note("WorkNote");
-        readonly RadioButton _noPack = new RadioButton { Name = "NoPack", Text = "No mod pack: play UCU as it is", AutoSize = true, Checked = true, Margin = new Padding(3, 2, 3, 2) };
+        readonly RadioButton _noPack = new RadioButton { Name = "NoPack", Text = NoPackName, AutoSize = true, Checked = true, Margin = new Padding(3, 2, 3, 2) };
         readonly RadioButton _wantPack = new RadioButton { Name = "WantPack", Text = "Use a mod pack I already installed for BATTLETECH", AutoSize = true, Margin = new Padding(3, 2, 3, 8) };
         readonly TableLayoutPanel _wizPackSlot = Slot("WizardPackSlot");
         readonly Label _wizPackState = Note("WizardPackState");

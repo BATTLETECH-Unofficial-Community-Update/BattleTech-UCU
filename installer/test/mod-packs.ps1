@@ -148,8 +148,16 @@ $reg = '{ "schema": 1, "path": "' + $beta.Replace('\', '\\') + '", "select": tru
 Put "$inbox\beta.json" $reg; Put "$inbox\junk.json" 'not json'; Put "$inbox\later.json" ('{ "schema": 1, "path": "' + "$Root\packs\NotYet".Replace('\', '\\') + '" }')
 $null = $MP::Sync($s, $ucu); $b = Pack $s 'beta'
 Check "register: listed under its own name and chosen; the file is gone, unreadable and early ones stay ($($b.Name))" ($b.Name -eq 'Beta Pack' -and $s.PackSelected -eq 'beta' -and -not (Test-Path "$inbox\beta.json") -and (Test-Path "$inbox\junk.json") -and (Test-Path "$inbox\later.json"))
+$text = $MP::ConfirmText($b)
+Check 'register: the player has to agree first, and is told the name and the folder' ($b.Unconfirmed -and $text -match 'Beta Pack' -and $text.Contains($beta) -and (Pack (Load) 'beta').Unconfirmed -and -not $a.Unconfirmed)
+$b.Name = "My`n`n$([char]0x202E)Beta"; Check 'register: a name can''t break the question''s lines' ($MP::ConfirmText($b).Contains("`nMy Beta`n"))
+Put "$inbox\net.json" '{ "schema": 1, "path": "\\\\localhost\\c$\\x", "select": true }'; Put "$inbox\net2.json" ('{ "schema": 1, "path": "//localhost/' + $alpha.Replace(':', '$').Replace('\', '/') + '", "select": true }')
+$null = $MP::Sync($s, $ucu); Check 'register: a network path is not taken' ($s.Packs.Count -eq 2 -and $s.PackSelected -eq 'beta' -and (Test-Path "$inbox\net2.json"))
+Remove-Item "$inbox\net.json", "$inbox\net2.json"
 $b.Name = 'My Beta'; $null = $s.Save(); Put "$inbox\beta.json" $reg; $null = $MP::Sync($s, $ucu)
-Check 'register again: no second entry, and the player''s name stays' ($s.Packs.Count -eq 2 -and $b.Name -eq 'My Beta')
+Check 'register again: no second entry, and the player''s name stays' ($s.Packs.Count -eq 2 -and $b.Name -eq 'My Beta' -and $b.Unconfirmed)
+$null = $MP::Add($s, $beta, $false); Check 'register: adding the folder by hand is agreeing' (-not $b.Unconfirmed)
+Put "$inbox\beta.json" $reg; $null = $MP::Sync($s, $ucu); Check 'register: an updater that writes the file again doesn''t make the launcher ask again' (-not $b.Unconfirmed)
 Check 'register: nothing is linked by it, and Play knows' ($MP::NeedsSwitch($s, $ucu, $b) -and (Mods) -match 'ModA')
 
 # 3. SWITCH, and the setup is kept: ModTek's cache, a folder of the player's own, and the saves as the player left them.
@@ -213,14 +221,14 @@ $null = Go $b
 Check 'moved: linked from there with nothing set up again' ($code -eq 0 -and (Marker).source -eq "$Root\packs\Beta moved" -and (Test-Path "$mods\ModB\mod.json") -and (Runs) -eq $runs -and -not [Drive]::BroughtSaves)
 Move-Item -LiteralPath "$Root\packs\Beta moved" $beta
 Put "$inbox\beta.json" $reg; $null = $MP::Sync($s, $ucu)
-Check 'moved while linked: its installer registers the new folder, the entry follows, Play relinks' ($s.Packs.Count -eq 2 -and $b.Folder -eq $beta -and $MP::NeedsSwitch($s, $ucu, $b))
+Check 'moved while linked: its installer registers the new folder, the entry follows, Play asks and relinks' ($s.Packs.Count -eq 2 -and $b.Unconfirmed -and $b.Folder -eq $beta -and $MP::NeedsSwitch($s, $ucu, $b))
 $null = Go $b
 Check 'moved while linked: relinked' ($code -eq 0 -and (Marker).source -eq $beta -and (Test-Path "$mods\ModB\mod.json") -and (Mods) -eq 'ModB,ModB2,Shared')
 
 # 6b. UPDATED: a pack that names a new version is linked again by Play. This one lies inside the UCU folder and has no ModTek.
 $inside = "$ucu\Unofficial Pack"
 Put "$inside\ucu-pack.json" '{ "schema": 1, "id": "inside", "version": "1.0" }'; Put "$inside\Mods\In1\mod.json" '{}'
-$in = $MP::Add($s, $inside); $null = Go $in
+$in = $MP::Add($s, $inside, $false); $null = Go $in
 Check "inside: a pack in the UCU folder links ($(Mods))" ($code -eq 0 -and (Mods) -eq 'In1' -and -not $MP::NeedsSwitch($s, $ucu, $in))
 Put "$inside\Mods\In2\mod.json" '{}'; Remove-Item "$inside\Mods\In1" -Recurse; Put "$inside\ucu-pack.json" '{ "schema": 1, "id": "inside", "version": "1.1" }'
 $needs = $MP::NeedsSwitch($s, $ucu, $in); $null = Go $in
@@ -232,7 +240,7 @@ Check "and no mod pack clears its links, UCU's own cache back ($(Mods))" ($code 
 $MP::Remove($s, $ucu, $in); $null = Go $a
 
 # 7. STOPPED SWITCH. The script is ended while it links Many; then a rename is stopped by an open file, going out and coming back.
-$d = $MP::Add($s, $many); $null = $s.Save()
+$d = $MP::Add($s, $many, $false); $null = $s.Save()
 $code = [Drive]::Stopped($s, $ucu, $d, "$mods\M150"); $script:out = @([Drive]::Lines)
 $n = @(Get-ChildItem $mods -Directory | Where-Object { $_.Name -match '^M\d+$' }).Count
 Check "stopped: the script ended with $n of 1200 mods linked (exit $code)" ($code -ne 0 -and $n -gt 0 -and $n -lt 1200)
@@ -258,7 +266,7 @@ Check '  and its saves are still as the player left them' ([IO.File]::ReadAllTex
 PacksSame 'the stopped switches'
 
 # 8. COPY: copied once, moved in and out after that; link and copy change over.
-$c = $MP::Add($s, $gamma); $c.Copy = $true; $null = $s.Save(); $null = Go $c
+$c = $MP::Add($s, $gamma, $false); $c.Copy = $true; $null = $s.Save(); $null = Go $c
 Check "copy: a real folder, the record's path with its accent ($((Marker).source))" ($code -eq 0 -and -not (IsLink "$mods\ModC") -and (Marker).source -eq $gamma -and $MP::Linked($s, $ucu) -eq $c -and -not $MP::NeedsSwitch($s, $ucu, $c))
 Put "$mods\ModC\keep-me.txt" 'x'; $made = [IO.File]::GetCreationTimeUtc("$mods\ModC\data\big.bin"); $null = Go $b; $null = Go $c
 Check 'copy: not copied again on the way back' ($code -eq 0 -and $made -eq [IO.File]::GetCreationTimeUtc("$mods\ModC\data\big.bin"))

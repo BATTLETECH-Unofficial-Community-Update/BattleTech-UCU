@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using ModOptions.Core;
 
@@ -18,6 +19,7 @@ namespace ReleaseGate
         readonly Button _modOptRefresh = new UcuButton(UcuButton.Look.Compact) { Name = "ModOptionsRefresh", Text = "Refresh" };
         readonly Label _modOptHeader = new Label { Name = "ModOptionsHeader", AutoSize = true, Font = ModOptSectionFont, Margin = new Padding(3, 2, 3, 4) };
         readonly Label _modOptInfo = Note("ModOptionsInfo");
+        readonly CheckBox _modOptOn = new CheckBox { Name = "ModOptionsEnabled", Text = "Load this mod", AutoSize = true, Visible = false, Margin = new Padding(3, 0, 3, 4) };
         readonly Panel _modOptScroll = new Panel { Name = "ModOptionsScroll", Dock = DockStyle.Fill, AutoScroll = true, BorderStyle = BorderStyle.FixedSingle, BackColor = Color.White };
         readonly TableLayoutPanel _modOptFields = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(8) };
         readonly Button _modOptSave = new UcuButton(UcuButton.Look.Primary) { Name = "ModOptionsSave", Text = "Save", Enabled = false };
@@ -31,6 +33,8 @@ namespace ReleaseGate
 
         List<ModOptionsManifest> _modOptManifests = new List<ModOptionsManifest>();
         ModOptionsManifest _modOptSelected;
+        List<ModEntry> _modOptMods = new List<ModEntry>();      // the list's rows
+        bool _modOptFilling;        // the list and the tick are being filled, not changed by the player
         readonly Dictionary<string, object> _modOptEdits = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
 
         void BuildModOptions()
@@ -54,17 +58,17 @@ namespace ReleaseGate
             _modOptResetAll.Margin = new Padding(0, 6, 0, 0);
             left.Controls.Add(_modOptResetAll, 0, 2);
 
-            var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
-            right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+            for (int i = 0; i < 3; i++) right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             right.Controls.Add(_modOptHeader, 0, 0);
             right.Controls.Add(_modOptInfo, 0, 1);
+            right.Controls.Add(_modOptOn, 0, 2);
 
             _modOptFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
             _modOptFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
             _modOptScroll.Controls.Add(_modOptFields);
-            right.Controls.Add(_modOptScroll, 0, 2);
+            right.Controls.Add(_modOptScroll, 0, 3);
 
             var footer = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(0, 6, 0, 0) };
             footer.Controls.Add(_modOptSave);
@@ -81,6 +85,7 @@ namespace ReleaseGate
 
             _modOptRefresh.Click += (s, e) => RefreshModOptions();
             _modOptList.SelectedIndexChanged += (s, e) => SelectModOptionIndex(_modOptList.SelectedIndex);
+            _modOptOn.CheckedChanged += (s, e) => ModToggled();
             _modOptSave.Click += (s, e) => SaveModOptions();
             _modOptRevert.Click += (s, e) => RevertModOptions();
             _modOptDefaults.Click += (s, e) => StageModDefaults();
@@ -91,7 +96,9 @@ namespace ReleaseGate
         {
             _modOptEdits.Clear();
             _modOptSelected = null;
+            _modOptMods.Clear();
             _modOptList.Items.Clear();
+            _modOptOn.Visible = false;
             ClearModOptionControls();
             _modOptSave.Enabled = _modOptRevert.Enabled = _modOptDefaults.Enabled = _modOptResetAll.Enabled = false;
 
@@ -110,34 +117,65 @@ namespace ReleaseGate
                 profilesDir = Path.Combine(modsDir, "ModOptions", "profiles");
 
             _modOptManifests = ModOptionsDiscovery.ScanMods(modsDir, Directory.Exists(profilesDir) ? profilesDir : null);
-            if (_modOptManifests.Count == 0)
+            _modOptMods = ModStates.List(modsDir, _modOptManifests);
+            if (_modOptMods.Count == 0)
             {
-                _modOptHeader.Text = "No configurable mods found";
+                _modOptHeader.Text = "No mods found";
                 Show(_modOptInfo, "Looked in " + modsDir + ".", SystemColors.GrayText);
                 Show(_modOptStatus, "", SystemColors.ControlText);
                 return;
             }
 
-            for (int i = 0; i < _modOptManifests.Count; i++)
-                _modOptList.Items.Add(_modOptManifests[i].ModName + " (" + _modOptManifests[i].Options.Count + ")");
-            _modOptResetAll.Enabled = true;
+            _modOptList.Items.AddRange(_modOptMods.Select(m => (object)m.Title).ToArray());
+            _modOptResetAll.Enabled = _modOptManifests.Count > 0;
 
             _modOptList.SelectedIndex = 0;
         }
 
         void SelectModOptionIndex(int index)
         {
-            if (index < 0 || index >= _modOptManifests.Count) return;
-            _modOptSelected = _modOptManifests[index];
+            if (_modOptFilling || index < 0 || index >= _modOptMods.Count) return;
+            ModEntry mod = _modOptMods[index];
+            _modOptSelected = mod.Options;
             _modOptEdits.Clear();
+            _modOptHeader.Text = mod.Name;
+            _modOptFilling = true;
+            _modOptOn.Checked = mod.Enabled;
+            _modOptOn.Visible = mod.HasModJson;
+            _modOptFilling = false;
+            _modOptSave.Enabled = _modOptRevert.Enabled = false;
+            _modOptDefaults.Enabled = _modOptSelected != null;
+            Show(_modOptStatus, "", SystemColors.ControlText);
+            if (_modOptSelected == null)
+            {
+                Show(_modOptInfo, (string.IsNullOrWhiteSpace(mod.Description) ? "" : mod.Description + "  |  ") + "No settings to change here.", SystemColors.GrayText);
+                RebuildModOptionFields();
+                return;
+            }
             ModOptionsStore.LoadValues(_modOptSelected);
-            _modOptHeader.Text = _modOptSelected.ModName;
             string desc = string.IsNullOrWhiteSpace(_modOptSelected.Description) ? _modOptSelected.ModId : _modOptSelected.Description;
             Show(_modOptInfo, desc + "  |  " + _modOptSelected.SettingsFile + " (" + _modOptSelected.SourceKind + ")", SystemColors.GrayText);
             RebuildModOptionFields();
-            _modOptSave.Enabled = _modOptRevert.Enabled = false;
-            _modOptDefaults.Enabled = true;
-            Show(_modOptStatus, "", SystemColors.ControlText);
+        }
+
+        /// <summary>Turns the selected mod on or off at once; unsaved settings stay as they are.</summary>
+        void ModToggled()
+        {
+            int i = _modOptList.SelectedIndex;
+            if (_modOptFilling || i < 0) return;
+            ModEntry mod = _modOptMods[i];
+            string dest = CurrentInstall();
+            try
+            {
+                if (Launcher.GameRunning(dest)) Show(_modOptStatus, "Close the game first.", Bad);
+                else Show(_modOptStatus, ModStates.Set(mod, _modOptOn.Checked, _modOptMods), Good);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, "Couldn't change " + mod.Name + ": " + e.Message, Bad); }
+            _modOptFilling = true;
+            _modOptOn.Checked = mod.Enabled;
+            _modOptList.Items[i] = mod.Title;
+            _modOptList.SelectedIndex = i;
+            _modOptFilling = false;
         }
 
         void ClearModOptionControls()

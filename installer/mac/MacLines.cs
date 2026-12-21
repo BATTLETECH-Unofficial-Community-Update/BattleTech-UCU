@@ -20,7 +20,7 @@ namespace ReleaseGate
     {
         readonly TextBlock _homeOther = Note(), _settingsWhere = Note();
         readonly StackPanel _removePanel = new StackPanel { Spacing = 2 };
-        Control _packsLinker, _packsNote;
+        Control _packsLinker, _packsAdd, _packsNote;
         string _home;           // the install this launcher sits in, or was opened on, of either line
 
         Control BuildRemove(Button uninstall)
@@ -71,7 +71,7 @@ namespace ReleaseGate
             string two = Gate.U7 ? LeftoverTwo(CurrentInstall()) : (Lines.ExistingTwo(CurrentInstall()) ? CurrentInstall() : KnownInstall(Lines.Two));
 #if !UCU_LINUX
             _mods.Content = Gate.U7 ? "Mod support: install UCU's ModTek and load mods from BattleTech.app/Contents/Resources/Mods" : "Mod support: load ModTek mods from BattleTech.app/Contents/Resources/Mods";
-            _packsLinker.IsVisible = Gate.U7;
+            _packsLinker.IsVisible = _packsAdd.IsVisible = Gate.U7;
             _packsNote.IsVisible = !Gate.U7;
 #endif
             _removePanel.IsVisible = two != null;

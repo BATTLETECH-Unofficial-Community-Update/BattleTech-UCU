@@ -93,7 +93,9 @@ $null = Zip "$src\A-2.zip" @{ 'ModA/mod.json' = '{"Name":"ModA","Version":"2"}' 
 $shaMT2 = Zip "$src\ModTek-2.zip" @{ 'Mods/ModTek/lib/ModTek.dll' = 'mt2'; 'Mods/ModTek/LICENSE' = 'LGPL' }
 $script:modtek = @{ version = '9.9.2'; asset = 'ModTek-2.zip'; sha256 = $shaMT2; source = 'https://github.com/BattletechModders/ModTek/tree/v9.9.2' }
 Index $src @((Mod 'A' '2.0' 'A-2.zip' ('0' * 64) 'ModA'), (Mod 'B' '2.0' 'B-2.zip' $shaB2 'ModB'))
+Set-Content "$(Store $d)\ModB\modstate.json" '{"Enabled":false}' -NoNewline
 Run $d $src @()
+Check 'update: a mod the player turned off stays off' ((Get-Content "$(Store $d)\ModB\modstate.json" -Raw) -eq '{"Enabled":false}')
 Check 'update: B at 2.0' ((Get-Content "$(Store $d)\ModB\mod.json" -Raw) -match '"Version":"2"' -and -not (Test-Path "$(Store $d)\ModB\sub"))
 Check 'bad SHA-256: refused, exit 1, A 1.0 kept' ($code -eq 1 -and $out -match 'SHA-256' -and (Get-Content "$(Store $d)\ModA\ModA.dll" -Raw) -match 'a1')
 Check 'bad SHA-256: record keeps A 1.0' (@(Rows $d | Where-Object { $_ -match "^A`t1\.0`t$shaA1`tModA`tA Name$" }).Count -eq 1)

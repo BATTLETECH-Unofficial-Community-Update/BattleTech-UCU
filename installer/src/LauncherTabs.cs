@@ -41,9 +41,10 @@ namespace ReleaseGate
         readonly Label _modsNote = Note("ModsNote");
         // Official mods for the installed copy: the install steps' chooser (ChooseOfficial), which applies an OK at once.
         readonly Button _modsOfficial = new UcuButton { Name = "ModsOfficialMods", Text = "Official mods..." };
-        readonly Label _modsOfficialNote = new Label { Name = "ModsOfficialModsNote", AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(6, 9, 3, 3) };
+        readonly Label _modsOfficialNote = new Label { Name = "ModsOfficialModsNote", AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(6, 9, 3, 3) };
         readonly Label _modsOfficialState = Note("ModsOfficialState");
-        readonly CheckBox _combatSaves = new CheckBox { Name = "CombatSaves", Text = "EXPERIMENTAL: Enable in-mission saves. Modpacks disable this for a good reason! We try to take away the reason with some on-the-fly changes to many mods. Make sure you still save before and after missions as this feature is a priority but it is still new! These saves can only be loaded by UCU with this option enabled.", AutoSize = true, MaximumSize = new Size(480, 0), Margin = new Padding(3, 4, 3, 2) };
+        readonly CheckBox _combatSaves = new CheckBox { Name = "CombatSaves", Text = "EXPERIMENTAL: Enable in-mission saves", AutoSize = true, Margin = new Padding(3, 4, 3, 2) };
+        readonly Label _combatSavesAbout = new Label { Name = "CombatSavesAbout", Dock = DockStyle.Fill, Text = "Modpacks disable this for a good reason! We try to take away the reason with some on-the-fly changes to many mods. Make sure you still save before and after missions as this feature is a priority but it is still new! These saves can only be loaded by UCU with this option enabled.", AutoSize = true, Margin = new Padding(20, 0, 3, 8) };
         readonly Label _combatSavesNote = Note("CombatSavesNote");
 
         // Settings
@@ -342,17 +343,28 @@ namespace ReleaseGate
 
         void BuildMods()
         {
-            TableLayoutPanel t = Page(_modsTab);
+            // Two columns, so that adding a pack needs no scrolling.
+            TableLayoutPanel page = Page(_modsTab), t = Half(new Padding(0, 0, 12, 0)), right = Half(new Padding(12, 0, 0, 0));
+            foreach (ColumnStyle c in page.ColumnStyles) { c.SizeType = SizeType.Percent; c.Width = 50; }
+            page.Controls.Add(t);
+            page.Controls.Add(right);
             Span(t, Heading("Mod support"));
             Span(t, _modsOn);
             Span(t, _modsNote);
             Span(t, Heading("Official mods"));
-            Span(t, Row(_modsOfficial, _modsOfficialNote));
+            var official = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 2, 0, 6) };
+            official.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            official.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            official.Controls.Add(_modsOfficial);
+            official.Controls.Add(_modsOfficialNote);
+            Span(t, official);
             Span(t, _modsOfficialState);
-            BuildPacks(t);
-            Span(t, Heading("In-mission saves"));
-            Span(t, _combatSaves);
-            Span(t, _combatSavesNote);
+            Show(_modsOfficialState, "", Good);
+            BuildPacks(t, right);
+            Span(right, Heading("In-mission saves"));
+            Span(right, _combatSaves);
+            Span(right, _combatSavesAbout);
+            Span(right, _combatSavesNote);
 
             _modsOn.CheckedChanged += (s, e) => ModsToggled();
             // The step 2 button and note are the chooser's own; this pair mirrors them.
@@ -360,6 +372,14 @@ namespace ReleaseGate
             _official.EnabledChanged += (s, e) => _modsOfficial.Enabled = _official.Enabled;
             _officialNote.TextChanged += (s, e) => _modsOfficialNote.Text = _officialNote.Text;
             _combatSaves.CheckedChanged += (s, e) => CombatSavesToggled();
+        }
+
+        static TableLayoutPanel Half(Padding margin)
+        {
+            var t = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = margin };
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            return t;
         }
 
         void RefreshMods()

@@ -10,7 +10,8 @@ namespace ReleaseGate
 {
     sealed class ModEntry
     {
-        public string Name, Folder, Description;
+        public string Name, Id, Folder, Description;    // Id is mod.json's name, which Mod Options may show another way
+        public string Dll;                      // its own code, or null
         public bool HasModJson;                 // ModTek loads it, so it can be turned off
         public bool Enabled = true;
         public bool Linked;                     // its folder is the mod pack's own
@@ -32,9 +33,15 @@ namespace ReleaseGate
             foreach (ModOptionsManifest o in options)
             {
                 ModEntry m = found.FirstOrDefault(x => string.Equals(x.Folder, o.ModFolder, StringComparison.OrdinalIgnoreCase));
-                if (m == null) found.Add(m = new ModEntry { Folder = o.ModFolder });
+                if (m == null) found.Add(m = new ModEntry { Folder = o.ModFolder, Id = o.ModId });
                 m.Name = o.ModName;
                 m.Description = o.Description;
+                m.Options = o;
+            }
+            foreach (ModEntry m in found)
+            {
+                ModOptionsManifest o = ModLogging.Add(m.Options, m.Folder, mods);
+                if (o != null && m.Options == null) options.Add(o);
                 m.Options = o;
             }
             return found.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList();
@@ -48,7 +55,7 @@ namespace ReleaseGate
             foreach (string d in subs)
             {
                 string name = Path.GetFileName(d);
-                if (name.StartsWith(".") || depth == 0 && name.Equals("ModTek", StringComparison.OrdinalIgnoreCase)) continue;
+                if (name.StartsWith(".") || depth == 0 && (name.Equals("ModTek", StringComparison.OrdinalIgnoreCase) || name == ModLogLevels.Folder)) continue;
                 bool shared = linked || (File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0;
                 if (File.Exists(Path.Combine(d, "mod.json")))
                 {
@@ -57,7 +64,7 @@ namespace ReleaseGate
                     JsonObject state = ModOptionsDiscovery.TryParseJsonFile(Path.Combine(d, StateFile));
                     found.Add(new ModEntry
                     {
-                        Name = j.GetString("Name") ?? name, Folder = d, Description = j.GetString("Description"), HasModJson = true, Linked = shared,
+                        Name = j.GetString("Name") ?? name, Id = j.GetString("Name") ?? name, Dll = j.GetString("DLL") == null ? null : Path.Combine(d, j.GetString("DLL")), Folder = d, Description = j.GetString("Description"), HasModJson = true, Linked = shared,
                         Enabled = (state ?? j).GetBool("Enabled", true),
                         DependsOn = (j.GetArray("DependsOn") ?? new List<object>()).OfType<string>().ToList(),
                     });
@@ -75,22 +82,19 @@ namespace ReleaseGate
             if (mod.Linked) text += " It is linked from the mod pack, so the same goes for the pack's own install.";
             if (on)
             {
-                List<string> off = all.Where(m => !m.Enabled && mod.DependsOn.Contains(IdOf(m), StringComparer.OrdinalIgnoreCase)).Select(m => m.Name).ToList();
+                List<string> off = all.Where(m => !m.Enabled && mod.DependsOn.Contains(m.Id, StringComparer.OrdinalIgnoreCase)).Select(m => m.Name).ToList();
                 return off.Count == 0 ? text : text + " It needs these mods, which are off: " + string.Join(", ", off) + ".";
             }
             // Whatever needs it, and whatever needs those.
-            var gone = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { IdOf(mod) };
+            var gone = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { mod.Id };
             var lost = new List<string>();
             for (bool more = true; more;)
             {
                 more = false;
                 foreach (ModEntry m in all)
-                    if (m.Enabled && !gone.Contains(IdOf(m)) && m.DependsOn.Any(gone.Contains)) { gone.Add(IdOf(m)); lost.Add(m.Name); more = true; }
+                    if (m.Enabled && !gone.Contains(m.Id) && m.DependsOn.Any(gone.Contains)) { gone.Add(m.Id); lost.Add(m.Name); more = true; }
             }
             return lost.Count == 0 ? text : text + " These mods need it and won't load either: " + string.Join(", ", lost) + ".";
         }
-
-        // Mod Options may show a mod under another name than the one ModTek and DependsOn use.
-        static string IdOf(ModEntry m) { return m.Options != null ? m.Options.ModId : m.Name; }
     }
 }

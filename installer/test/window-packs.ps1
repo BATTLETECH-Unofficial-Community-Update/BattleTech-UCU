@@ -107,21 +107,42 @@ Shot 'home-beta-in-use'
 
 # Mod Options: Beta's linked mod turned off and on. NeedsB depends on it; Off is an official mod with no settings.
 [IO.Directory]::CreateDirectory("$Install\Mods\NeedsB") | Out-Null; [IO.File]::WriteAllText("$Install\Mods\NeedsB\mod.json", '{ "Name": "NeedsB", "DependsOn": ["ModB"] }')
-[IO.File]::WriteAllText("$Beta\Mods\ModB\mod.json", '{ "Name": "ModB", "Settings": { "speed": 3 } }')
+[IO.File]::WriteAllText("$Beta\Mods\ModB\mod.json", '{ "Name": "ModB", "DLL": "ModB.dll", "Settings": { "speed": 3, "dialogSpeed": 1, "Fixes": { "CombatLog": true }, "Debug": { "showHits": false }, "LogLevel": "Info" } }')
+# ModB's own code logs as ModB.Core, which the last game log names; the game's own DLL names UI, which ModB's holds too.
+Add-Type -OutputAssembly "$Beta\Mods\ModB\ModB.dll" -OutputType Library -TypeDefinition 'namespace HBS.Logging { public class L { public string[] N = { "ModB.Core", "UI", "Other text" }; } }'
+[IO.File]::WriteAllBytes("$Install\Managed\Assembly-CSharp.dll", [byte[]](1, 5, 85, 0, 73, 0, 0))
+New-Item -ItemType Directory -Force "$Install\Mods\.modtek" | Out-Null
+[IO.File]::WriteAllText("$Install\Mods\.modtek\battletech_log.txt", "17:25:30.2949 [ThreadId=2] ModB.Core [LOG] hello`n17:25:30.2950 [ThreadId=2] UI [ERROR] x`n17:25:30.2951 Elsewhere [LOG] y`n")
 Tab 2
 $rows = Kids | Where-Object { [Win]::Class($_) -like '*LISTBOX*' } | Select-Object -First 1
 function Rows { 0..([Combo]::Rows($rows) - 1) | ForEach-Object { [Combo]::Row($rows, $_) } }
-Check "mod options: every mod is listed, with settings or without ($((Rows) -join ', '))" ((Rows) -contains 'ModB (1)' -and (Rows) -contains 'NeedsB' -and (Rows) -notcontains 'ModTek')
-$i = [array]::IndexOf(@(Rows), 'ModB (1)'); [Combo]::Pick($rows, $i); Start-Sleep -Milliseconds 500
-$state = "$Beta\Mods\ModB\modstate.json"; [Win]::Click((Button 'Load this mod')); Start-Sleep -Milliseconds 700
-Check 'mod options: ModB is off, by ModTek''s own file, and still installed' ((Get-Content $state -Raw) -eq '{"Enabled":false}' -and (Test-Path "$Beta\Mods\ModB\mod.json") -and (Rows) -contains 'ModB (off)')
+Check "mod options: every mod is listed, with settings or without ($((Rows) -join ', '))" ((Rows) -contains 'ModB (5)' -and (Rows) -contains 'NeedsB' -and (Rows) -notcontains 'ModTek')
+$i = [array]::IndexOf(@(Rows), 'ModB (5)'); [Combo]::Pick($rows, $i); Start-Sleep -Milliseconds 500
+$state = "$Beta\Mods\ModB\modstate.json"; [Win]::Click((Button 'Load this mod')); $null = WaitFor { (Rows) -contains 'ModB (off)' } 10
+Check 'mod options: ModB is off, by ModTek''s own file, and still installed' ((Test-Path $state) -and (Get-Content $state -Raw) -eq '{"Enabled":false}' -and (Test-Path "$Beta\Mods\ModB\mod.json") -and (Rows) -contains 'ModB (off)')
 Check 'mod options: says that the pack''s own install shares it and that NeedsB won''t load' ((Texts) -match "same goes for the pack's own install" -and (Texts) -match "won't load either: NeedsB")
 Shot 'mod-options-off'
 Tab 0; Tab 2; [Combo]::Pick($rows, $i); Start-Sleep -Milliseconds 500
 Check 'mod options: still off when the tab is opened again' ((Rows) -contains 'ModB (off)')
 [Win]::Click((Button 'Load this mod')); Start-Sleep -Milliseconds 700
-Check 'mod options: on again' ((Get-Content $state -Raw) -eq '{"Enabled":true}' -and (Rows) -contains 'ModB (1)')
-Remove-Item "$Install\Mods\NeedsB" -Recurse; Remove-Item $state; Tab 0
+Check 'mod options: on again' ((Get-Content $state -Raw) -eq '{"Enabled":true}' -and (Rows) -contains 'ModB (5)')
+Check 'logging: its own section, last, with the hidden and nested switches' ((Texts) -match '(?s)Speed.*Combat Log.*Logging and debugging.*Debug: Show Hits.*Log Level')
+Shot 'mod-options-logging'
+$tick = Kids | Where-Object { [Win]::Class($_) -like '*BUTTON*' -and [Win]::Text($_) -eq '' } | Select-Object -Last 1; [Win]::Click($tick); Start-Sleep -Milliseconds 300
+[Win]::Click((Button 'Save')); Start-Sleep -Milliseconds 500
+Check 'logging: turned on in the mod''s own settings, the rest as it was' ((Get-Content "$Beta\Mods\ModB\mod.json" -Raw) -match '"showHits":\s*true' -and (Get-Content "$Beta\Mods\ModB\mod.json" -Raw) -match '"speed":\s*3')
+[Win]::Click((Button 'Reset logging')); Start-Sleep -Milliseconds 500
+Check 'logging: Reset logging turns it off again' ((Get-Content "$Beta\Mods\ModB\mod.json" -Raw) -match '"showHits":\s*false' -and (Texts) -match 'Reset 1 logging')
+$level = Kids | Where-Object { [Win]::Class($_) -like '*COMBOBOX*' } | Select-Object -First 1; $lv = "$Install\Mods\UcuLogLevels"
+[Combo]::Choose($level, 1); $null = WaitFor { Test-Path "$lv\mod.json" } 10; Start-Sleep -Milliseconds 300
+Check "log level: chosen for the name ModB logs under, and only that ($((Get-Content "$lv\levels.json" -Raw) -replace '\s+', ' '))" ((Get-Content "$lv\levels.json" -Raw) -match '"k":\s*"ModB.Core"' -and (Get-Content "$lv\levels.json" -Raw) -notmatch '"UI"|Elsewhere' -and (Get-Content "$lv\mod.json" -Raw) -match '"Hidden":\s*true')
+Shot 'mod-options-level'
+Tab 0; [Combo]::Choose((Choice), 1); $a = Play $false; Check 'log level: Play on another pack puts it aside with Beta' ($a -and (Linked).source -eq $Alpha -and -not (Test-Path $lv))
+[Combo]::Choose((Choice), 2); $a = Play $false; Check 'log level: and it comes back with Beta' ($a -and (Test-Path "$lv\levels.json"))
+Tab 2; [Combo]::Pick($rows, [array]::IndexOf(@(Rows), 'ModB (5)')); Start-Sleep -Milliseconds 500
+Check 'log level: remembered, and not a mod on the list' ([Combo]::Selected((Kids | Where-Object { [Win]::Class($_) -like '*COMBOBOX*' } | Select-Object -First 1)) -eq 1 -and (Rows) -notcontains 'UcuLogLevels')
+[Win]::Click((Button 'Reset logging')); $null = WaitFor { -not (Test-Path $lv) } 10; Check 'log level: Reset logging removes it' (-not (Test-Path $lv))
+Remove-Item "$Beta\Mods\ModB\ModB.dll"; Remove-Item "$Install\Mods\NeedsB" -Recurse -ErrorAction SilentlyContinue; Remove-Item $state; Tab 0
 
 # None again, by the choice beside Play.
 [Combo]::Choose((Choice), 0)

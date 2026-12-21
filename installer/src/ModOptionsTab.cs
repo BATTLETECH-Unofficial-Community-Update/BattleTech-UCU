@@ -19,7 +19,10 @@ namespace ReleaseGate
         readonly Button _modOptRefresh = new UcuButton(UcuButton.Look.Compact) { Name = "ModOptionsRefresh", Text = "Refresh" };
         readonly Label _modOptHeader = new Label { Name = "ModOptionsHeader", AutoSize = true, Font = ModOptSectionFont, Margin = new Padding(3, 2, 3, 4) };
         readonly Label _modOptInfo = Note("ModOptionsInfo");
-        readonly CheckBox _modOptOn = new CheckBox { Name = "ModOptionsEnabled", Text = "Load this mod", AutoSize = true, Visible = false, Margin = new Padding(3, 0, 3, 4) };
+        readonly CheckBox _modOptOn = new CheckBox { Name = "ModOptionsEnabled", Text = "Load this mod", AutoSize = true, Visible = false, Margin = new Padding(3, 4, 3, 4) };
+        readonly ComboBox _modOptLevel = new ComboBox { Name = "ModOptionsLogLevel", AccessibleName = "Log level", DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
+        readonly Label _modOptLevelCaption = new Label { Text = "Log level", AutoSize = true, Margin = new Padding(20, 5, 3, 3) };
+        List<string> _modOptLoggers = new List<string>();      // the names the selected mod logs under
         readonly Panel _modOptScroll = new Panel { Name = "ModOptionsScroll", Dock = DockStyle.Fill, AutoScroll = true, BorderStyle = BorderStyle.FixedSingle, BackColor = Color.White };
         readonly TableLayoutPanel _modOptFields = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(8) };
         readonly Button _modOptSave = new UcuButton(UcuButton.Look.Primary) { Name = "ModOptionsSave", Text = "Save", Enabled = false };
@@ -28,6 +31,7 @@ namespace ReleaseGate
         // took of the mod's settings before anything was saved (ModOptionsDefaults).
         readonly Button _modOptDefaults = new UcuButton { Name = "ModOptionsDefaults", Text = "Mod defaults", Enabled = false };
         readonly Button _modOptResetAll = new UcuButton(UcuButton.Look.Compact) { Name = "ModOptionsResetAll", Text = "Reset all mods", Enabled = false };
+        readonly Button _modOptResetLog = new UcuButton(UcuButton.Look.Compact) { Name = "ModOptionsResetLogging", Text = "Reset logging", Enabled = false };
         readonly Label _modOptStatus = Note("ModOptionsStatus");
         readonly ToolTip _modOptTip = new ToolTip();
 
@@ -40,7 +44,7 @@ namespace ReleaseGate
         void BuildModOptions()
         {
             var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(12) };
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 210));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 230));
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -55,15 +59,15 @@ namespace ReleaseGate
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.Controls.Add(leftTop, 0, 0);
             left.Controls.Add(_modOptList, 0, 1);
-            _modOptResetAll.Margin = new Padding(0, 6, 0, 0);
-            left.Controls.Add(_modOptResetAll, 0, 2);
+            left.Controls.Add(Row(_modOptResetAll, _modOptResetLog), 0, 2);
 
             var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
             for (int i = 0; i < 3; i++) right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             right.Controls.Add(_modOptHeader, 0, 0);
             right.Controls.Add(_modOptInfo, 0, 1);
-            right.Controls.Add(_modOptOn, 0, 2);
+            _modOptLevel.Items.AddRange(ModLogLevels.Labels);
+            right.Controls.Add(Row(_modOptOn, _modOptLevelCaption, _modOptLevel), 0, 2);
 
             _modOptFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
             _modOptFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
@@ -86,9 +90,11 @@ namespace ReleaseGate
             _modOptRefresh.Click += (s, e) => RefreshModOptions();
             _modOptList.SelectedIndexChanged += (s, e) => SelectModOptionIndex(_modOptList.SelectedIndex);
             _modOptOn.CheckedChanged += (s, e) => ModToggled();
+            _modOptLevel.SelectedIndexChanged += (s, e) => LevelChosen();
             _modOptSave.Click += (s, e) => SaveModOptions();
             _modOptRevert.Click += (s, e) => RevertModOptions();
             _modOptDefaults.Click += (s, e) => StageModDefaults();
+            _modOptResetLog.Click += (s, e) => ResetLogging();
             _modOptResetAll.Click += (s, e) => ResetAllModOptions();
         }
 
@@ -98,9 +104,9 @@ namespace ReleaseGate
             _modOptSelected = null;
             _modOptMods.Clear();
             _modOptList.Items.Clear();
-            _modOptOn.Visible = false;
+            _modOptOn.Visible = _modOptLevel.Visible = _modOptLevelCaption.Visible = false;
             ClearModOptionControls();
-            _modOptSave.Enabled = _modOptRevert.Enabled = _modOptDefaults.Enabled = _modOptResetAll.Enabled = false;
+            _modOptSave.Enabled = _modOptRevert.Enabled = _modOptDefaults.Enabled = _modOptResetAll.Enabled = _modOptResetLog.Enabled = false;
 
             string dest = CurrentInstall();
             if (string.IsNullOrEmpty(dest) || !Directory.Exists(dest))
@@ -128,6 +134,7 @@ namespace ReleaseGate
 
             _modOptList.Items.AddRange(_modOptMods.Select(m => (object)m.Title).ToArray());
             _modOptResetAll.Enabled = _modOptManifests.Count > 0;
+            _modOptResetLog.Enabled = true;
 
             _modOptList.SelectedIndex = 0;
         }
@@ -142,10 +149,17 @@ namespace ReleaseGate
             _modOptFilling = true;
             _modOptOn.Checked = mod.Enabled;
             _modOptOn.Visible = mod.HasModJson;
-            _modOptFilling = false;
             _modOptSave.Enabled = _modOptRevert.Enabled = false;
             _modOptDefaults.Enabled = _modOptSelected != null;
             Show(_modOptStatus, "", SystemColors.ControlText);
+            try
+            {
+                _modOptLoggers = Gate.U7 ? ModLogLevels.Loggers(mod, CurrentInstall()) : new List<string>();
+                _modOptLevel.SelectedIndex = ModLogLevels.Get(mod, OfficialMods.ModsDir(CurrentInstall()));
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { _modOptLoggers = new List<string>(); Show(_modOptStatus, "This mod's logging couldn't be read: " + e.Message, Bad); }
+            _modOptLevel.Visible = _modOptLevelCaption.Visible = _modOptLoggers.Count > 0;
+            _modOptFilling = false;
             if (_modOptSelected == null)
             {
                 Show(_modOptInfo, (string.IsNullOrWhiteSpace(mod.Description) ? "" : mod.Description + "  |  ") + "No settings to change here.", SystemColors.GrayText);
@@ -213,6 +227,7 @@ namespace ReleaseGate
                     };
                     _modOptFields.Controls.Add(secLbl);
                     _modOptFields.SetColumnSpan(secLbl, 2);
+                    if (section == ModLogging.Section) Span(_modOptFields, new Label { Text = ModLogging.Note, AutoSize = true, Dock = DockStyle.Fill, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 0, 3, 4) });
                 }
 
                 var lbl = new Label { Text = opt.Label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 6, 4) };
@@ -315,6 +330,38 @@ namespace ReleaseGate
             _modOptSave.Enabled = _modOptRevert.Enabled = _modOptEdits.Count > 0;
             Show(_modOptStatus, defaults.Count == 0 ? "Already at this mod's defaults."
                 : "Set " + defaults.Count + " option(s) to their defaults. Save keeps them; Revert undoes.", SystemColors.ControlText);
+        }
+
+        /// <summary>Sets the selected mod's level in the game's own log, at once.</summary>
+        void LevelChosen()
+        {
+            int i = _modOptList.SelectedIndex;
+            if (_modOptFilling || i < 0) return;
+            string dest = CurrentInstall(), mods = OfficialMods.ModsDir(dest);
+            ModEntry mod = _modOptMods[i];
+            try
+            {
+                if (Launcher.GameRunning(dest)) Show(_modOptStatus, "Close the game first.", Bad);
+                else Show(_modOptStatus, ModLogLevels.Set(mod, _modOptLevel.SelectedIndex, _modOptLoggers, mods), Good);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, "Couldn't change the log level: " + e.Message, Bad); }
+            _modOptFilling = true;
+            _modOptLevel.SelectedIndex = ModLogLevels.Get(mod, mods);
+            _modOptFilling = false;
+        }
+
+        /// <summary>Puts every mod's logging back at once; nothing else changes.</summary>
+        void ResetLogging()
+        {
+            if (Launcher.GameRunning(CurrentInstall())) { Show(_modOptStatus, "Close the game first.", Bad); return; }
+            try
+            {
+                int n = ModLogging.Reset(_modOptManifests) + ModLogLevels.Reset(OfficialMods.ModsDir(CurrentInstall()));
+                int i = _modOptList.SelectedIndex;
+                if (i >= 0) SelectModOptionIndex(i);
+                Show(_modOptStatus, n == 0 ? "Every mod's logging is already at its default." : "Reset " + n + " logging setting(s) to their defaults.", Good);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, "Couldn't reset logging: " + e.Message, Bad); }
         }
 
         /// <summary>Saves every mod's defaults, after asking. Not while the game runs: it reads the files only at start.</summary>

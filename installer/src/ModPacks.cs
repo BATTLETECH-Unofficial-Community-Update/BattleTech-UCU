@@ -338,7 +338,7 @@ namespace ReleaseGate
             string mods = Linked(s, dest) == pack ? OfficialMods.ModsDir(dest) : Path.Combine(Dir(dest, pack.Id), "Mods");
             if (pack.Copy || !Directory.Exists(mods)) return new List<string>();
             Func<string, bool> owned = Owned(dest);
-            return Directory.GetDirectories(mods).Where(d => !Uninstaller.IsLink(d) && !owned(d) && Path.GetFileName(d) != Cache && Path.GetFileName(d) != Port).Select(Path.GetFileName).ToList();
+            return Directory.GetDirectories(mods).Where(d => !Uninstaller.IsLink(d) && !owned(d) && !new[] { Cache, Port, ModLogLevels.Folder }.Contains(Path.GetFileName(d))).Select(Path.GetFileName).ToList();
         }
 
         // A link is moved as a link. Elsewhere than on Windows .NET can't rename one whose target is a folder or gone, so it is made again.
@@ -398,7 +398,7 @@ namespace ReleaseGate
                 foreach (string e in Directory.GetFileSystemEntries(mods))
                 {
                     string name = Path.GetFileName(e);
-                    if (name == Cache || link != null && name != Port && !owned(e)) Shift(e, Path.Combine(to, "Mods", name));
+                    if (name == Cache || name == ModLogLevels.Folder || link != null && name != Port && !owned(e)) Shift(e, Path.Combine(to, "Mods", name));
                 }
             }
             Shift(Map(dest), Path.Combine(to, MapName));
@@ -456,7 +456,7 @@ namespace ReleaseGate
             string mods = OfficialMods.ModsDir(dest);
             if (linked || !Directory.Exists(mods)) return null;
             Func<string, bool> owned = Owned(dest);
-            string stranger = Directory.GetFileSystemEntries(mods).FirstOrDefault(e => !owned(e) && !new[] { Cache, Port }.Contains(Path.GetFileName(e))
+            string stranger = Directory.GetFileSystemEntries(mods).FirstOrDefault(e => !owned(e) && !new[] { Cache, Port, ModLogLevels.Folder }.Contains(Path.GetFileName(e))
                 && !(Path.GetFileName(e) == "ModTek" && File.Exists(Path.Combine(e, OfficialMods.ModTekMarker))));
             return stranger == null ? null : mods + " holds mods this launcher didn't put there, such as " + Path.GetFileName(stranger) + ". Move them aside and try again.";
         }
@@ -610,7 +610,7 @@ namespace ReleaseGate
             string mods = OfficialMods.ModsDir(dest), root = Root(dest);
             Func<string, bool> owned = Owned(dest);
             foreach (string d in Directory.GetDirectories(mods).OrderBy(d => d, StringComparer.Ordinal))
-                if (!owned(d) && File.Exists(Path.Combine(d, "mod.json"))) walk("mods/" + Path.GetFileName(d), new DirectoryInfo(d));
+                if (!owned(d) && Path.GetFileName(d) != ModLogLevels.Folder && File.Exists(Path.Combine(d, "mod.json"))) walk("mods/" + Path.GetFileName(d), new DirectoryInfo(d));
             var others = new List<string> { Path.Combine(dest, "ModSupport", "MechPainterPrep") };
             foreach (string data in new[] { "BattleTech_Data", "Data" })
                 foreach (string sub in new[] { "chassis", "mech", "hardpoints" }) others.Add(Path.Combine(root, data, "StreamingAssets", "data", sub));

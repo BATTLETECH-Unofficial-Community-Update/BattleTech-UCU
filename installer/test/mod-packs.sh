@@ -91,6 +91,8 @@ chk "unlink: UCU's own folders only ($(mods))" '[ $CODE = 0 ] && [ -z "$(mods)" 
 if [ -n "$SHOTS" ]; then
     mkdir -p "$W/shots"; run switch beta --dest "$D"; run switch alpha --dest "$D"
     printf 'CheckOnStart=0\n' >> "$SET/launcher.ini"
+    # The first mod on the Mod Options tab logs through the game (as its DLL's name, no log yet) and has a debug switch.
+    put "$M/MechPaint-x/mod.json" '{"Name":"MechPaint-x","DLL":"Px.dll","Settings":{"debugLog":false}}'; put "$M/MechPaint-x/Px.dll" 'x HBS.Logging x'
     Xvfb :78 -screen 0 1200x1000x24 >/dev/null 2>&1 & XV=$!; sleep 1
     DISPLAY=:78 "$UCU" launcher --dest "$D" >"$W/gui.txt" 2>&1 & G=$!
     for i in $(seq 40); do id=$(DISPLAY=:78 xdotool search --name 'UCU\) Launcher' 2>/dev/null | head -1); [ -n "$id" ] && break; sleep 0.5; done
@@ -102,6 +104,8 @@ if [ -n "$SHOTS" ]; then
     DISPLAY=:78 xdotool mousemove $((X + 270)) $((Y + 28)) click 1; sleep 2
     DISPLAY=:78 xdotool mousemove $((X + 318)) $((Y + 127)) click 1; sleep 1; DISPLAY=:78 import -window root "$W/shots/$KIND-options.png"
     chk "mod options: the first mod is turned off, by ModTek's own file, and still there" '[ "$(cat "$M/MechPaint-x/modstate.json")" = "{\"Enabled\":false}" ] && [ -f "$M/MechPaint-x/mod.json" ]'
+    DISPLAY=:78 xdotool mousemove $((X + 620)) $((Y + 127)) click 1; sleep 1; DISPLAY=:78 xdotool key Down Return; sleep 1; DISPLAY=:78 import -window root "$W/shots/$KIND-level.png"
+    chk "mod options: its log level is Debug, by the launcher's hidden mod" 'grep -q "\"k\": \"Px\"" "$M/UcuLogLevels/levels.json" && grep -q "\"v\": \"Debug\"" "$M/UcuLogLevels/levels.json"'
     OUT=$(cat "$W/gui.txt"); chk "the window opens and says nothing on standard error" '[ -n "$id" ] && ! grep -qiE "exception|unhandled" <<<"$OUT"'
     kill $G 2>/dev/null; kill $XV 2>/dev/null
 fi

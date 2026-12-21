@@ -1,6 +1,16 @@
 # Changelog
 
-The latest release is [3.1.8-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.8-2B).
+The latest release is [3.1.9-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.9-2B).
+
+## 3.1.9-2B (BTUCU 3.1.9 Beta 2)
+
+- [Official Mods] **Flashpoints widget on the starmap.** When flashpoints are on the map, a *Flashpoints* button appears beside the back button. It shows difficulty, name, employer, days until it expires and days of travel. Clicking a flashpoint in the list centers the map on its system and plots the route. It's in the official mod list and installed by default.
+- [Launcher] **Keep several mod packs and switch between them.** Add your packs on the *Mods* tab, then choose one, or none, under *Play with* on *Home*. Play links the chosen pack before the game starts. Each pack is set up once and keeps its own links, saves and Mech Painter files, and a pack you already linked is added to the list for you. On macOS and Linux, `ucu packs` and `ucu switch` do the same from the command line.
+- [Launcher] **Mod pack links are safer.** Play finishes a link that was interrupted instead of starting the game on half a pack. It also links a pack again when the pack's own version number changes.
+- [Launcher] **Mod pack authors can describe their pack and have an installer add it to the launcher.** See [Mod packs and the launcher](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/blob/main/installer/docs/mod-packs.md).
+- [Mod Support] **Aerospace fighters.** A mod can give a ship fighter bays, with a Fighters tab in the Mech Bay to ready, store and repair them. In battle, a mod can fly a unit off the map and back, and give fighters attack runs that are saved and stay in sync in co-op. Dormant in UCU unless activated by a mod.
+- [Mod Support] **A mod's own to-hit modifiers show in the shot tooltip.** They were already part of the hit chance, but the tooltip didn't list them. Dormant in UCU unless activated by a mod.
+- [UCU Bugfix] **Flying vehicles no longer climb each time you load a save made during a mission.** A VTOL rose 12 meters with every load.
 
 ## 3.1.8-2B (BTUCU 3.1.8 Beta 2)
 

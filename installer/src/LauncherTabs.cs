@@ -44,7 +44,7 @@ namespace ReleaseGate
         readonly Label _modsOfficialNote = new Label { Name = "ModsOfficialModsNote", AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(6, 9, 3, 3) };
         readonly Label _modsOfficialState = Note("ModsOfficialState");
         readonly CheckBox _combatSaves = new CheckBox { Name = "CombatSaves", Text = "EXPERIMENTAL: Enable in-mission saves", AutoSize = true, Margin = new Padding(3, 4, 3, 2) };
-        readonly Label _combatSavesAbout = new Label { Name = "CombatSavesAbout", Dock = DockStyle.Fill, Text = "Modpacks disable this for a good reason! We try to take away the reason with some on-the-fly changes to many mods. Make sure you still save before and after missions as this feature is a priority but it is still new! These saves can only be loaded by UCU with this option enabled.", AutoSize = true, Margin = new Padding(20, 0, 3, 8) };
+        readonly Label _combatSavesAbout = new Label { Name = "CombatSavesAbout", Dock = DockStyle.Fill, Text = Launcher.CombatSavesAbout, AutoSize = true, Margin = new Padding(20, 0, 3, 8) };
         readonly Label _combatSavesNote = Note("CombatSavesNote");
 
         // Settings

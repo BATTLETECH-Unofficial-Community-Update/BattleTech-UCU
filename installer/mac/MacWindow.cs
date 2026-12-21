@@ -90,7 +90,8 @@ namespace ReleaseGate
         readonly Button _modsOfficial = new Button { Content = "Official mods..." };
         readonly TextBlock _modsOfficialNote = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 460 };
         readonly TextBlock _modsOfficialState = Note();
-        readonly CheckBox _combatSaves = new CheckBox { Content = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 560, Text = "EXPERIMENTAL: Enable in-mission saves. Modpacks disable this for a good reason! We try to take away the reason with some on-the-fly changes to many mods. Make sure you still save before and after missions as this feature is a priority but it is still new! These saves can only be loaded by UCU with this option enabled." } };
+        readonly CheckBox _combatSaves = new CheckBox { Content = "EXPERIMENTAL: Enable in-mission saves" };
+        readonly TextBlock _combatSavesAbout = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(28, 0, 0, 6), Text = ReleaseGate.Launcher.CombatSavesAbout };
         readonly TextBlock _combatSavesNote = Note();
 
         // Settings
@@ -875,7 +876,7 @@ namespace ReleaseGate
             _modsOfficialState.IsVisible = false;
             // Two columns, so that adding a pack needs no scrolling.
             StackPanel left = Page(Heading("Mod support"), _modsOn, _modsNote, Heading("Official mods"), official, _modsOfficialState, Heading("Mod packs"), packs);
-            StackPanel right = Page(_packsAdd, Heading("In-mission saves"), _combatSaves, _combatSavesNote);
+            StackPanel right = Page(_packsAdd, Heading("In-mission saves"), _combatSaves, _combatSavesAbout, _combatSavesNote);
             Grid.SetColumn(right, 1);
             return new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Children = { left, right } };
         }

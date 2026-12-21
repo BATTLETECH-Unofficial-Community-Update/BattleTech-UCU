@@ -452,6 +452,9 @@ namespace ReleaseGate
             return Path.Combine(dest, "Mods", ".port", "bta-combat-saves.on");
         }
 
+        /// <summary>The text under the option, on every system (Sam, 2026-12-21).</summary>
+        public const string CombatSavesAbout = "Modpacks disable combat saves because the original save system was challenging for mods to support and many mods stopped doing so. UCU adds adapters to each of these mods to make combat saves safe again. We recommend enabling this option; even if you find a problem, your out-of-combat saves don't change so the risk is low!";
+
         public static bool CombatSavesEnabled(string dest)
         {
             return File.Exists(CombatSavesMarkerPath(dest));

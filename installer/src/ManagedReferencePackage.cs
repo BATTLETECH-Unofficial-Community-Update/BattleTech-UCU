@@ -28,7 +28,8 @@ namespace ReleaseGate
             foreach (string name in new[]
             {
                 "Assembly-CSharp.dll", "Assembly-CSharp-firstpass.dll", "Dapper.Unity.dll", "InControl.dll",
-                "Mono.Data.Sqlite.dll", "Newtonsoft.Json.dll", "Unity.TextMeshPro.dll", "UnityEngine.dll", "UnityEngine.UI.dll"
+                "Mono.Data.Sqlite.dll", "Newtonsoft.Json.dll", "Unity.TextMeshPro.dll", "UnityEngine.dll", "UnityEngine.UI.dll",
+                "DOTween.dll", "DOTweenPro.dll" // UCP-Aerospace's fighter screen uses DOTweenAnimation and HBSDOTweenButton
             })
             {
                 string path = Path.Combine(managed, name);

@@ -62,7 +62,7 @@ namespace ReleaseGate
         const string UpstreamModTek = "https://github.com/BattletechModders/ModTek/releases/download/";
         const string OrgReleases = "https://github.com/BATTLETECH-Unofficial-Community-Update/";
         const string Agent = "BattleTechUCU-Setup";
-        const long MaxZip = 64L << 20, MaxIndex = 1L << 20;
+        const long MaxZip = 512L << 20, MaxIndex = 1L << 20;
         static readonly Regex SafeName = new Regex(@"^[A-Za-z0-9][A-Za-z0-9 ._()+-]{0,79}$");
         static readonly Regex Hex64 = new Regex("^[0-9a-fA-F]{64}$");
 
@@ -701,7 +701,7 @@ namespace ReleaseGate
                 using (var resp = (HttpWebResponse)r.GetResponse())
                 using (Stream s = resp.GetResponseStream())
                 {
-                    if (resp.ContentLength > max) throw new IOException(host + " sent more than expected.");
+                    if (resp.ContentLength > max) throw new IOException("the download is larger than this launcher allows, " + (max >> 20) + " MB");
                     var ms = new MemoryStream();
                     var buf = new byte[81920];
                     int n;
@@ -709,7 +709,7 @@ namespace ReleaseGate
                     {
                         stop.ThrowIfCancellationRequested();
                         ms.Write(buf, 0, n);
-                        if (ms.Length > max) throw new IOException(host + " sent more than expected.");
+                        if (ms.Length > max) throw new IOException("the download is larger than this launcher allows, " + (max >> 20) + " MB");
                     }
                     return ms.ToArray();
                 }

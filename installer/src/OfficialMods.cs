@@ -258,6 +258,42 @@ namespace ReleaseGate
             return want;
         }
 
+        // ---- mods the player hasn't been told of (Sam, 2026-12-21: "prompt the user to review them") ----
+
+        /// <summary>
+        /// The listed mods this player hasn't been told of, which count as told from here on. With no record, or a damaged one, the whole
+        /// list is recorded and nothing is new. Ids stay on record when the list drops them, so a mod that returns isn't new. A record that
+        /// can't be saved gives nothing, or every start would ask again.
+        /// </summary>
+        public static List<OfficialMod> TakeNew(LauncherSettings s, List<OfficialMod> index)
+        {
+            var none = new List<OfficialMod>();
+            if (index == null || index.Count == 0) return none;
+            string[] saved = SplitIds(s.OfficialSeen) ?? new string[0];
+            var seen = new HashSet<string>(saved.Where(id => SafeName.IsMatch(id)), StringComparer.OrdinalIgnoreCase);
+            bool whole = seen.Count > 0 && saved.All(id => SafeName.IsMatch(id));
+            List<OfficialMod> fresh = index.Where(m => !seen.Contains(m.Id)).ToList();
+            if (whole && fresh.Count == 0) return none;
+            string before = s.OfficialSeen;
+            s.OfficialSeen = string.Join(",", seen.Concat(fresh.Select(m => m.Id)));
+            if (s.Save() != null)
+            {
+                s.OfficialSeen = before;
+                return none;
+            }
+            return whole ? fresh : none;
+        }
+
+        /// <summary>The question about new mods, for every launcher window.</summary>
+        public static string NewText(List<OfficialMod> fresh)
+        {
+            const int most = 8;
+            var b = new StringBuilder(fresh.Count == 1 ? "A new official mod is available:\n" : "New official mods are available:\n");
+            foreach (OfficialMod m in fresh.Take(most)) b.Append("\n    ").Append(m.Name).Append(m.Author.Length > 0 ? " by " + m.Author : "");
+            if (fresh.Count > most) b.Append("\n    and ").Append(fresh.Count - most).Append(" more");
+            return b.Append("\n\nReview the list to choose which ones you want. Updating UCU installs the ones ticked there.").ToString();
+        }
+
         /// <summary>
         /// The install or update's official mods. pending is the window's choice, applied as it is; null applies the saved choice
         /// (Preferred). save comes back with the choice to remember, or null when the list couldn't be read. The list is read once
@@ -289,6 +325,12 @@ namespace ReleaseGate
         /// or null when there was nothing to do. Never throws for a download or file problem: the line says what failed.
         /// </summary>
         public static string Apply(string dest, ICollection<string> wanted, List<OfficialMod> index, string ucuVersion, CancellationToken stop)
+        {
+            return Apply(dest, wanted, ref index, ucuVersion, stop);
+        }
+
+        /// <summary>The same; index comes back as the list that was read, or null when it wasn't.</summary>
+        public static string Apply(string dest, ICollection<string> wanted, ref List<OfficialMod> index, string ucuVersion, CancellationToken stop)
         {
             string line = ApplyMods(dest, wanted, ref index, ucuVersion, stop);
             string modtek = ApplyModTek(dest, index as OfficialModList, stop);

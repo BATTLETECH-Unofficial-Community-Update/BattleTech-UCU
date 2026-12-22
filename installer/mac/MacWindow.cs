@@ -82,6 +82,8 @@ namespace ReleaseGate
         readonly TextBlock _officialNote = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 460 };
         HashSet<string> _officialChosen;    // the dialog's last OK, or null: the install keeps its record
         List<OfficialMod> _officialIndex;
+        readonly HashSet<string> _officialNew = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // ids first seen in this run
+        bool _officialAsked;
 
         // Mods
         readonly CheckBox _modsOn = new CheckBox { Content = "Mod support: load ModTek mods from the install's Mods folder" };
@@ -430,7 +432,7 @@ namespace ReleaseGate
             Task.Run(() => Remote.Peek(Remote.DefaultSource)).ContinueWith(t =>
             {
                 _homeUpdate.IsEnabled = !_busy;
-                if (t.IsFaulted) { _latest = null; _latestProblem = "Couldn't read the newest release: " + t.Exception.GetBaseException().Message; }
+                if (t.IsFaulted) { _latest = null; _latestProblem = "Couldn't read the newest release: " + t.Exception.GetBaseException().Message; CheckOfficial(); }
                 else { _latest = t.Result; _latestProblem = null; CheckLauncher(); }
                 QueueHome();
                 RefreshInstallButtons();
@@ -439,15 +441,16 @@ namespace ReleaseGate
 
         void CheckLauncher()
         {
-            if (_newLauncher != null || !MacLauncher.InInstalledLauncher) return;   // only an install's launcher replaces itself; ucu and the setup app are downloaded
+            if (_newLauncher != null || !MacLauncher.InInstalledLauncher) { CheckOfficial(); return; }   // only an install's launcher replaces itself; ucu and the setup app are downloaded
             Task.Run(() => MacLauncher.Update(CancellationToken.None)).ContinueWith(async t =>
             {
-                if (t.IsFaulted) { Console.Error.WriteLine("Launcher update check failed: " + t.Exception.GetBaseException().Message); return; }
-                if (t.Result == null || _newLauncher != null) return;
+                if (t.IsFaulted) Console.Error.WriteLine("Launcher update check failed: " + t.Exception.GetBaseException().Message);
+                if (t.IsFaulted || t.Result == null || _newLauncher != null) { CheckOfficial(); return; }
                 _newLauncher = t.Result;
                 _homeLauncher.IsVisible = true;
                 if (_busy) return;
                 if (await Ask("A new version of this launcher is available.\n\nUpdate it and restart the launcher now?")) UpdateLauncher();
+                else CheckOfficial();
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
@@ -635,6 +638,39 @@ namespace ReleaseGate
             SaveSettings();
         }
 
+        /// <summary>
+        /// Reads the official list, after the update check, and asks once whether to review the mods that are new to the player, as the
+        /// Windows launcher does (../src/SetupForm.cs CheckOfficial). The question isn't modal, so Play works while it is open.
+        /// </summary>
+        void CheckOfficial()
+        {
+            Task.Run(() => (List<OfficialMod>)OfficialMods.ReadIndex(CancellationToken.None)).ContinueWith(t =>
+            {
+                if (t.IsFaulted || !IsVisible) return;
+                if (_settings.OfficialSeen != null && (_officialAsked || !_tabs.IsVisible || OwnedWindows.Count > 0 || _busy || CurrentInstall() is string dest && MacLauncher.GameRunning(dest))) return;
+                List<OfficialMod> index = t.Result, fresh = OfficialMods.TakeNew(_settings, index);
+                if (fresh.Count == 0) return;
+                _officialAsked = true;
+                foreach (OfficialMod m in fresh) _officialNew.Add(m.Id);
+                var w = new Window { Title = "New official mods", Width = 460, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+                var review = new Button { Content = "Review", Classes = { "accent" }, IsDefault = true };
+                var later = new Button { Content = "Not now", IsCancel = true };
+                review[!Button.IsEnabledProperty] = _official[!Button.IsEnabledProperty];     // off while an install runs
+                review.Click += async (s, e) =>
+                {
+                    w.Close();
+                    _officialIndex = index;
+                    _tabs.SelectedItem = _modsTab;
+                    await ChooseOfficial();
+                };
+                later.Click += (s, e) => w.Close();
+                StackPanel buttons = Row(review, later);
+                buttons.HorizontalAlignment = HorizontalAlignment.Right;
+                w.Content = Page(new TextBlock { Text = OfficialMods.NewText(fresh), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) }, buttons);
+                w.Show(this);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
         /// <summary>The Official mods dialog. On OK an existing install gets the choice at once (ucu official-mods); a new one at Install.</summary>
         async Task ChooseOfficial()
         {
@@ -683,9 +719,10 @@ namespace ReleaseGate
             root.Children.Add(scroll);
             w.Content = root;
             var want = new HashSet<string>(chosen, StringComparer.OrdinalIgnoreCase);
-            Action<string, string, string, bool> add = (id, title, description, enabled) =>
+            Action<string, string, string, bool, bool> add = (id, title, description, enabled, isNew) =>
             {
-                var box = new CheckBox { Tag = id, IsChecked = want.Contains(id), IsEnabled = enabled, Content = new TextBlock { Text = title, FontWeight = FontWeight.Bold } };
+                var box = new CheckBox { Tag = id, IsChecked = want.Contains(id), IsEnabled = enabled, Content = new TextBlock { Text = isNew ? "NEW: " + title : title, FontWeight = FontWeight.Bold } };
+                if (isNew) ((TextBlock)box.Content).Foreground = Good;
                 boxes.Add(box);
                 list.Children.Add(box);
                 list.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, Opacity = 0.7, Margin = new Thickness(28, 0, 0, 6) });
@@ -707,15 +744,16 @@ namespace ReleaseGate
                     want.Clear();
                     foreach (string id in initial(_officialIndex)) want.Add(id);
                 }
-                foreach (OfficialMod m in _officialIndex ?? new List<OfficialMod>())
+                foreach (OfficialMod m in OfficialMods.TakeNew(_settings, _officialIndex)) _officialNew.Add(m.Id);
+                foreach (OfficialMod m in (_officialIndex ?? new List<OfficialMod>()).OrderBy(m => _officialNew.Contains(m.Id) ? 0 : 1))
                 {
                     bool runs = OfficialMods.RunsOn(m, ucu);
                     add(m.Id, m.Name + (m.Version.Length > 0 ? " " + m.Version : "") + (m.Author.Length > 0 ? " by " + m.Author : ""),
-                        runs ? m.Description : "Needs UCU " + m.Ucu + " or newer. " + m.Description, runs || want.Contains(m.Id));
+                        runs ? m.Description : "Needs UCU " + m.Ucu + " or newer. " + m.Description, runs || want.Contains(m.Id), _officialNew.Contains(m.Id));
                 }
                 foreach (var kv in recorded)
                     if (_officialIndex == null || !_officialIndex.Any(m => string.Equals(m.Id, kv.Key, StringComparison.OrdinalIgnoreCase)))
-                        add(kv.Key, kv.Value[3] + " " + kv.Value[0], _officialIndex == null ? "Installed." : "Installed, but no longer in the list. Untick it to remove it.", true);
+                        add(kv.Key, kv.Value[3] + " " + kv.Value[0], _officialIndex == null ? "Installed." : "Installed, but no longer in the list. Untick it to remove it.", true, false);
                 if (boxes.Count == 0 && status.Text.Length == 0) status.Text = "No official mods are published yet.";
                 ok.IsEnabled = true;
             };

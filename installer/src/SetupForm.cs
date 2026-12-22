@@ -87,6 +87,8 @@ namespace ReleaseGate
         readonly Label _officialNote = new Label { Name = "OfficialModsNote", AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(6, 9, 3, 3) };
         HashSet<string> _officialChosen;    // the window's last OK, or null: the install keeps its record
         List<OfficialMod> _officialIndex;   // the list as the window read it, or null
+        readonly HashSet<string> _officialNew = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // ids first seen in this run
+        bool _officialAsked;
         readonly ProgressBar _bar = new ProgressBar { Name = "Progress", Dock = DockStyle.Fill, Maximum = 1000 };
         readonly Label _status = Note("Status");
         readonly Button _go = new UcuButton(UcuButton.Look.Primary) { Name = "Install", Text = "Install", Enabled = false };
@@ -873,6 +875,41 @@ namespace ReleaseGate
             SaveSettings();
         }
 
+        /// <summary>The ids that are new to the player in this run of the launcher, after counting this list as shown.</summary>
+        HashSet<string> NewOfficial(List<OfficialMod> index)
+        {
+            foreach (OfficialMod m in OfficialMods.TakeNew(_settings, index)) _officialNew.Add(m.Id);
+            return _officialNew;
+        }
+
+        /// <summary>
+        /// Reads the official list, after the update check, and asks once whether to review the mods that are new to the player. A check that
+        /// fails says nothing. While something else is going on (install steps, another question, the game) it isn't asked and the mods stay
+        /// new for the next start; the first list a player gets is recorded whatever is going on.
+        /// </summary>
+        void CheckOfficial()
+        {
+            Task.Run(() => OfficialMods.ReadIndex(CancellationToken.None)).ContinueWith(t =>
+            {
+                if (t.IsFaulted || IsDisposed) return;
+                if (_settings.OfficialSeen != null && (_officialAsked || !_tabs.Visible || !CanFocus || _installing || Linking || WindowState == FormWindowState.Minimized || CurrentInstall() is string dest && Launcher.GameRunning(dest))) return;
+                List<OfficialMod> index = t.Result, fresh = OfficialMods.TakeNew(_settings, index);
+                if (fresh.Count == 0) return;
+                _officialAsked = true;
+                foreach (OfficialMod m in fresh) _officialNew.Add(m.Id);
+                var ask = new NewOfficialModsForm(OfficialMods.NewText(fresh));
+                _official.EnabledChanged += (s, e) => ask.Review.Enabled = _official.Enabled;     // off while an install runs
+                ask.Review.Click += (s, e) =>
+                {
+                    ask.Close();
+                    _officialIndex = index;
+                    _tabs.SelectedTab = _modsTab;
+                    ChooseOfficial();
+                };
+                ask.Show(this);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
         /// <summary>
         /// Opens the Official mods window. On OK an existing install gets the choice at once; a new one gets it after Install.
         /// </summary>
@@ -887,7 +924,7 @@ namespace ReleaseGate
             // Ticked as the install will have them: the pending choice, else the saved one, else every mod.
             Func<List<OfficialMod>, ICollection<string>> initial = _officialChosen != null ? (Func<List<OfficialMod>, ICollection<string>>)null
                 : idx => OfficialMods.Preferred(idx, ucu, pref.Known, pref.Chosen, recorded.Keys);
-            using (var f = new OfficialModsForm(_officialChosen ?? (ICollection<string>)recorded.Keys, recorded, ucu, _officialIndex, initial))
+            using (var f = new OfficialModsForm(_officialChosen ?? (ICollection<string>)recorded.Keys, recorded, ucu, _officialIndex, initial, NewOfficial))
             {
                 if (f.ShowDialog(this) != DialogResult.OK) return;
                 _officialIndex = f.Index;

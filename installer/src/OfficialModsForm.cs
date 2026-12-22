@@ -21,6 +21,7 @@ namespace ReleaseGate
         readonly HashSet<string> _chosen;
         readonly string _ucu;
         readonly Func<List<OfficialMod>, ICollection<string>> _initial;
+        readonly Func<List<OfficialMod>, ICollection<string>> _new;
         readonly List<CheckBox> _boxes = new List<CheckBox>();
 
         /// <summary>The ticked mods' ids, once OK is pressed.</summary>
@@ -30,8 +31,10 @@ namespace ReleaseGate
 
         /// <param name="chosen">ids to show ticked: the window's last choice, else the install's record.</param>
         /// <param name="recorded">the install's record (OfficialMods.Recorded), for mods no longer listed.</param>
-        public OfficialModsForm(ICollection<string> chosen, Dictionary<string, string[]> recorded, string ucuVersion, List<OfficialMod> index, Func<List<OfficialMod>, ICollection<string>> initial = null)
+        /// <param name="isNew">the ids to show first and marked as new, once the list is read.</param>
+        public OfficialModsForm(ICollection<string> chosen, Dictionary<string, string[]> recorded, string ucuVersion, List<OfficialMod> index, Func<List<OfficialMod>, ICollection<string>> initial, Func<List<OfficialMod>, ICollection<string>> isNew)
         {
+            _new = isNew;
             _initial = initial;
             _chosen = new HashSet<string>(chosen ?? new string[0], StringComparer.OrdinalIgnoreCase);
             _recorded = recorded ?? new Dictionary<string, string[]>();
@@ -113,12 +116,13 @@ namespace ReleaseGate
                 foreach (string id in _initial(Index)) _chosen.Add(id);
             }
             _list.SuspendLayout();
-            foreach (OfficialMod m in Index ?? new List<OfficialMod>())
+            ICollection<string> isNew = Index == null ? new string[0] : _new(Index);
+            foreach (OfficialMod m in (Index ?? new List<OfficialMod>()).OrderBy(m => isNew.Contains(m.Id) ? 0 : 1))
             {
                 bool runs = OfficialMods.RunsOn(m, _ucu);
                 string by = m.Author.Length > 0 ? " by " + m.Author : "";
                 Add(m.Id, m.Name + (m.Version.Length > 0 ? " " + m.Version : "") + by,
-                    runs ? m.Description : "Needs UCU " + m.Ucu + " or newer. " + m.Description, runs || _chosen.Contains(m.Id));
+                    runs ? m.Description : "Needs UCU " + m.Ucu + " or newer. " + m.Description, runs || _chosen.Contains(m.Id), isNew.Contains(m.Id));
             }
             foreach (var kv in _recorded)
                 if (Index == null || !Index.Any(m => string.Equals(m.Id, kv.Key, StringComparison.OrdinalIgnoreCase)))
@@ -128,13 +132,13 @@ namespace ReleaseGate
             _ok.Enabled = true;
         }
 
-        void Add(string id, string title, string description, bool enabled)
+        void Add(string id, string title, string description, bool enabled, bool isNew = false)
         {
             var box = new CheckBox
             {
                 Name = "OfficialMod_" + id,
                 Tag = id,
-                Text = title,
+                Text = isNew ? "NEW: " + title : title,
                 AutoSize = true,
                 Enabled = enabled,
                 Checked = _chosen.Contains(id),
@@ -142,10 +146,47 @@ namespace ReleaseGate
                 Margin = new Padding(6, 8, 3, 0),
                 AccessibleDescription = description,
             };
+            if (isNew) box.ForeColor = Color.FromArgb(0, 110, 50);
             var note = new Label { Text = description, AutoSize = true, MaximumSize = new Size(440, 0), Margin = new Padding(24, 0, 3, 4), ForeColor = SystemColors.GrayText };
             _boxes.Add(box);
             _list.Controls.Add(box);
             _list.Controls.Add(note);
+        }
+    }
+
+    /// <summary>
+    /// The question about official mods that are new to this player. Not modal: Play and everything else in the launcher work while it is
+    /// open. It closes with the launcher.
+    /// </summary>
+    sealed class NewOfficialModsForm : Form
+    {
+        public readonly Button Review = new UcuButton(UcuButton.Look.Primary) { Name = "NewOfficialModsReview", Text = "Review" };
+
+        public NewOfficialModsForm(string text)
+        {
+            Text = "New official mods";
+            Name = "NewOfficialModsForm";
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            Font = SystemFonts.MessageBoxFont;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MinimizeBox = MaximizeBox = ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            AutoSize = true;
+            AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            var later = new UcuButton { Name = "NewOfficialModsLater", Text = "Not now" };
+            var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(14) };
+            t.Controls.Add(new Label { Text = text, UseMnemonic = false, AutoSize = true, MaximumSize = new Size(430, 0), Margin = new Padding(3, 0, 3, 12) });
+            var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
+            buttons.Controls.Add(later);
+            buttons.Controls.Add(Review);
+            t.Controls.Add(buttons);
+            Controls.Add(t);
+            AcceptButton = Review;
+            CancelButton = later;
+            later.Click += (s, e) => Close();
+            // CenterParent works for a modal window only.
+            Load += (s, e) => Location = new Point(Owner.Left + (Owner.Width - Width) / 2, Owner.Top + (Owner.Height - Height) / 2);
         }
     }
 }

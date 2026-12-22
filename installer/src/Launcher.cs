@@ -23,6 +23,7 @@ namespace ReleaseGate
         public string RetailFolder = "";        // the BATTLETECH folder the player last used for an install or update; changed only when the player changes it
         public string OfficialKnown;            // official mods: ids the list offered when the player's choice was saved (comma list); null = never saved, so all are wanted
         public string OfficialChosen = "";      // official mods: ids the player left ticked then (comma list)
+        public string OfficialSeen;             // official mods: ids the player has been told of (comma list, OfficialMods.TakeNew); null = no record yet
         public bool CheckOnStart = true;        // look for a newer release when the window opens
         public bool CloseOnPlay = true;         // close the launcher once the game has started
         public string GraphicsApi = D3D12;      // d3d12 (DirectX 12 with split graphics jobs), d3d12-nojobs, d3d11 or vulkan (3.x only); a saved "default" reads as d3d12
@@ -114,6 +115,7 @@ namespace ReleaseGate
                         case "RetailFolder": s.RetailFolder = v; break;
                         case "OfficialKnown": s.OfficialKnown = v; break;
                         case "OfficialChosen": s.OfficialChosen = v; break;
+                        case "OfficialSeen": s.OfficialSeen = v; break;
                         case "CheckOnStart": s.CheckOnStart = v != "0"; break;
                         case "CloseOnPlay": s.CloseOnPlay = v != "0"; break;
                         // d3d12 alone doesn't say whether the player picked it: launchers before ApiChosen saved it either way.
@@ -163,6 +165,7 @@ namespace ReleaseGate
                 b.Append("OfficialKnown=").Append(OfficialKnown).Append("\r\n");
                 b.Append("OfficialChosen=").Append(OfficialChosen ?? "").Append("\r\n");
             }
+            if (OfficialSeen != null) b.Append("OfficialSeen=").Append(OfficialSeen).Append("\r\n");
             b.Append("CheckOnStart=").Append(CheckOnStart ? "1" : "0").Append("\r\n");
             b.Append("CloseOnPlay=").Append(CloseOnPlay ? "1" : "0").Append("\r\n");
             // A card's default is never saved as a choice, so it follows the card when the player changes it.

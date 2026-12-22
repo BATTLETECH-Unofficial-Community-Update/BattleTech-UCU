@@ -203,9 +203,11 @@ namespace ReleaseGate
                     return changed ? 0 : (int)InstallResult.Failed;
                 case "official-mods":
                     if (!Installer.HasRecord(dest)) return Fail(dest + " holds no install made by this tool: run install.", (int)InstallResult.Failed);
-                    string o = OfficialMods.Apply(dest, official, null, null, Stop);
+                    List<OfficialMod> list = null;
+                    string o = OfficialMods.Apply(dest, official, ref list, null, Stop);
                     bool failed = o != null && o.Contains("couldn't");
                     (failed ? Console.Error : Console.Out).WriteLine(o ?? "Official mods: nothing to change.");
+                    NoteNewOfficial(list, official);
                     return failed ? (int)InstallResult.Failed : 0;
                 case "verify": return Verify(dest);
                 case "repair":
@@ -259,7 +261,12 @@ namespace ReleaseGate
                         ls.Save();
                     }
                 }
-                else o = OfficialMods.Apply(dest, official, null, ucu, Stop);
+                else
+                {
+                    List<OfficialMod> list = null;
+                    o = OfficialMods.Apply(dest, official, ref list, ucu, Stop);
+                    NoteNewOfficial(list, official);
+                }
                 if (o != null) Console.Out.WriteLine(o);
                 string l = MacLauncher.PlaceBundle(dest);
                 if (l != null) Console.Error.WriteLine(l);
@@ -337,6 +344,17 @@ namespace ReleaseGate
                 if (line.StartsWith(error, StringComparison.Ordinal)) Console.Error.WriteLine(line.Substring(error.Length));
                 else if (PackLinker.Report || !LinkProgress.IsProgress(line)) Console.Out.WriteLine(line);
             }, Stop);
+        }
+
+        /// <summary>
+        /// One line about official mods that are new to the player, when the command read the list anyway. Only at a terminal: a script's
+        /// output stays as it was and nothing counts as told. The window (UseOfficialPref) asks its own question. named: ids just chosen.
+        /// </summary>
+        static void NoteNewOfficial(List<OfficialMod> list, HashSet<string> named)
+        {
+            if (UseOfficialPref || list == null || Console.IsOutputRedirected || Console.IsErrorRedirected) return;
+            List<OfficialMod> fresh = OfficialMods.TakeNew(LauncherSettings.Load(), list).Where(m => named == null || !named.Contains(m.Id)).ToList();
+            if (fresh.Count > 0) Console.Out.WriteLine("New official mods: " + string.Join(", ", fresh.Select(m => m.Name + " (" + m.Id + ")")) + ". Choose the ones you want in the launcher window, or with ucu official-mods.");
         }
 
         static HashSet<string> OfficialIds(string list)

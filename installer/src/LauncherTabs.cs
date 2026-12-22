@@ -237,6 +237,7 @@ namespace ReleaseGate
                 {
                     _latest = null;
                     _latestProblem = "Couldn't read the newest release: " + t.Exception.GetBaseException().Message;
+                    CheckOfficial();
                 }
                 else
                 {
@@ -248,13 +249,14 @@ namespace ReleaseGate
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
-        /// <summary>Offers the newest release's launcher when it is newer than this one. A check that fails says nothing.</summary>
+        /// <summary>Offers the newest release's launcher when it is newer than this one, then goes on to the official mods. A check that fails says nothing.</summary>
         void CheckLauncher(RemoteAsset installer)
         {
-            if (_newLauncher != null) return;
+            if (_newLauncher != null) { CheckOfficial(); return; }
             Task.Run(() => Remote.NewerLauncher(installer, System.Threading.CancellationToken.None)).ContinueWith(t =>
             {
-                if (IsDisposed || t.IsFaulted || t.Result == null || _newLauncher != null) return;
+                if (IsDisposed) return;
+                if (t.IsFaulted || t.Result == null || _newLauncher != null) { CheckOfficial(); return; }
                 _newLauncher = t.Result;
                 _homeLauncher.Visible = true;
                 // An install under way, or a repair about to start, isn't interrupted: the button stays.
@@ -262,6 +264,7 @@ namespace ReleaseGate
                 if (MessageBox.Show(this, "A new version of this launcher is available.\n\nUpdate it and restart the launcher now?", Title,
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     UpdateLauncher();
+                else CheckOfficial();
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 

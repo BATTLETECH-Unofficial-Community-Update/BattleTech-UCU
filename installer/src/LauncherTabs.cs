@@ -482,7 +482,7 @@ namespace ReleaseGate
                 + "30ms is UCU's default (retail's is 20ms): the AI gets more time\r\n"
                 + "per frame to think, so its thinking finishes sooner and the combat\r\n"
                 + "round feels more responsive overall.";
-            tip.SetToolTip(_api, "If the screen flickers, use DirectX 12 without multi-core rendering.\r\nIt is the default on GeForce RTX 30 and 40 series cards.\r\n"
+            tip.SetToolTip(_api, "Multi-core rendering can be faster when the processor holds the game back,\r\nas on many laptops, and slower on others. On some cards the screen flickers with it.\r\n"
                 + "Vulkan (3.x only) is experimental. Ray tracing needs DirectX 12.");
             tip.SetToolTip(aiLabel, aiTip);
             tip.SetToolTip(_aiThinking, aiTip);

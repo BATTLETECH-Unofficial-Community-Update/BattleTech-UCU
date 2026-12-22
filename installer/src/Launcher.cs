@@ -215,83 +215,14 @@ namespace ReleaseGate
         }
     }
 
-    /// <summary>The PC's graphics cards, and the Graphics API setting a player who never picked one gets on them.</summary>
+    /// <summary>The Graphics API setting a player who never picked one gets.</summary>
     public static class GraphicsCards
     {
-        // Public issue 113: with split graphics jobs on D3D12 single draws go missing for a frame, so the screen or parts of the UI
-        // flicker. Seen in 3.x on an RTX 3080 and an RTX 3060 Laptop GPU, and in 2.x with DLAA on the RTX 40 series (issue 67); an
-        // RTX 5090 doesn't show it. Desktop and laptop GeForce RTX 30 and 40 only: no report names any other card.
-        static readonly System.Text.RegularExpressions.Regex Flickers = new System.Text.RegularExpressions.Regex(@"\bGeForce RTX (30|40)[5-9]0(?!\d)",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-
-        static string[] _names;
-
-        public static bool FlickersWithJobs(string name) { return Flickers.IsMatch(name ?? ""); }
-
-        /// <summary>The default for a line on the given cards. Any listed card counts: on a laptop the game may run on the second one.</summary>
-        public static string DefaultApi(bool unity7, string[] names)
-        {
-            return unity7 && names.Any(FlickersWithJobs) ? LauncherSettings.D3D12NoJobs : LauncherSettings.D3D12;
-        }
-
-        public static string DefaultApi(bool unity7) { return unity7 ? DefaultApi(true, Names()) : LauncherSettings.D3D12; }
-
-        /// <summary>The cards DXGI lists, the same list the game picks from; empty when it can't be read.</summary>
-        public static string[] Names()
-        {
-            if (_names != null) return _names;
-            var l = new List<string>();
-#if !UCU_MAC && !UCU_LINUX
-            try
-            {
-                Guid iid = typeof(IDXGIFactory).GUID;
-                IDXGIFactory f;
-                if (CreateDXGIFactory(ref iid, out f) >= 0)
-                {
-                    IDXGIAdapter a;
-                    for (uint i = 0; i < 16 && f.EnumAdapters(i, out a) >= 0; i++)
-                    {
-                        AdapterDesc d;
-                        if (a.GetDesc(out d) >= 0) l.Add(d.Description);
-                        Marshal.ReleaseComObject(a);
-                    }
-                    Marshal.ReleaseComObject(f);
-                }
-            }
-            catch (Exception e) when (e is COMException || e is DllNotFoundException || e is EntryPointNotFoundException || e is InvalidCastException) { }
-#endif
-            return _names = l.ToArray();
-        }
-
-#if !UCU_MAC && !UCU_LINUX
-        [DllImport("dxgi.dll")]
-        static extern int CreateDXGIFactory(ref Guid riid, out IDXGIFactory factory);
-
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        struct AdapterDesc
-        {
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Description;
-            public uint VendorId, DeviceId, SubSysId, Revision;
-            public UIntPtr DedicatedVideoMemory, DedicatedSystemMemory, SharedSystemMemory;
-            public long Luid;
-        }
-
-        // Only the methods up to the one called are declared; the unused ones hold their places in the vtable.
-        [ComImport, Guid("7b7166ec-21c7-44ae-b21a-c9ae321ae369"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IDXGIFactory
-        {
-            void SetPrivateData(); void SetPrivateDataInterface(); void GetPrivateData(); void GetParent();
-            [PreserveSig] int EnumAdapters(uint index, out IDXGIAdapter adapter);
-        }
-
-        [ComImport, Guid("2411e7e1-12ac-4ccf-bd14-9798e8534dc0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IDXGIAdapter
-        {
-            void SetPrivateData(); void SetPrivateDataInterface(); void GetPrivateData(); void GetParent();
-            void EnumOutputs();
-            [PreserveSig] int GetDesc(out AdapterDesc desc);
-        }
-#endif
+        // 3.x: DirectX 12 without split graphics jobs on every card (Sam, 2026-12-21). Split jobs change no pixel, and the flicker
+        // reports (public issues 113 and 67) come only with them on. Their speed depends on the machine: on a CPU-bound laptop
+        // (RTX 5080 Laptop, Core Ultra 7 255HX) they cut a large urban map's frame by up to 17%, on a GPU-bound desktop (RTX 2080 Ti)
+        // they added 1-2 ms of GPU time on every urban map (gbrain lessons/d3d12-split-jobs-depend-on-hardware). 2.x keeps them.
+        public static string DefaultApi(bool unity7) { return unity7 ? LauncherSettings.D3D12NoJobs : LauncherSettings.D3D12; }
     }
 
     /// <summary>How the install's mod pack is linked: .mod-link.json, which link-mods.ps1 writes. Null fields when unknown.</summary>
@@ -415,7 +346,7 @@ namespace ReleaseGate
             var l = new List<string>();
             string extra = (s.ExtraArgs ?? "").Trim();
             // The 2.x build itself ships on D3D11 with graphics jobs off; the launcher's default starts D3D12 with split jobs (the maintainer,
-            // 2026-11-30), without them in 3.x on the cards that flicker (GraphicsCards). 3.x ships the shaders of both, and Vulkan's since 3.1.2; a -force-d3d11 kept in its Extra launch options from before the setting still wins.
+            // 2026-11-30), without them in 3.x (GraphicsCards). 3.x ships the shaders of both, and Vulkan's since 3.1.2; a -force-d3d11 kept in its Extra launch options from before the setting still wins.
             if (!Gate.U7 || extra.IndexOf("-force-d3d11", StringComparison.OrdinalIgnoreCase) < 0)
                 l.Add(s.GraphicsApi == LauncherSettings.D3D11 ? "-force-d3d11"
                     : s.GraphicsApi == LauncherSettings.Vulkan ? "-force-vulkan"

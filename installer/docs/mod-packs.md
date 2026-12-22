@@ -42,7 +42,24 @@ At the top of the pack's folder, beside `Mods` (or inside the folder itself when
 | `version` | no | Shown in the list as it is written. Read each time, so an update only has to replace the file. When it differs from the version that was linked, Play links the pack again first, so mods an update added come in and removed ones go. |
 | `minUcu` | no | The lowest UCU version the pack runs on. The launcher refuses to link the pack to an older one and says so. Only the numbers count: `3.1.9-1B` means 3.1.9. |
 
+| `updater` | no | The file name of a program directly in the pack's folder that can update it. See *A pack's own updater*. |
+
 Unknown fields are ignored.
+
+## A pack's own updater
+
+A pack can bring the program that updates it. The launcher runs it with every update check, and only for a pack the player has
+agreed to link:
+
+- `<updater> --check-update` runs without a window. It writes one JSON object to its output and ends with exit code 0 within 30 seconds.
+  `{ "text": "My Pack 1.5.0 is available.", "button": "Update My Pack" }` puts that line and that button on the launcher's Home tab.
+  Without both, or when it fails, the launcher shows nothing. The text is cut at 160 characters and the button at 24.
+- `<updater> --update` runs when the player presses the button. Everything from there on is the program's own work: signing in,
+  downloading, checking what it downloaded and installing it. The launcher doesn't wait for it.
+
+The name is letters, digits, spaces, `_`, `.` and `-`. On Windows it ends in `.exe`. On macOS and Linux it doesn't, and the file has to be
+executable, so a pack's installer writes the name that fits the system it installs on. The Windows launcher doesn't run an updater under Wine
+or Proton.
 
 ## Registering a pack from an installer
 

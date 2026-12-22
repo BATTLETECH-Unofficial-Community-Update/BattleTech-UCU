@@ -129,10 +129,12 @@ namespace ReleaseGate
             Span(t, _homeInstall);
             Span(t, _homeVersion);
             Span(t, _homeMods);
+            BuildPackOffer();
+            Span(t, _homePack);
             Span(t, Heading("Newest release"));
             Span(t, _homeLatest);
             Span(t, Row(new Label { Text = "Play with", AutoSize = true, Margin = new Padding(3, 7, 3, 3) }, _playPack));
-            Span(t, Row(_play, _homeUpdate, _homeNotes, _homeLauncher));
+            Span(t, Row(_play, _homeUpdate, _homeNotes, _homeLauncher, _homePackUpdate));
             Span(t, _homeStatus);
             Span(t, _homeOther);
             _play.Click += (s, e) => Play();
@@ -225,6 +227,7 @@ namespace ReleaseGate
 
         void CheckLatest()
         {
+            CheckPackUpdates();
             _homeUpdate.Enabled = false;
             _looking = true;
             Show(_homeLatest, Looking, SystemColors.ControlText);

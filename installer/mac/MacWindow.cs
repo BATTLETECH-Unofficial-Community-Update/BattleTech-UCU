@@ -354,9 +354,10 @@ namespace ReleaseGate
             _homeUpdate.Click += (s, e) => HomeUpdate();
             _homeNotes.Click += (s, e) => ReleaseGate.Launcher.Open(NotesPage());
             _homeLauncher.Click += (s, e) => UpdateLauncher();
+            BuildPackOffer();
             _homeSound.IsVisible = false;   // Linux only, and only when the install would start silent
             return Page(Heading("Your install"), _homeInstall, _homeVersion, _homeMods, _homeSound, Heading("Newest release"), _homeLatest,
-                _playWith = Row(new TextBlock { Text = "Play with", VerticalAlignment = VerticalAlignment.Center }, _playPack), Row(_play, _homeUpdate, _homeNotes, _homeLauncher), _homeStatus, _homeOther);
+                _playWith = Row(new TextBlock { Text = "Play with", VerticalAlignment = VerticalAlignment.Center }, _playPack), _homePack, Row(_play, _homeUpdate, _homeNotes, _homeLauncher, _homePackUpdate), _homeStatus, _homeOther);
         }
 
         string NotesPage()
@@ -428,6 +429,7 @@ namespace ReleaseGate
         {
             if (MacLines.NotHere(Lines.Current) is string notHere) { _latestProblem = notHere; QueueHome(); return; }   // nothing is asked online
             _homeUpdate.IsEnabled = false;
+            CheckPackUpdates();
             Show(_homeLatest, "Looking for the newest release...", Plain);
             Task.Run(() => Remote.Peek(Remote.DefaultSource)).ContinueWith(t =>
             {

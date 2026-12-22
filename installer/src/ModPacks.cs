@@ -82,7 +82,7 @@ namespace ReleaseGate
         // ---- what a pack says about itself ----
 
         /// <summary>A pack's ucu-pack.json; its fields are null when it has none.</summary>
-        public sealed class Info { public string Id, Name, Version, MinUcu; }
+        public sealed class Info { public string Id, Name, Version, MinUcu, Updater; }
 
         public static Info ReadInfo(string folder)
         {
@@ -94,7 +94,29 @@ namespace ReleaseGate
             i.Name = Text(d, "name");
             i.Version = Text(d, "version");
             i.MinUcu = Text(d, "minUcu");
+            i.Updater = Text(d, "updater");
             return i;
+        }
+
+        /// <summary>The pack's updater, or null: a program directly in its folder, on this computer.</summary>
+        public static string Updater(string folder)
+        {
+            string name = IsLocal(folder) ? ReadInfo(folder).Updater : null;
+            if (name == null || !System.Text.RegularExpressions.Regex.IsMatch(name, @"\A[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}\z")) return null;
+            string file = Path.Combine(folder, name);
+#if UCU_MAC
+            return File.Exists(file) && !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && MacPlatform.IsExecutable(file) ? file : null;
+#else
+            return File.Exists(file) && name.EndsWith(".exe", StringComparison.Ordinal) ? file : null;
+#endif
+        }
+
+        /// <summary>Text that came from a pack, for the player: no line breaks or direction marks, and no longer than this. Null stays null.</summary>
+        internal static string Plain(string text, int longest)
+        {
+            if (text == null) return null;
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"[\p{Cc}\p{Cf}\s]+", " ");
+            return text.Length > longest ? text.Substring(0, longest) + "..." : text;
         }
 
         /// <summary>Also a folder name under .ucu-packs.</summary>
@@ -194,9 +216,7 @@ namespace ReleaseGate
         /// <summary>What the player is asked before a pack that another program put on the list is linked. The pack chose its name, so line breaks and direction marks in it are dropped.</summary>
         public static string ConfirmText(ModPack pack)
         {
-            Func<string, string> plain = t => System.Text.RegularExpressions.Regex.Replace(t, @"[\p{Cc}\p{Cf}\s]+", " ");
-            string name = plain(pack.Name);
-            return "Another program added this mod pack to the launcher, or changed its folder:\n\n" + (name.Length > 80 ? name.Substring(0, 80) + "..." : name) + "\n" + plain(pack.Folder)
+            return "Another program added this mod pack to the launcher, or changed its folder:\n\n" + Plain(pack.Name, 80) + "\n" + Plain(pack.Folder, int.MaxValue)
                 + "\n\nMods are programs and can do anything on this computer that you can. UCU hasn't checked this pack. Link it only if you installed it yourself and trust where it came from."
                 + "\n\nLink it? To play without it, choose No, then another pack or No mod pack beside Play.";
         }

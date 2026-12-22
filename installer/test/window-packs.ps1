@@ -17,6 +17,7 @@ public static class Combo {
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
     [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
     public struct RECT { public int L, T, R, B; }
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     public static int Count(IntPtr h) { return (int)SendMessage(h, 0x146, IntPtr.Zero, IntPtr.Zero); }
@@ -94,16 +95,41 @@ Check 'home: Alpha in use' (WaitFor { (Texts) -match 'Alpha in use' } 10)
 $at = (Linked).linkedAt; $ok = Play $false
 Check 'play again: starts at once, nothing linked again' ($ok -and (Linked).linkedAt -eq $at)
 
+# Packs' own updaters. Each notes the arguments it was run with, and says what say.txt beside it holds.
+$updater = 'using System; using System.IO; public static class U { public static void Main(string[] a) { string d = AppDomain.CurrentDomain.BaseDirectory; File.AppendAllText(d + "ran.txt", string.Join(" ", a) + ";"); if (File.Exists(d + "slow.txt")) System.Threading.Thread.Sleep(60000); if (File.Exists(d + "say.txt")) Console.Write(File.ReadAllText(d + "say.txt")); } }'
+function Ran([string]$d) { if (Test-Path "$d\ran.txt") { Get-Content "$d\ran.txt" -Raw } }
+function CheckNow { $script:was = Ran $Beta; [Win]::Click((Button 'Check for updates')); $null = WaitFor { (Texts) -match "Couldn't read the newest release" -and [Combo]::IsWindowEnabled((Button 'Check for updates')) } 20; Start-Sleep 2 }
+$packs = Split-Path $Alpha
+Add-Type -OutputAssembly "$packs\Outside.exe" -OutputType WindowsApplication -TypeDefinition $updater
+CheckNow; Check 'updater: no pack has one, so Home shows nothing about it' (-not (Button '*Pack') -and (Texts) -notmatch 'available')
+Shot 'home-no-updater'
+[IO.File]::WriteAllText("$Alpha\ucu-pack.json", '{ "schema": 1, "updater": "..\\Outside.exe" }'); [IO.File]::WriteAllText("$packs\say.txt", '{ "text": "Outside is available.", "button": "Update Pack" }')
+CheckNow; Check 'updater: a program outside the pack''s folder is not run' (-not (Ran $packs) -and -not (Button 'Update Pack'))
+Remove-Item "$Alpha\ucu-pack.json"
+Copy-Item "$packs\Outside.exe" "$Beta\Update Beta.exe"
+[IO.File]::WriteAllText("$Beta\ucu-pack.json", '{ "schema": 1, "id": "beta", "name": "Beta Pack", "version": "1.4.0", "minUcu": "3.1.8-1B", "updater": "Update Beta.exe" }')
+[IO.File]::WriteAllText("$Beta\say.txt", '{ "text": "Beta Pack 1.5.0 is available.", "button": "Update Beta & Co" }')
+
 # An installer registers Beta while the window is open.
 New-Item -ItemType Directory -Force "$settings\add-packs" | Out-Null
 [IO.File]::WriteAllText("$settings\add-packs\beta.json", ('{ "schema": 1, "path": "' + $Beta.Replace('\', '\\') + '", "select": true }'))
 [Combo]::Front($top)
 Check 'installer: Beta appears and is chosen when the window comes to the front' (WaitFor { [Combo]::Count((Choice)) -eq 3 -and [Combo]::Item((Choice), [Combo]::Selected((Choice))) -eq 'Beta Pack' } 10)
 Check 'installer: No links nothing and starts no game' (-not (Play $false '' 'No') -and (Linked).source -eq $Alpha)
+CheckNow; Check 'updater: a pack the player has not agreed to is not asked' (-not (Ran $Beta) -and -not (Button 'Update Beta*'))
 Check "installer: the question names the pack and its folder" ($asked -match 'Beta Pack' -and $asked.Contains($Beta))
 Check 'play: asks again, and after Yes switches to Beta and starts the game' ((Play $true '' 'Yes') -and (Linked).source -eq $Beta)
 Tab 1; Shot 'mods-tab-two-packs'; Tab 0
 Shot 'home-beta-in-use'
+CheckNow; Check 'updater: an agreed pack is asked, and its line and button show' ((Ran $Beta) -eq '--check-update;' -and (Button 'Update Beta & Co') -and (Texts) -match 'Beta Pack 1\.5\.0 is available\.')
+Shot 'home-updater'
+[Win]::Click((Button 'Update Beta & Co'))
+Check 'updater: the button starts it and goes away' ((WaitFor { (Ran $Beta) -eq '--check-update;--update;' } 10) -and -not (Button 'Update Beta*') -and (Texts) -notmatch '1\.5\.0 is available')
+[IO.File]::WriteAllText("$Beta\say.txt", '{}'); CheckNow; Check 'updater: nothing to say shows nothing' ((Ran $Beta) -eq "$($was)--check-update;" -and -not (Button 'Update Beta*'))
+[IO.File]::WriteAllText("$Beta\say.txt", 'not json'); CheckNow; Check 'updater: nonsense shows nothing' (-not (Button 'Update Beta*'))
+[IO.File]::WriteAllText("$Beta\slow.txt", ''); CheckNow
+Check 'updater: one that hangs is stopped, and the launcher goes on' ((WaitFor { -not (Get-Process 'Update Beta' -ErrorAction SilentlyContinue) } 40) -and -not (Button 'Update Beta*') -and [Combo]::IsWindowEnabled((Button 'Play')))
+Remove-Item "$Beta\slow.txt", "$Beta\say.txt", "$Beta\ran.txt", "$Beta\Update Beta.exe", "$packs\Outside.exe", "$packs\say.txt"
 
 # Mod Options: Beta's linked mod turned off and on. NeedsB depends on it; Off is an official mod with no settings.
 [IO.Directory]::CreateDirectory("$Install\Mods\NeedsB") | Out-Null; [IO.File]::WriteAllText("$Install\Mods\NeedsB\mod.json", '{ "Name": "NeedsB", "DependsOn": ["ModB"] }')

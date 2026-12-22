@@ -107,7 +107,31 @@ if [ -n "$SHOTS" ]; then
     DISPLAY=:78 xdotool mousemove $((X + 620)) $((Y + 127)) click 1; sleep 1; DISPLAY=:78 xdotool key Down Return; sleep 1; DISPLAY=:78 import -window root "$W/shots/$KIND-level.png"
     chk "mod options: its log level is Debug, by the launcher's hidden mod" 'grep -q "\"k\": \"Px\"" "$M/UcuLogLevels/levels.json" && grep -q "\"v\": \"Debug\"" "$M/UcuLogLevels/levels.json"'
     OUT=$(cat "$W/gui.txt"); chk "the window opens and says nothing on standard error" '[ -n "$id" ] && ! grep -qiE "exception|unhandled" <<<"$OUT"'
-    kill $G 2>/dev/null; kill $XV 2>/dev/null
+    kill $G 2>/dev/null; wait $G 2>/dev/null
+
+    # A pack's own updater: a program in the pack's folder that notes how it was run and says what say.txt holds. The window asks it when it
+    # looks for updates, which it does on opening here.
+    updater() { put "$1/$2" '#!/bin/sh
+cd "$(dirname "$0")" && echo "$*" >> ran.txt && cat say.txt'; chmod +x "$1/$2"; printf '{ "text": "%s 9 is available.", "button": "Update %s" }' "$2" "$2" > "$1/say.txt"; }
+    window() { DISPLAY=:78 "$UCU" launcher --dest "$D" >"$W/gui.txt" 2>&1 & G=$!; for i in $(seq 40); do id=$(DISPLAY=:78 xdotool search --name 'UCU\) Launcher' 2>/dev/null | head -1); [ -n "$id" ] && break; sleep 0.5; done; sleep 6; DISPLAY=:78 import -window root "$W/shots/$KIND-$1.png"; }
+    shut() { kill $G 2>/dev/null; wait $G 2>/dev/null; }
+    ran() { cat "$1/ran.txt" 2>/dev/null | tr '\n' ';'; }
+    sed -i 's/^CheckOnStart=0/CheckOnStart=1/' "$SET/launcher.ini"
+    window updater-none; shut; cp "$W/shots/$KIND-updater-none.png" "$W/none.png"
+    updater "$A" "My updater"; put "$A/ucu-pack.json" '{ "schema": 1, "updater": "../My updater" }'; mkdir -p "$W/packs/New/Mods/N"; updater "$W/packs/New" "New updater"; put "$W/packs/New/ucu-pack.json" '{ "schema": 1, "id": "new", "name": "New", "updater": "New updater" }'
+    put "$W/packs/My updater" '#!/bin/sh
+echo outside >> "$(dirname "$0")/ran.txt"'; chmod +x "$W/packs/My updater"
+    register "$W/packs/New" new; "$UCU" packs --dest "$D" > /dev/null
+    window updater-refused; shut
+    OUT="$(ran "$A")$(ran "$W/packs")$(ran "$W/packs/New")"; chk "updater: a program outside the pack, and one of a pack the player hasn't agreed to, aren't run" '[ -z "$OUT" ]'
+    put "$A/ucu-pack.json" '{ "schema": 1, "updater": "My updater" }'; chmod -x "$A/My updater"; window updater-not-executable; shut
+    OUT=$(ran "$A"); chk "updater: a file that isn't executable isn't run" '[ -z "$OUT" ]'
+    chmod +x "$A/My updater"; window updater
+    OUT=$(ran "$A"); chk "updater: an agreed pack's is asked when the window looks for updates" '[ "$OUT" = "--check-update;" ]'
+    eval "$(DISPLAY=:78 xdotool getwindowgeometry --shell "$id")"
+    DISPLAY=:78 xdotool mousemove $((X + 420)) $((Y + 303)) click 1; sleep 2; DISPLAY=:78 import -window root "$W/shots/$KIND-updater-started.png"; shut
+    OUT=$(ran "$A"); chk "updater: its button starts it" '[ "$OUT" = "--check-update;--update;" ]'
+    kill $XV 2>/dev/null
 fi
 if [ $fail = 0 ]; then echo "ALL OK"; else echo "FAILED: $fail check(s)"; fi
 exit $fail

@@ -78,7 +78,7 @@ if ($Only -ne 'core') {
     . (Join-Path $PSScriptRoot 'hidden-desktop.ps1')
     $w = "$Root\UCU window"; New-Install $w; Copy-Item $exe "$w\BattleTech UCU Launcher.exe"
     New-Item -ItemType Directory -Force "$Root\profile\BattleTechUCU-U7" | Out-Null
-    $exit = Invoke-HiddenDesktop "powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\window-packs.ps1`" -Root `"$Root`" -Install `"$w`" -Alpha `"$alpha`" -Beta `"$beta`" -Log `"$Root\window.log`"" 200
+    $exit = Invoke-HiddenDesktop "powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\window-packs.ps1`" -Root `"$Root`" -Install `"$w`" -Alpha `"$alpha`" -Beta `"$beta`" -Log `"$Root\window.log`"" 420
     Get-Content "$Root\window.log"
     Check "the window legs (exit $exit)" ($exit -eq 0)
     Remove-Item "$Root\profile\*" -Recurse -Force

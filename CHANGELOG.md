@@ -1,6 +1,29 @@
 # Changelog
 
-The latest release is [3.1.9-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.9-2B).
+The latest release is [3.1.10-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.10-2B).
+
+## 3.1.10-2B (BTUCU 3.1.10 Beta 2) -- The Trees Update
+
+Co-op sync fixes, DX12 multi-core rendering removed as the default (but still available), trees respond to the environment, and several mod support items.
+
+- [UCU Bugfix] **Trees and shrubs sway in the wind again.** Trunks bend, leaves flutter, and explosions push the trees around them, as in the original game.
+- [Enhancement] **Better-looking foliage.** Distant trees keep their leaves instead of thinning to bare branches. With *Tree Quality* on Medium or higher, sunlight shines through the leaves and each tree has a slightly different color.
+- [Enhancement] **Global Illumination works with Vulkan on Windows.** Previously limited to DX12. On Vulkan it costs slightly more performance.
+- [Launcher] **DirectX 12 without multi-core rendering is now the default on every graphics card.** The screen flicker some players reported only happens with multi-core rendering on. If you've picked a graphics setting yourself, it stays as it is. ([issue #113](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/113), [issue #67](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/67))
+- [Launcher] **The launcher tells you when there are new official mods.** It names them once and offers to open the list, so you can choose which ones you want. It works on Windows, macOS and Linux.
+- [Multiplayer] **A co-op battle no longer gets stuck while the other player waits to be resynced.** If it was that player's turn, the host held back the orders they needed to finish it, so neither side could go on. ([issue #144](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/144))
+- [UCU Bugfix] **Detailed mod logging can no longer freeze the game.** With trace logging on, an enemy turn could fill ModTek's log queue and lock the game up. ([issue #145](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/145))
+- [Multiplayer] **A co-op guest who borrows the host's DLC meets the same enemies as the host.** ModTek didn't count the borrowed DLC as owned, so on the guest's PC a mod could pick a different enemy 'Mech. ([issue #144](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/144))
+- [Mod Adapter] **MechAffinity's pilot effects are no longer doubled after a co-op resync.** With the MechAffinity version in BTA, the resynced player's copy of an effect could count twice, and the battle could go out of sync again. ([issue #144](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/144))
+- [Multiplayer] **Orders given while a dialog is open play in the right order on both PCs.** A player who left a mission dialog open could see an attack before the move that led to it, and the battle then went out of sync.
+- [Multiplayer] **If a co-op join is refused because the players' weapon mods differ, the message now says so.** Both players need the same download of each mod.
+- [Mod Support] **Pilots who abandon a 'Mech or eject can leave it on foot,** if a mod supplies survivors. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Battles no longer hang after a pilot boards a 'Mech or after infantry moves,** and weapons now damage infantry. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Mods can read a full record of every attack:** the weapons, the rolls, and what each hit did. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Kills by splash, mines and fire report the right damage to mods.** The number used to include all the structure the unit had left, so a combat log could show far too much. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Weapon fixes.** A Streak launcher without a lock shows "NO LOCK" and doesn't fire, and a weapon whose ammo was used up by another launcher no longer builds heat. In co-op, the weapon mode you click stays selected, and mods' map effects survive a resync. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Four-legged 'Mechs can stand up without the to-hit penalty** while all four legs are intact, if the mod says so. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Aircraft that have left the map no longer hold up the round.** Dormant in UCU unless activated by a mod.
 
 ## 3.1.9-2B (BTUCU 3.1.9 Beta 2)
 

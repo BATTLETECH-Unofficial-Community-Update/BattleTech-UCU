@@ -1,6 +1,21 @@
 # Changelog
 
-The latest release is [3.1.10-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.10-2B).
+The latest release is [3.1.11-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.11-2B).
+
+## 3.1.11-2B (BTUCU 3.1.11 Beta 2)
+
+Fixes two retail combat locks, a slowdown with ray-traced shadows and two co-op sync problems.
+
+- [Retail Bugfix] **Missions no longer freeze after the opening dialogue when an enemy turret or vehicle carries modded ammo.** Ammo with a built-in effect, such as BEX:T's Inferno SRMs, stopped the unit from being set up. The mission then had no fog of war and locked up when you pressed *Continue*. It only happened when the mission drew such a unit. ([issue #146](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/146))
+- [Retail Bugfix] **A unit's move can no longer hang the battle while the camera follows it.** If the camera's wait added up to exactly one second, the move never ended and the turn stopped there. ([issue #148](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/148))
+- [UCU Bugfix] **Ray-traced shadows no longer make the game suddenly slow in battle.** When a unit was destroyed, fell or arrived, a laser turret on the map could put broken shape data into the shadows, and every frame then took several times as long. Only games with *Ray Traced Shadows* turned on were affected.
+- [Multiplayer] **The host decides which enemy units appear in a co-op battle.** Each PC used to pick them itself, and with mods the two could pick different units.
+- [Mod Adapter] **Dropping a unit to the last phase with StrategicOperations works in co-op.** Shift-clicking *Brace* or *Done*, as in BTA, only ended the unit's turn on the PC that clicked, and that player then waited until they rejoined. ([issue #150](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/150))
+- [Mod Adapter] **Plasma weapon hits from CustomAmmoCategories no longer show pink smoke.** The mod's smoke uses a material that UCU 3.x couldn't draw. ([issue #149](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/149))
+- [Mod Adapter] **Enemy battle armor that sprints no longer causes an unneeded co-op resync.** With CustomUnits, as in BTA, the two PCs could briefly disagree about how far it had moved. ([issue #144](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/144))
+- [Launcher] **A mod pack can bring its own updater.** If the pack you've linked has one, the launcher shows on *Home* when an update is available, with a button to start it. See [Mod packs and the launcher](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/blob/main/installer/docs/mod-packs.md).
+- [Mod Support] **More fixes for infantry and pilots on foot.** Infantry can use ammo boxes and jump under AI control, survivors on the enemy's side act on their own, and a platoon can send troopers to board. Dormant in UCU unless activated by a mod.
+- [Mod Support] **'Mechs no longer lose their bodies in the Mech Bay when a mod changes your ship.** If the bay was open during the change, only their weapons were left, floating in the air.
 
 ## 3.1.10-2B (BTUCU 3.1.10 Beta 2) -- The Trees Update
 

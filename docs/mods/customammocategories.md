@@ -1,7 +1,6 @@
 # CustomAmmoCategories
 
-> **Licence status (2026-12-11): flagged unlicensed for UCP.** Needs a clean-room UCP alternative
-> (BTUCP-Internal issue 32). Don't copy or port CAC code into UCP; the adapters below only integrate with it.
+> **Licence status (2026-12-11): unlicensed.** Don't copy or port CAC code; the adapters below only integrate with it.
 
 Mod source: [CustomAmmoCategories](https://github.com/BattletechModders/CustomAmmoCategories/tree/master/CustomAmmoCategories).
 

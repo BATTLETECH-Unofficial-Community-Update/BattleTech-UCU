@@ -1,6 +1,14 @@
 # Changelog
 
-The latest release is [3.1.13-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.13-2B).
+The latest release is [3.1.14-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.14-2B).
+
+## 3.1.14-2B (BTUCU 3.1.14 Beta 2)
+
+Fixes a co-op campaign that couldn't start with the prologue on, and 'Mechs that turned bright pink when a mission began.
+
+- [Multiplayer] **You can start a co-op campaign with the prologue on.** The first mission used to get stuck on the loading screen after the Coronation Day cutscene. ([issue #156](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/156))
+- [Retail Bugfix] **'Mechs no longer turn bright pink when their drop pod lands.** It happened when a 'Mech started to fade in a second time before the first fade had finished. The original game has this bug too.
+- [Mod Support] **In co-op, a guest who reconnects gets back pilots who left their 'Mechs during the disconnect.** They stayed with the host. Dormant in UCU unless activated by a mod.
 
 ## 3.1.13-2B (BTUCU 3.1.13 Beta 2)
 

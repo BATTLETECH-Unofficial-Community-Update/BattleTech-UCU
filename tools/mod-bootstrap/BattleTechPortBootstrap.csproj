@@ -23,9 +23,12 @@
   </Target>
   <ItemGroup>
     <!-- MissionControlEncounter/ is its own project (it references the game). It is built first and embedded here as a
-         resource, so ModSupport still ships one bootstrap DLL; MissionControlSaveCompat loads it only with MissionControl. -->
+         resource, so ModSupport still ships one bootstrap DLL; MissionControlSaveCompat loads it only with MissionControl.
+         coreclr-bootstrap/ is the Unity 7 CoreCLR target (its own project), not part of this Mono bootstrap. -->
     <Compile Remove="MissionControlEncounter\**" />
     <None Remove="MissionControlEncounter\**" />
+    <Compile Remove="coreclr-bootstrap\**" />
+    <None Remove="coreclr-bootstrap\**" />
   </ItemGroup>
   <Target Name="EmbedMissionControlEncounter" BeforeTargets="PrepareForBuild">
     <MSBuild Projects="MissionControlEncounter\BattleTechPortBootstrap.MissionControl.csproj" Targets="Restore;Build"
@@ -35,8 +38,8 @@
     </ItemGroup>
   </Target>
   <ItemGroup>
-    <Compile Include="..\transplant\port\HBS\Assembly-CSharp\BattleTech.Serialization.Utility\CombatSavesRuntimeGate.cs" Link="CombatSavesRuntimeGate.cs" />
-    <Compile Include="..\transplant\port\HBS\Assembly-CSharp\BattleTech.Network.Server\CoopCompareExclusions.cs" Link="CoopCompareExclusions.cs" />
+    <Compile Include="..\..\Project\Assets\HBS\Assembly-CSharp\BattleTech.Serialization.Utility\CombatSavesRuntimeGate.cs" Link="CombatSavesRuntimeGate.cs" />
+    <Compile Include="..\..\Project\Assets\HBS\Assembly-CSharp\BattleTech.Network.Server\CoopCompareExclusions.cs" Link="CoopCompareExclusions.cs" />
     <Reference Include="mscorlib"><HintPath>$(ManagedDir)\mscorlib.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="0Harmony"><HintPath>$(ModTekLib)\0Harmony.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(ModTekLib)\Mono.Cecil.dll</HintPath><Private>false</Private></Reference>

@@ -1,6 +1,19 @@
 # Changelog
 
-The latest release is [3.1.11-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.11-2B).
+The latest release is [3.1.12-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.12-2B).
+
+## 3.1.12-2B (BTUCU 3.1.12 Beta 2)
+
+Fixes new 'Mechs you couldn't store when your bays were full, a BTA mission that got stuck after a save, and missing parts in the Mech Lab.
+
+- [UCU Bugfix] **You can pick a new 'Mech again when your bays are full.** With BTA, BEX:T and other packs that use CustomUnits, it was missing from the No Empty Bays window, so you couldn't store or scrap it. Without mods, it now scrolls with the list if you have more than three rows of bays.
+- [UCU Bugfix] **BTA's Training Day no longer gets stuck when reinforcements arrive.** Saving during the mission was enough to cause it.
+- [UCU Bugfix] **The Mech Lab shows all of a 'Mech's parts after you've had a vehicle open.** In BTA, opening a vehicle such as the Demolisher left up to 20 parts missing from the next 'Mechs you opened.
+- [UCU Bugfix] **Models from mods no longer appear pink at first on Linux and macOS.** They stayed that way until UCU replaced their shaders, which could take up to 30 seconds.
+- [Launcher] **Quiet all mods stops mods from filling the disk with trace logs.** Several BTA mods write trace messages even with their own *Trace* option off. The new button in *Mod Options* sets every mod's *Log level* to the new *Normal* setting. *Reset logging* undoes it. ([issue #155](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/155))
+- [Multiplayer] **Melee attacks no longer cause a resync in co-op with BTA.** It happened when you set a waypoint with Shift-click before the attack, or had a melee attack open while another unit fired. ([issue #154](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/154))
+- [Mod Support] **A round no longer hangs after an enemy unit boards another.** The extra pilot portraits that infantry needs also show the right numbers. Dormant in UCU unless activated by a mod.
+- [Mod Support] **In co-op, your pilot on foot stays yours.** When a guest's pilot left their 'Mech, only the host could move them. Dormant in UCU unless activated by a mod.
 
 ## 3.1.11-2B (BTUCU 3.1.11 Beta 2)
 

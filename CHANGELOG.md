@@ -1,6 +1,20 @@
 # Changelog
 
-The latest release is [3.1.12-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.12-2B).
+The latest release is [3.1.13-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.13-2B).
+
+## 3.1.13-2B (BTUCU 3.1.13 Beta 2)
+
+Fixes company emblems, smoke and saving with mods, and changes the *ULTRA* graphics preset.
+
+- [Settings] **The *ULTRA* preset now turns on NVIDIA DLAA.** It needs an NVIDIA RTX graphics card; on other cards *ULTRA* looks the same as before. If you already use *ULTRA*, the preset now shows as *CUSTOM* and nothing changes until you pick *ULTRA* again.
+- [Mod Adapter] **Company emblems show again on 'Mechs in BTA.** Many had none, in the 'Mech Bay and in battle. Community Asset Bundle 'Mechs whose emblem missed the body now get it on the nearest surface that shows it.
+- [Mod Support] **Mech Painter has full paint patterns for more than 260 more Community Asset Bundle 'Mechs.** 'Mechs whose own paint mask is blank no longer show bare metal.
+- [Mod Adapter] **Explosions from CustomAmmoCategories show their dark smoke again,** such as BTA's Thunderbolt missiles.
+- [Mod Adapter] **Wreck smoke is no longer pink on three Community Asset Bundle vehicles:** the Strix, Warrior and Yellow Jacket.
+- [Mod Adapter] **Saving during a mission no longer crashes the game while Mission Control is waiting to trigger an event.**
+- [Mod Support] **The 'Mech Bay shows vehicles, fighters and infantry when CustomComponents is installed.** Clicking one could leave its panel half empty.
+- [Multiplayer] **Shots that hit a building land in the same place on every PC.** Each PC used to work out its own point.
+- [Mod Support] **More fixes for infantry and aircraft.** Infantry can attack after moving, and battles with infantry load again. Aircraft no longer block the line of fire, and units that have left the map no longer see enemies. Dormant in UCU unless activated by a mod.
 
 ## 3.1.12-2B (BTUCU 3.1.12 Beta 2)
 

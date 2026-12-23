@@ -14,7 +14,7 @@ namespace ReleaseGate
     static class ModLogging
     {
         public const string Section = "Logging and debugging";
-        public const string Note = "For troubleshooting. Debug logging can slow the game and fill the disk with large log files. Reset logging puts it back.";
+        public const string Note = "For troubleshooting. Debug logging can slow the game and fill the disk with large log files. Reset logging puts it back. Some mods ignore their own switches here; Log level, above, works for those, and Quiet all mods sets it to Normal for every mod.";
         const int Depth = 4;
 
         static readonly Regex Word = new Regex("[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+");

@@ -15,8 +15,8 @@ namespace ReleaseGate
     static class ModLogLevels
     {
         public const string Folder = "UcuLogLevels";
-        public static readonly string[] Labels = { "Default", "Debug", "Trace (everything)" };
-        static readonly string[] Values = { null, "Debug", "200" };      // 200 is ModTek's Trace
+        public static readonly string[] Labels = { "Default", "Normal (no debug)", "Debug", "Trace (everything)" };
+        static readonly string[] Values = { null, "Log", "Debug", "200" };      // 200 is ModTek's Trace. Log quiets a mod whose code starts at Trace, as many in BTAU do whatever their settings say
         const string ChoicesFile = "choices.json";
         const int MaxLines = 300000;
         static readonly Encoding Bytes = Encoding.GetEncoding(28591);    // one character a byte
@@ -24,7 +24,9 @@ namespace ReleaseGate
         static readonly Regex LevelSet = new Regex(@"Log Level of logger name=(.+?) changed from level=");
 
         /// <summary>The names the mod logs under in the game's log; none when it doesn't use the game's logging.</summary>
-        public static List<string> Loggers(ModEntry mod, string dest)
+        public static List<string> Loggers(ModEntry mod, string dest) { return Loggers(mod, Seen(dest), new Lazy<string>(() => Game(dest))); }
+
+        static List<string> Loggers(ModEntry mod, HashSet<string> seen, Lazy<string> game)
         {
             var none = new List<string>();
             if (mod.Dll == null || !File.Exists(mod.Dll)) return none;
@@ -32,13 +34,8 @@ namespace ReleaseGate
             if (dll.IndexOf("HBS.Logging", StringComparison.Ordinal) < 0) return none;
             string own = Path.GetFileNameWithoutExtension(mod.Dll);
             // Names from the last two runs' logs that this DLL holds as text and the game itself doesn't.
-            List<string> names = Seen(dest).Where(n => n == own || n == mod.Id || Holds(dll, n)).ToList();
-            if (names.Count > 0)
-            {
-                string game = string.Concat(new[] { "Assembly-CSharp.dll", "Assembly-CSharp-firstpass.dll" }.SelectMany(f => ManagedFolders(dest).Select(d => Path.Combine(d, f)))
-                    .Where(File.Exists).Select(f => Bytes.GetString(File.ReadAllBytes(f))));
-                names.RemoveAll(n => Holds(game, n));
-            }
+            List<string> names = seen.Where(n => n == own || n == mod.Id || Holds(dll, n)).ToList();
+            names.RemoveAll(n => n == "ModTek" || Holds(game.Value, n));      // ModTek's own log is what bug reports need
             if (names.Count > 0) return names;
             // Not seen yet: most mods log under their own name.
             names = new[] { own, mod.Id }.Distinct().Where(n => Holds(dll, n)).ToList();
@@ -56,16 +53,25 @@ namespace ReleaseGate
         {
             JsonObject old = Choices(mods), choices = new JsonObject();
             foreach (KeyValuePair<string, object> kv in old) if (kv.Key != mod.Id) choices.Set(kv.Key, kv.Value);
-            if (level > 0)
-            {
-                var c = new JsonObject();
-                c.Set("level", Values[level]);
-                c.Set("loggers", loggers.Cast<object>().ToList());
-                choices.Set(mod.Id, c);
-            }
+            if (level > 0) choices.Set(mod.Id, Obj("level", Values[level], "loggers", loggers.Cast<object>().ToList()));
             Write(choices, mods);
             return mod.Name + (level == 0 ? "'s log level is its own again" : " logs at " + Labels[level] + " to Mods/.modtek/battletech_log.txt (as " + string.Join(", ", loggers) + ")") + ", from the next time the game starts."
                 + (level == 0 ? "" : " A mod that sets its own level late can still override this.");
+        }
+
+        /// <summary>Sets every mod that uses the game's logging to Normal, whatever was chosen before, and gives how many there are.</summary>
+        public static int QuietAll(List<ModEntry> all, string dest)
+        {
+            HashSet<string> seen = Seen(dest);
+            var game = new Lazy<string>(() => Game(dest));
+            var choices = new JsonObject();
+            foreach (ModEntry mod in all)
+            {
+                List<string> loggers = Loggers(mod, seen, game);
+                if (loggers.Count > 0) choices.Set(mod.Id, Obj("level", "Log", "loggers", loggers.Cast<object>().ToList()));
+            }
+            Write(choices, OfficialMods.ModsDir(dest));
+            return choices.Count;
         }
 
         /// <summary>Forgets every level, and gives how many there were.</summary>
@@ -106,6 +112,12 @@ namespace ReleaseGate
         static IEnumerable<string> ManagedFolders(string dest)
         {
             return new[] { "Managed", "BattleTech_Data/Managed", "BattleTech.app/Contents/Resources/Data/Managed" }.Select(d => Path.Combine(dest, d));
+        }
+
+        static string Game(string dest)
+        {
+            return string.Concat(new[] { "Assembly-CSharp.dll", "Assembly-CSharp-firstpass.dll" }.SelectMany(f => ManagedFolders(dest).Select(d => Path.Combine(d, f)))
+                .Where(File.Exists).Select(f => Bytes.GetString(File.ReadAllBytes(f))));
         }
 
         // The loggers named in the logs of the last two starts.

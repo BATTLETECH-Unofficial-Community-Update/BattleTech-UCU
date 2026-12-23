@@ -32,6 +32,7 @@ namespace ReleaseGate
         readonly Button _modOptDefaults = new UcuButton { Name = "ModOptionsDefaults", Text = "Mod defaults", Enabled = false };
         readonly Button _modOptResetAll = new UcuButton(UcuButton.Look.Compact) { Name = "ModOptionsResetAll", Text = "Reset all mods", Enabled = false };
         readonly Button _modOptResetLog = new UcuButton(UcuButton.Look.Compact) { Name = "ModOptionsResetLogging", Text = "Reset logging", Enabled = false };
+        readonly Button _modOptQuiet = new UcuButton(UcuButton.Look.Compact) { Name = "ModOptionsQuietAll", Text = "Quiet all mods", Enabled = false };
         readonly Label _modOptStatus = Note("ModOptionsStatus");
         readonly ToolTip _modOptTip = new ToolTip();
 
@@ -55,11 +56,13 @@ namespace ReleaseGate
             var leftTop = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, WrapContents = false, Margin = new Padding(0, 0, 0, 4) };
             leftTop.Controls.Add(Heading("Mods"));
             leftTop.Controls.Add(_modOptRefresh);
-            left.RowCount = 3;
+            left.RowCount = 4;
+            left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.Controls.Add(leftTop, 0, 0);
             left.Controls.Add(_modOptList, 0, 1);
             left.Controls.Add(Row(_modOptResetAll, _modOptResetLog), 0, 2);
+            left.Controls.Add(Row(_modOptQuiet), 0, 3);
 
             var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
             for (int i = 0; i < 3; i++) right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -95,6 +98,7 @@ namespace ReleaseGate
             _modOptRevert.Click += (s, e) => RevertModOptions();
             _modOptDefaults.Click += (s, e) => StageModDefaults();
             _modOptResetLog.Click += (s, e) => ResetLogging();
+            _modOptQuiet.Click += (s, e) => QuietAllMods();
             _modOptResetAll.Click += (s, e) => ResetAllModOptions();
         }
 
@@ -106,7 +110,8 @@ namespace ReleaseGate
             _modOptList.Items.Clear();
             _modOptOn.Visible = _modOptLevel.Visible = _modOptLevelCaption.Visible = false;
             ClearModOptionControls();
-            _modOptSave.Enabled = _modOptRevert.Enabled = _modOptDefaults.Enabled = _modOptResetAll.Enabled = _modOptResetLog.Enabled = false;
+            _modOptSave.Enabled = _modOptRevert.Enabled = _modOptDefaults.Enabled = _modOptResetAll.Enabled = _modOptResetLog.Enabled = _modOptQuiet.Enabled = false;
+            _modOptQuiet.Visible = Gate.U7;
 
             string dest = CurrentInstall();
             if (string.IsNullOrEmpty(dest) || !Directory.Exists(dest))
@@ -134,7 +139,7 @@ namespace ReleaseGate
 
             _modOptList.Items.AddRange(_modOptMods.Select(m => (object)m.Title).ToArray());
             _modOptResetAll.Enabled = _modOptManifests.Count > 0;
-            _modOptResetLog.Enabled = true;
+            _modOptResetLog.Enabled = _modOptQuiet.Enabled = true;
 
             _modOptList.SelectedIndex = 0;
         }
@@ -348,6 +353,20 @@ namespace ReleaseGate
             _modOptFilling = true;
             _modOptLevel.SelectedIndex = ModLogLevels.Get(mod, mods);
             _modOptFilling = false;
+        }
+
+        /// <summary>Sets every mod's log level to Normal at once. Reset logging undoes it.</summary>
+        void QuietAllMods()
+        {
+            string dest = CurrentInstall();
+            if (Launcher.GameRunning(dest)) { Show(_modOptStatus, "Close the game first.", Bad); return; }
+            try
+            {
+                int n = ModLogLevels.QuietAll(_modOptMods, dest);
+                SelectModOptionIndex(_modOptList.SelectedIndex);
+                Show(_modOptStatus, n == 0 ? "No mod here writes to the game's log." : "Set " + n + " mod(s) to log at Normal from the next time the game starts. Reset logging undoes this.", Good);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, "Couldn't change the log levels: " + e.Message, Bad); }
         }
 
         /// <summary>Puts every mod's logging back at once; nothing else changes.</summary>

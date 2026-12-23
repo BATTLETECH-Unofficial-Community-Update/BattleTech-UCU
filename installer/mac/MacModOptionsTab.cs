@@ -30,6 +30,7 @@ namespace ReleaseGate
         readonly Button _modOptDefaults = new Button { Content = "Mod defaults", IsEnabled = false };
         readonly Button _modOptResetAll = new Button { Content = "Reset all mods", IsEnabled = false };
         readonly Button _modOptResetLog = new Button { Content = "Reset logging", IsEnabled = false };
+        readonly Button _modOptQuiet = new Button { Content = "Quiet all mods", IsEnabled = false };
         bool _modOptResetAllArmed;
         bool _modOptRefreshing;   // the list or the tick is being refilled: its events are not the player's
         List<ModEntry> _modOptMods = new List<ModEntry>();      // the list's rows
@@ -56,7 +57,7 @@ namespace ReleaseGate
             Grid.SetRow(_modOptList, 1);
             left.Children.Add(leftTop);
             left.Children.Add(_modOptList);
-            var resets = Row(_modOptResetAll, _modOptResetLog);
+            var resets = new StackPanel { Spacing = 6, Children = { Row(_modOptResetAll, _modOptResetLog), _modOptQuiet } };
             Grid.SetRow(resets, 2);
             left.Children.Add(resets);
 
@@ -99,6 +100,7 @@ namespace ReleaseGate
             _modOptRevert.Click += (s, e) => RevertModOptions();
             _modOptDefaults.Click += (s, e) => StageModOptionDefaults();
             _modOptResetLog.Click += (s, e) => ResetLogging();
+            _modOptQuiet.Click += (s, e) => QuietAllMods();
             _modOptResetAll.Click += (s, e) => ResetAllModOptions();
 
             return root;
@@ -112,7 +114,8 @@ namespace ReleaseGate
             _modOptList.Items.Clear();
             _modOptOn.IsVisible = _modOptLevelRow.IsVisible = false;
             _modOptFields.Children.Clear();
-            _modOptSave.IsEnabled = _modOptRevert.IsEnabled = _modOptDefaults.IsEnabled = _modOptResetAll.IsEnabled = _modOptResetLog.IsEnabled = false;
+            _modOptSave.IsEnabled = _modOptRevert.IsEnabled = _modOptDefaults.IsEnabled = _modOptResetAll.IsEnabled = _modOptResetLog.IsEnabled = _modOptQuiet.IsEnabled = false;
+            _modOptQuiet.IsVisible = Gate.U7;
             DisarmResetAll();
 
             string dest = CurrentInstall();
@@ -153,7 +156,7 @@ namespace ReleaseGate
             }
 
             _modOptResetAll.IsEnabled = _modOptManifests.Count > 0;
-            _modOptResetLog.IsEnabled = true;
+            _modOptResetLog.IsEnabled = _modOptQuiet.IsEnabled = true;
             _modOptRefreshing = true;
             try
             {
@@ -359,6 +362,20 @@ namespace ReleaseGate
             _modOptRefreshing = true;
             _modOptLevel.SelectedIndex = ModLogLevels.Get(mod, mods);
             _modOptRefreshing = false;
+        }
+
+        /// <summary>Sets every mod's log level to Normal at once. Reset logging undoes it.</summary>
+        void QuietAllMods()
+        {
+            string dest = CurrentInstall();
+            if (MacLauncher.GameRunning(dest)) { Show(_modOptStatus, "Close the game first.", Bad); return; }
+            try
+            {
+                int n = ModLogLevels.QuietAll(_modOptMods, dest);
+                SelectModOptionIndex(_modOptList.SelectedIndex);
+                Show(_modOptStatus, n == 0 ? "No mod here writes to the game's log." : "Set " + n + " mod(s) to log at Normal from the next time the game starts. Reset logging undoes this.", Good);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, "Couldn't change the log levels: " + e.Message, Bad); }
         }
 
         /// <summary>Puts every mod's logging back at once; nothing else changes.</summary>

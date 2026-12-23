@@ -161,13 +161,19 @@ Check 'logging: turned on in the mod''s own settings, the rest as it was' ((Get-
 Check 'logging: Reset logging turns it off again' ((Get-Content "$Beta\Mods\ModB\mod.json" -Raw) -match '"showHits":\s*false' -and (Texts) -match 'Reset 1 logging')
 $level = Kids | Where-Object { [Win]::Class($_) -like '*COMBOBOX*' } | Select-Object -First 1; $lv = "$Install\Mods\UcuLogLevels"
 [Combo]::Choose($level, 1); $null = WaitFor { Test-Path "$lv\mod.json" } 10; Start-Sleep -Milliseconds 300
+Check 'log level: Normal turns a mod down' ((Get-Content "$lv\levels.json" -Raw) -match '"v":\s*"Log"')
+[Combo]::Choose($level, 2); $null = WaitFor { (Get-Content "$lv\levels.json" -Raw) -match '"v":\s*"Debug"' } 10; Start-Sleep -Milliseconds 300
 Check "log level: chosen for the name ModB logs under, and only that ($((Get-Content "$lv\levels.json" -Raw) -replace '\s+', ' '))" ((Get-Content "$lv\levels.json" -Raw) -match '"k":\s*"ModB.Core"' -and (Get-Content "$lv\levels.json" -Raw) -notmatch '"UI"|Elsewhere' -and (Get-Content "$lv\mod.json" -Raw) -match '"Hidden":\s*true')
 Shot 'mod-options-level'
 Tab 0; [Combo]::Choose((Choice), 1); $a = Play $false; Check 'log level: Play on another pack puts it aside with Beta' ($a -and (Linked).source -eq $Alpha -and -not (Test-Path $lv))
 [Combo]::Choose((Choice), 2); $a = Play $false; Check 'log level: and it comes back with Beta' ($a -and (Test-Path "$lv\levels.json"))
 Tab 2; [Combo]::Pick($rows, [array]::IndexOf(@(Rows), 'ModB (5)')); Start-Sleep -Milliseconds 500
-Check 'log level: remembered, and not a mod on the list' ([Combo]::Selected((Kids | Where-Object { [Win]::Class($_) -like '*COMBOBOX*' } | Select-Object -First 1)) -eq 1 -and (Rows) -notcontains 'UcuLogLevels')
+Check 'log level: remembered, and not a mod on the list' ([Combo]::Selected((Kids | Where-Object { [Win]::Class($_) -like '*COMBOBOX*' } | Select-Object -First 1)) -eq 2 -and (Rows) -notcontains 'UcuLogLevels')
 [Win]::Click((Button 'Reset logging')); $null = WaitFor { -not (Test-Path $lv) } 10; Check 'log level: Reset logging removes it' (-not (Test-Path $lv))
+[Win]::Click((Button 'Quiet all mods')); $null = WaitFor { Test-Path "$lv\mod.json" } 10; Start-Sleep -Milliseconds 500
+Check 'log level: Quiet all mods sets Normal, and the selected mod shows it' ((Get-Content "$lv\levels.json" -Raw) -match '"k":\s*"ModB.Core",\s*"v":\s*"Log"' -and (Texts) -match 'Set 1 mod\(s\)' -and [Combo]::Selected((Kids | Where-Object { [Win]::Class($_) -like '*COMBOBOX*' } | Select-Object -First 1)) -eq 1)
+Shot 'mod-options-quiet'
+[Win]::Click((Button 'Reset logging')); $null = WaitFor { -not (Test-Path $lv) } 10; Check 'log level: Reset logging undoes Quiet all mods' (-not (Test-Path $lv))
 Remove-Item "$Beta\Mods\ModB\ModB.dll"; Remove-Item "$Install\Mods\NeedsB" -Recurse -ErrorAction SilentlyContinue; Remove-Item $state; Tab 0
 
 # None again, by the choice beside Play.

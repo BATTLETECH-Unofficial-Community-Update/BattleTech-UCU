@@ -2,6 +2,14 @@
 
 The latest release is [3.1.14-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.14-2B).
 
+## (Unreleased) Next release
+
+In progress and not released yet.
+
+- [Performance] **A new career reaches the commander appearance screen sooner.** The game drew every commander portrait before it showed the screen. It now draws the first page and fills in the rest while you choose. With BTA 21.0's 420 portraits, the wait after *Start* fell from 51 seconds to 18.
+- [Performance] **Saved games load about a second faster with large modpacks (e.g. BTA 21.0).** While a scene had no sun, as on a loading screen, the game searched every object for one each time a camera drew. It now looks four times a second. A BTA 21.0 save that took 13.4 seconds to load takes 12.5.
+- [Performance] **The game starts about a second sooner with the Mech Painter installed.** The painter used to decode every paint pattern's masks at startup. It now decodes a pattern's masks the first time a 'Mech shows it.
+
 ## 3.1.14-2B (BTUCU 3.1.14 Beta 2)
 
 Fixes a co-op campaign that couldn't start with the prologue on, and 'Mechs that turned bright pink when a mission began.

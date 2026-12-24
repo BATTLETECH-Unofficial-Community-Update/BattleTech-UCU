@@ -19,7 +19,7 @@ All of our [reported issues](https://issues.btucu.org) get addressed in short or
 
 'Missing requirements' is far more common: this refers to an issue discovered when a player used a mod that we hadn't tested, either at all or with multiplayer. These issues still get fixes, but they're not 'as bad' as regressions because they reflect the fact that there are hundreds of mods in the BT community and that we don't have the resources to test every version of every mod with multiplayer.
 
-![Bugs We Shipped: regressions and missing requirements, by the release each arrived in, with retail's and mods' own bugs counted apart.](docs/bugs-shipped.svg?v=20261211)
+![Bugs We Shipped: regressions and missing requirements, by the version each arrived in, with retail's and mods' own bugs counted apart.](docs/bugs-shipped.svg?v=20261224)
 
 ## Our Contribution to the Community
 

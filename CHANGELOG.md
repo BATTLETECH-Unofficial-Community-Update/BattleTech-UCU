@@ -1,6 +1,16 @@
 # Changelog
 
-The latest release is [3.2.0-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.0-3B).
+The latest release is [3.2.1-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.1-3B).
+
+## 3.2.1-3B (BTUCU 3.2.1 Beta 3)
+
+Fixes a new career's first Mech Lab opening empty, and co-op sessions hosted on Linux closing after a few seconds.
+
+- [Retail Bugfix] **A new career's first Mech Lab no longer opens empty.** On some new careers it showed placeholder numbers instead of your 'Mech.
+- [Multiplayer] **You can host co-op on Debian, Ubuntu and similar Linux systems.** The host's game couldn't connect to its own session, so after about six seconds every guest was told the host had left.
+- [Mod Support] **In co-op, the host no longer pays for a refit whose part was just taken.** A guest refitting a mod's fighter could use the last spare first. The host is now told, and nothing is charged.
+- [Mod Support] **A mod's hull decals now draw on the mission loading screen.**
+- [Mod Support] **AI mods can change the values enemy units use to make decisions.** Dormant in UCU unless activated by a mod.
 
 ## 3.2.0-3B (BTUCU 3.2.0 Beta 3)
 

@@ -897,3 +897,17 @@ Elsewhere:
 - **Services.** Sift, AWS and ServiceStack callers are off, and so were analytics until 2.0.0-1B turned them back on. Paradox account sign-in is retail's. `S3Manager` is an offline shim with the same
   API, and the four AWSSDK DLLs are gone. Changing the callsign saves it locally instead of waiting on ComStar.
 - **Saves and multiplayer.** Retail 1.9.1 saves load and are read as older, so an Ironman save is backed up on load. Multiplayer no longer matches retail clients.
+
+[Enhancement]: https://docs.btucu.org/changelog/?tag=enhancement
+[Launcher]: https://docs.btucu.org/changelog/?tag=launcher
+[Mod Adapter]: https://docs.btucu.org/changelog/?tag=mod-adapter
+[Mod Support]: https://docs.btucu.org/changelog/?tag=mod-support
+[Multiplayer]: https://docs.btucu.org/changelog/?tag=multiplayer
+[New Feature]: https://docs.btucu.org/changelog/?tag=new-feature
+[Official Mods]: https://docs.btucu.org/changelog/?tag=official-mods
+[Performance]: https://docs.btucu.org/changelog/?tag=performance
+[Removed]: https://docs.btucu.org/changelog/?tag=removed
+[Retail Bugfix]: https://docs.btucu.org/changelog/?tag=retail-bugfix
+[Settings]: https://docs.btucu.org/changelog/?tag=settings
+[UCU Bugfix]: https://docs.btucu.org/changelog/?tag=ucu-bugfix
+[UI]: https://docs.btucu.org/changelog/?tag=ui

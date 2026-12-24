@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BTUCU changelog</title>
+<!-- Shows the main branch's CHANGELOG.md, filtered by the [Category] tag each entry starts with.
+     Links: ?tag=retail-bugfix   ?tag=retail-bugfix,ucu-bugfix   #3.1.14-2B
+     A new category needs no change here: it appears as soon as an entry uses it. -->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f6f5f2, #15181b);
+    --text: light-dark(#22262a, #dcdfe1);
+    --muted: light-dark(#5d656c, #98a1a8);
+    --line: light-dark(#d5d3cc, #333a40);
+    --accent: light-dark(#9a4408, #f0a050);
+    --on-accent: light-dark(#ffffff, #15181b);
+  }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.55 system-ui, sans-serif; }
+  main { max-width: 52rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  h1 { margin: 0 0 .25rem; font-size: 1.9rem; }
+  h2 { margin: 2.5rem 0 .5rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 1.2rem; }
+  h2 a { color: inherit; text-decoration: none; }
+  h2 a:hover { text-decoration: underline; }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1rem; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  p { margin: .5rem 0; }
+  ul { margin: .5rem 0; padding-left: 1.2rem; }
+  li { margin: .6rem 0; overflow-wrap: anywhere; }
+  code { font-size: .9em; }
+  nav { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.5rem 0 .75rem; }
+  nav a { padding: .3rem .7rem; border: 1px solid var(--line); border-radius: 4px; color: inherit; text-decoration: none; }
+  nav a:hover { border-color: var(--accent); }
+  nav a[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  nav span { opacity: .75; font-variant-numeric: tabular-nums; }
+  .tag { font-size: .85rem; font-weight: 600; text-decoration: none; }
+  .tag:hover { text-decoration: underline; }
+  #status { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>BTUCU changelog</h1>
+  <p>Pick one or more categories. The address changes with your choice, so you can link to it.</p>
+  <nav id="tags" aria-label="Categories"></nav>
+  <p id="status" role="status">Loading the changelog…</p>
+  <div id="log"></div>
+  <noscript><p>This page needs JavaScript. You can read the <a href="https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/blob/main/CHANGELOG.md">changelog on GitHub</a>.</p></noscript>
+</main>
+<script>
+const REPO = 'BATTLETECH-Unofficial-Community-Update/BattleTech-UCU';
+// Sections written before entries had tags, whose heading says what every entry is.
+const SECTION_TAGS = { 'Retail bugs fixed': 'Retail Bugfix' };
+
+const $ = id => document.getElementById(id);
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const escapeHtml = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function inline(text) {
+  const code = [];
+  return escapeHtml(text)
+    .replace(/`([^`]+)`/g, (_, c) => `\u0000${code.push(c) - 1}\u0000`)
+    .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${code[i]}</code>`);
+}
+
+// "## " starts a section; an entry or paragraph runs on over the lines below it until a blank line.
+function parse(markdown) {
+  const sections = [];
+  let section, block;
+  for (const line of markdown.split(/\r?\n/)) {
+    let m;
+    if ((m = line.match(/^## (.+)/))) {
+      const title = m[1].trim();
+      section = { title, id: /^\d/.test(title) ? title.split(' ')[0] : slug(title), blocks: [] };
+      sections.push(section);
+      block = null;
+    } else if (!section) {
+      continue;
+    } else if ((m = line.match(/^### (.+)/))) {
+      section.blocks.push({ type: 'h3', text: m[1] });
+      block = null;
+    } else if ((m = line.match(/^- (?:\[([^\]]+)\](?!\() )?(.*)/))) {
+      block = { type: 'li', tag: m[1] || SECTION_TAGS[section.title], text: m[2] };
+      section.blocks.push(block);
+    } else if (!line.trim()) {
+      block = null;
+    } else if (block) {
+      block.text += ' ' + line.trim();
+    } else {
+      block = { type: 'p', text: line };
+      section.blocks.push(block);
+    }
+  }
+  return sections;
+}
+
+const tagUrl = tags => tags.length ? '?tag=' + tags.map(encodeURIComponent).join(',') : location.pathname;
+const chosenTags = () => (new URLSearchParams(location.search).get('tag') || '').split(',').map(slug).filter(Boolean);
+
+function blocksHtml(blocks) {
+  let html = '', inList = false;
+  for (const b of blocks) {
+    if ((b.type === 'li') !== inList) { inList = !inList; html += inList ? '<ul>' : '</ul>'; }
+    const tag = b.tag ? `<a class="tag" data-filter href="${tagUrl([slug(b.tag)])}">${escapeHtml(b.tag)}</a> ` : '';
+    html += `<${b.type}>${tag}${inline(b.text)}</${b.type}>`;
+  }
+  return html + (inList ? '</ul>' : '');
+}
+
+function render(sections) {
+  const chosen = chosenTags();
+  const entries = sections.flatMap(s => s.blocks).filter(b => b.type === 'li');
+  const counts = new Map();
+  for (const { tag } of entries) if (tag) counts.set(tag, (counts.get(tag) || 0) + 1);
+
+  $('tags').innerHTML = `<a data-filter href="${tagUrl([])}"${chosen.length ? '' : ' aria-current="true"'}>All</a>` +
+    [...counts].sort((a, b) => b[1] - a[1]).map(([tag, n]) => {
+      const id = slug(tag), on = chosen.includes(id);
+      const next = on ? chosen.filter(t => t !== id) : [...chosen, id];
+      return `<a data-filter href="${tagUrl(next)}"${on ? ' aria-current="true"' : ''}>${escapeHtml(tag)} <span>${n}</span></a>`;
+    }).join('');
+
+  let shown = 0;
+  $('log').innerHTML = sections.map(s => {
+    const blocks = chosen.length ? s.blocks.filter(b => b.tag && chosen.includes(slug(b.tag))) : s.blocks;
+    if (!blocks.length) return '';
+    shown += blocks.length;
+    return `<section id="${escapeHtml(s.id)}"><h2><a href="#${escapeHtml(s.id)}">${escapeHtml(s.title)}</a></h2>${blocksHtml(blocks)}</section>`;
+  }).join('');
+
+  const untagged = entries.filter(b => !b.tag).length;
+  $('status').textContent = !chosen.length ? `${entries.length} entries.`
+    : `${shown} of ${entries.length} entries. ${untagged} older entries have no category and show only under All.`;
+}
+
+function scrollToHash() {
+  const target = location.hash && $(decodeURIComponent(location.hash.slice(1)));
+  if (target) target.scrollIntoView();
+}
+
+fetch(`https://raw.githubusercontent.com/${REPO}/main/CHANGELOG.md`)
+  .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); })
+  .then(markdown => {
+    const sections = parse(markdown);
+    render(sections);
+    scrollToHash();
+    addEventListener('popstate', () => render(sections));
+    document.addEventListener('click', e => {
+      const link = e.target.closest('a[data-filter]');
+      if (!link || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      const position = [...$('tags').children].indexOf(link);   // -1 for a tag on an entry
+      history.pushState(null, '', link.href);
+      render(sections);
+      if (position < 0) scrollTo(0, 0);
+      else $('tags').children[position].focus();
+    });
+  })
+  .catch(error => {
+    console.error(error);
+    $('status').innerHTML = `The changelog couldn't be loaded. You can read it <a href="https://github.com/${REPO}/blob/main/CHANGELOG.md">on GitHub</a>.`;
+  });
+</script>
+</body>
+</html>

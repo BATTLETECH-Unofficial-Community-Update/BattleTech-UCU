@@ -69,11 +69,11 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 ## Current Release
 
 <!-- release-version -->
-**Version [3.2.1-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.1-3B)** (UCU 3.2.1 Beta 3), available to anyone who owns a retail copy through Steam or GOG. See ([Release Notes](https://docs.btucu.org/changelog/)) for details. Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
+**Version [3.2.2-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.2-3B)** (UCU 3.2.2 Beta 3), available to anyone who owns a retail copy through Steam or GOG. See ([Release Notes](https://btucu.org/changelog/)) for details. Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
 
 - **3**: Major release. The 3 series runs on Unity 7 and CoreCLR.
 - **2**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
-- **1**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
+- **2**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
 - **3B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 3' in this example)
 <!-- /release-version -->
 
@@ -107,7 +107,7 @@ Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.c
 - **Actual To-Hit Numbers.** The retail game shifts the real to-hit chance away from 50% without changing the number you see. UCU adds an option to remove the retail 'weighting' so that what you see is what you get.
 - **In-Game Quality of Life Options.** Skip travel animations, speed up intra-system travel. 
 
-See the [CHANGELOG](https://docs.btucu.org/changelog/) for the full list.
+See the [CHANGELOG](https://btucu.org/changelog/) for the full list.
 
 UCU is backward-compatible with retail saves (unless the save shim is enabled for modded games). 
 

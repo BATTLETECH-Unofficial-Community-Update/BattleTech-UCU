@@ -4,7 +4,7 @@
 
 A (lowercase h) harebrained scheme to port (uppercase) Harebrained Schemes' [*BATTLETECH*](https://www.paradoxinteractive.com/games/battletech) (Unity 2018.4) and all DLC to Unity 7 (CoreCLR). It adds campaign/career co-op, multicore DirectX 12 and Vulkan rendering, native Apple arm64 support, faster loading, numerous bugfixes, and on-the-fly mod fixes to re-enable combat saves in the big modpacks.
 
-Retail release (Steam or GOG) is required to run UCU.
+Retail release ([Steam](https://store.steampowered.com/app/637090/BATTLETECH/) or [GOG](https://www.gog.com/en/game/battletech_game)) is required to run UCU.
 
 **[btucu.org](https://btucu.org)**
 

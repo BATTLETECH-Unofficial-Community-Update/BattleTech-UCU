@@ -269,7 +269,6 @@ A maintenance and bugfix release addressing some D3D12 visual issues and MacOS m
 - [UCU Bugfix] **Rocks and city tree shadows fade when their level of detail changes,** as in retail, instead of switching in one step.
 - [Enhancement] **Distant rocks keep their shadows** on High and Ultra shadow quality.
 - [Enhancement] **The Mech Painter can paint 'Mechs that are being refitted, repaired or readied.**
-- [Removed] **COMBAT RT GI is gone from the video settings.** It cut the frame rate by up to half, made city maps darker at night and drew dashed lines on the ground near the camera. Ray traced shadows and reflections are unchanged.
 - [Mod Support] **Mods can override more of a unit's behavior.** A mod's own unit class can now override 41 more members of `Mech`, `Vehicle` and `Turret`, such as armor, location damage, heat and stability, without Harmony. Nothing changes for units that don't use it.
 
 ## 3.0.3-1B (BTUCU 3.0.3 Beta 1) - 'When [no more] Doves Cry' Release

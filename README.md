@@ -83,7 +83,7 @@ UCU is committed to **zero breaking changes**, meaning that a save from the reta
 
 Since 'custodian' already has a specific meaning to Paradox Interactive, we can't use that word, but it's the correct word; so instead we'll use 'stewards.' It is our feeling that HBS did a fine job with BATTLETECH and that, for business reasons, things just didn't work out in such a way that this title could get something like Stellaris' [Custodian Team](https://forum.paradoxplaza.com/forum/developer-diary/stellaris-dev-diary-214-announcing-the-custodians-initiative-and-the-free-lem-update.1477655/) -- but that a bit of polish and some multiplayer love could reinvigorate the project and bring people (and sales) to a title that deserves both. 
 
-We are not game designers and we are not here to impose our vision upon BATTLETECH. That's what mods are for, UCU is about supporting mods and mod authors. UCU opens up a variety of new possibilities for mods; stop by our Discord for more information, or check out 'for mod authors' below.
+We are not game designers and we are not here to impose our vision upon BATTLETECH. That's what mods are for! UCU is about supporting players to play the game the way they want, and supporting mods and mod authors. UCU opens up a variety of new possibilities for mods; stop by our Discord for more information, or check out 'for mod authors' below.
 
 ## Linux and MacOS
 
@@ -91,17 +91,13 @@ UCU may be run under Linux through a native Linux build with Vulkan support or t
 
 The MacOS build supports ARM64/Apple Silicon. Intel Macs aren't supported.
 
-### Mods on Apple silicon (arm64)
-
-Mod support on the Apple silicon (arm64) version needs [ModTek](https://github.com/BattletechModders/ModTek) 5, which is now bundled with UCU 3.x.
-
 ## Headline Features and Bugfixes
 
 - **Campaign/Career multiplayer.** Career and campaign mode support the host inviting up to three other players and assigning permissions for each guest (mech bay, store, hiring, barracks, etc). Everyone sees the Argo, and each player controls the 'Mechs assigned to them. On a mission with fewer 'Mechs than players, anyone not assigned to a 'mech is an observer. 
 - **Native Mac arm64 & Metal shader support and Vulkan support for Linux and Windows**.
-- **Faster loading and turn processing.** Loading is up to 70% faster for some actions. AI thinking time is improved.
+- **Faster loading and turn processing.** Loading is up to 70% faster for some actions. AI thinking time is improved. See [all performance improvements](https://btucu.org/changelog/?tag=performance)
 - **Mech Painter.** MW5-style individual mech painting right from your mech bay.
-- **Retail bugs fixed.** Mechs spawning on non-routable tiles, loud Battlearmor sounds on modpacks, multiplayer deadlocks, mortar strikes that lost their targets or fired twice on other players' screens, and more.
+- **50+ Retail bugs fixed.** Mechs spawning on non-routable tiles, loud Battlearmor sounds on modpacks, multiplayer deadlocks, mortar strikes that lost their targets or fired twice on other players' screens, and more.See [all retail bugs fixed](https://btucu.org/changelog/?tag=retail-bugfix)
 - **Modpack Compatibility Adapters.** UCU supports ModTek and adapts existing mods to Unity 7 and co-op MP support on-the-fly. BTA, BEX:T, Hyades Rim, and xAI are supported (RogueTech is incompatible)
 - **Direct3D 12 with multicore rendering.** The launcher starts the game on Direct3D 12 with multi-core rendering by default, spreading the rendering work across several CPU cores.
 - **Actual To-Hit Numbers.** The retail game shifts the real to-hit chance away from 50% without changing the number you see. UCU adds an option to remove the retail 'weighting' so that what you see is what you get.
@@ -153,7 +149,6 @@ Good to know:
 - **After a modpack update**, UCU detects updates after they're made. If the pack added or removed a mod, run Link mods again. For linked installs, add mods to your modpack folder -- only add them to UCU if you copied rather than linked the modpack.
 - **Back to unmodded UCU:** Use the un-link button on our launcher.
 - **Mods didn't load?** Use the launcher option to report a bug and collect logs, and send them to issues.btucu.org. 
-- **Windows version under Proton:** the *Mods* tab doesn't link packs yet. Close the game and the launcher, run the command below in a Linux terminal with your UCU and BTA folders, and add `WINEDLLOVERRIDES="winhttp=n,b" %command%` to the launch options of the Steam entry that starts the game. The optional Mech Painter step is in [issue #118](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/118).
 
   ```bash
   bash "<UCU>/ModSupport/link-mods.sh" --ucu "<UCU>" --bta "<BTA>"
@@ -191,7 +186,7 @@ I'm InternetDadCo, the founder and principal architect at a software company tha
 
 At the same time, my son was getting into the 2018 Battletech game, and he wanted to know why we couldn't play the campaign together, since multiplayer was only supported in skirmish mode.  I spent a few months producing nothing of value and had started to determine that this was not a worthwhile endeavor before reaching the critical mass of development environment, harness bootstrapping, and model usage that made UCU possible.
 
-Today, the UCU development team consists of four technology industry veterans (who all happen to be dads, but that's not a requirement!). They are listed in [The BTUCU Team](#the-btucu-team) section below.
+Today, the UCU development team consists of several technology industry veterans (who all happen to be dads, but that's not a requirement!). They are listed in [The BTUCU Team](#the-btucu-team) section below.
 
 ## AI Policy and Disclosures
 

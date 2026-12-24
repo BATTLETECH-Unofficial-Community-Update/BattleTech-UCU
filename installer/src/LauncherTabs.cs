@@ -252,14 +252,14 @@ namespace ReleaseGate
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
-        /// <summary>Offers the newest release's launcher when it is newer than this one, then goes on to the official mods. A check that fails says nothing.</summary>
+        /// <summary>Offers the newest release's launcher when it is newer than this one, then goes on to the release itself. A check that fails says nothing.</summary>
         void CheckLauncher(RemoteAsset installer)
         {
-            if (_newLauncher != null) { CheckOfficial(); return; }
+            if (_newLauncher != null) { AskUpdate(); return; }
             Task.Run(() => Remote.NewerLauncher(installer, System.Threading.CancellationToken.None)).ContinueWith(t =>
             {
                 if (IsDisposed) return;
-                if (t.IsFaulted || t.Result == null || _newLauncher != null) { CheckOfficial(); return; }
+                if (t.IsFaulted || t.Result == null || _newLauncher != null) { AskUpdate(); return; }
                 _newLauncher = t.Result;
                 _homeLauncher.Visible = true;
                 // An install under way, or a repair about to start, isn't interrupted: the button stays.
@@ -267,7 +267,28 @@ namespace ReleaseGate
                 if (MessageBox.Show(this, "A new version of this launcher is available.\n\nUpdate it and restart the launcher now?", Title,
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     UpdateLauncher();
-                else CheckOfficial();
+                else AskUpdate();
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        /// <summary>
+        /// Asks once per release whether to update the install to it, then goes on to the official mods. While something else is going on it
+        /// isn't asked, and the next start asks.
+        /// </summary>
+        void AskUpdate()
+        {
+            string dest = CurrentInstall();
+            Task.Run(() => Launcher.IsInstall(dest) ? Launcher.InstalledVersion(dest) : null).ContinueWith(t =>
+            {
+                if (IsDisposed) return;
+                string text = CanAsk() && _latest != null ? Launcher.TakeRelease(_settings, t.Result, _latest.Version) : null;
+                if (text == null) { CheckOfficial(); return; }
+                var ask = new StartQuestionForm("UCU update", text, "Update now");
+                bool update = false;
+                ask.Yes.Click += (s, e) => { update = true; ask.Close(); };
+                ask.FormClosed += (s, e) => { if (update) StartUpdate(false); else CheckOfficial(); };
+                _homeUpdate.Click += (s, e) => ask.Close();     // Home's own Update now answers it
+                ask.Show(this);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
@@ -705,6 +726,9 @@ namespace ReleaseGate
             Shown += (s, e) =>
             {
                 RefreshHome();
+                // Step 1 can't check BATTLETECH without a release: a launcher copy in a UCU 2.x folder has no package and was given no
+                // release to read, so Next stayed disabled (a player's report, 2026-12-24).
+                if (_wizard.Visible && !Installer.HasPackage && !_opening) OpenRemote(_source);
                 // The window opened on a release (no package beside it, not the launcher copy) reads it anyway; the launcher
                 // copy and a local package only peek at the newest tag, when the player wants that.
                 if (_settings.CheckOnStart && !_opening && Installer.Remote == null) CheckLatest();

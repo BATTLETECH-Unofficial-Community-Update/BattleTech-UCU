@@ -882,6 +882,12 @@ namespace ReleaseGate
             return _officialNew;
         }
 
+        /// <summary>Whether a question may open now: Home or another tab is up, and no other question, install or game is.</summary>
+        bool CanAsk()
+        {
+            return _tabs.Visible && CanFocus && !_installing && !Linking && WindowState != FormWindowState.Minimized && !(CurrentInstall() is string dest && Launcher.GameRunning(dest));
+        }
+
         /// <summary>
         /// Reads the official list, after the update check, and asks once whether to review the mods that are new to the player. A check that
         /// fails says nothing. While something else is going on (install steps, another question, the game) it isn't asked and the mods stay
@@ -892,14 +898,14 @@ namespace ReleaseGate
             Task.Run(() => OfficialMods.ReadIndex(CancellationToken.None)).ContinueWith(t =>
             {
                 if (t.IsFaulted || IsDisposed) return;
-                if (_settings.OfficialSeen != null && (_officialAsked || !_tabs.Visible || !CanFocus || _installing || Linking || WindowState == FormWindowState.Minimized || CurrentInstall() is string dest && Launcher.GameRunning(dest))) return;
+                if (_settings.OfficialSeen != null && (_officialAsked || !CanAsk())) return;
                 List<OfficialMod> index = t.Result, fresh = OfficialMods.TakeNew(_settings, index);
                 if (fresh.Count == 0) return;
                 _officialAsked = true;
                 foreach (OfficialMod m in fresh) _officialNew.Add(m.Id);
-                var ask = new NewOfficialModsForm(OfficialMods.NewText(fresh));
-                _official.EnabledChanged += (s, e) => ask.Review.Enabled = _official.Enabled;     // off while an install runs
-                ask.Review.Click += (s, e) =>
+                var ask = new StartQuestionForm("New official mods", OfficialMods.NewText(fresh), "Review");
+                _official.EnabledChanged += (s, e) => ask.Yes.Enabled = _official.Enabled;     // off while an install runs
+                ask.Yes.Click += (s, e) =>
                 {
                     ask.Close();
                     _officialIndex = index;

@@ -443,16 +443,36 @@ namespace ReleaseGate
 
         void CheckLauncher()
         {
-            if (_newLauncher != null || !MacLauncher.InInstalledLauncher) { CheckOfficial(); return; }   // only an install's launcher replaces itself; ucu and the setup app are downloaded
+            if (_newLauncher != null || !MacLauncher.InInstalledLauncher) { AskUpdate(); return; }   // only an install's launcher replaces itself; ucu and the setup app are downloaded
             Task.Run(() => MacLauncher.Update(CancellationToken.None)).ContinueWith(async t =>
             {
                 if (t.IsFaulted) Console.Error.WriteLine("Launcher update check failed: " + t.Exception.GetBaseException().Message);
-                if (t.IsFaulted || t.Result == null || _newLauncher != null) { CheckOfficial(); return; }
+                if (t.IsFaulted || t.Result == null || _newLauncher != null) { AskUpdate(); return; }
                 _newLauncher = t.Result;
                 _homeLauncher.IsVisible = true;
                 if (_busy) return;
                 if (await Ask("A new version of this launcher is available.\n\nUpdate it and restart the launcher now?")) UpdateLauncher();
-                else CheckOfficial();
+                else AskUpdate();
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        /// <summary>
+        /// Asks once per release whether to update the install to it, then goes on to the official mods, as the Windows launcher does
+        /// (../src/LauncherTabs.cs AskUpdate).
+        /// </summary>
+        void AskUpdate()
+        {
+            string dest = CurrentInstall();
+            Task.Run(() => ReleaseGate.Launcher.IsInstall(dest) ? ReleaseGate.Launcher.InstalledVersion(dest) : null).ContinueWith(t =>
+            {
+                if (!IsVisible) return;
+                string text = CanAsk() && _latest != null ? ReleaseGate.Launcher.TakeRelease(_settings, t.Result, MacTag(_latest.Version)) : null;
+                if (text == null) { CheckOfficial(); return; }
+                bool update = false;
+                Window w = StartQuestion("UCU update", text, "Update now", _homeUpdate, () => update = true);
+                w.Closed += (s, e) => { if (update) StartUpdate(false); else CheckOfficial(); };
+                _homeUpdate.Click += (s, e) => w.Close();     // Home's own Update answers it
+                w.Show(this);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
@@ -640,6 +660,27 @@ namespace ReleaseGate
             SaveSettings();
         }
 
+        /// <summary>Whether a question may open now: the tabs are up, and no other window, step or game is.</summary>
+        bool CanAsk()
+        {
+            return _tabs.IsVisible && OwnedWindows.Count == 0 && !_busy && !(CurrentInstall() is string dest && MacLauncher.GameRunning(dest));
+        }
+
+        /// <summary>A question at the start, with Not now as its other answer. Not modal, so Play works while it is open. Yes is off while follows is.</summary>
+        Window StartQuestion(string title, string text, string yes, Button follows, Action accepted)
+        {
+            var w = new Window { Title = title, Width = 460, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var y = new Button { Content = yes, Classes = { "accent" }, IsDefault = true };
+            var later = new Button { Content = "Not now", IsCancel = true };
+            y[!Button.IsEnabledProperty] = follows[!Button.IsEnabledProperty];
+            y.Click += (s, e) => { accepted(); w.Close(); };
+            later.Click += (s, e) => w.Close();
+            StackPanel buttons = Row(y, later);
+            buttons.HorizontalAlignment = HorizontalAlignment.Right;
+            w.Content = Page(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) }, buttons);
+            return w;
+        }
+
         /// <summary>
         /// Reads the official list, after the update check, and asks once whether to review the mods that are new to the player, as the
         /// Windows launcher does (../src/SetupForm.cs CheckOfficial). The question isn't modal, so Play works while it is open.
@@ -649,26 +690,20 @@ namespace ReleaseGate
             Task.Run(() => (List<OfficialMod>)OfficialMods.ReadIndex(CancellationToken.None)).ContinueWith(t =>
             {
                 if (t.IsFaulted || !IsVisible) return;
-                if (_settings.OfficialSeen != null && (_officialAsked || !_tabs.IsVisible || OwnedWindows.Count > 0 || _busy || CurrentInstall() is string dest && MacLauncher.GameRunning(dest))) return;
+                if (_settings.OfficialSeen != null && (_officialAsked || !CanAsk())) return;
                 List<OfficialMod> index = t.Result, fresh = OfficialMods.TakeNew(_settings, index);
                 if (fresh.Count == 0) return;
                 _officialAsked = true;
                 foreach (OfficialMod m in fresh) _officialNew.Add(m.Id);
-                var w = new Window { Title = "New official mods", Width = 460, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-                var review = new Button { Content = "Review", Classes = { "accent" }, IsDefault = true };
-                var later = new Button { Content = "Not now", IsCancel = true };
-                review[!Button.IsEnabledProperty] = _official[!Button.IsEnabledProperty];     // off while an install runs
-                review.Click += async (s, e) =>
+                bool review = false;
+                Window w = StartQuestion("New official mods", OfficialMods.NewText(fresh), "Review", _official, () => review = true);     // off while an install runs
+                w.Closed += async (s, e) =>
                 {
-                    w.Close();
+                    if (!review) return;
                     _officialIndex = index;
                     _tabs.SelectedItem = _modsTab;
                     await ChooseOfficial();
                 };
-                later.Click += (s, e) => w.Close();
-                StackPanel buttons = Row(review, later);
-                buttons.HorizontalAlignment = HorizontalAlignment.Right;
-                w.Content = Page(new TextBlock { Text = OfficialMods.NewText(fresh), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) }, buttons);
                 w.Show(this);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }

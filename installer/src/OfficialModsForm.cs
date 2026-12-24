@@ -155,17 +155,18 @@ namespace ReleaseGate
     }
 
     /// <summary>
-    /// The question about official mods that are new to this player. Not modal: Play and everything else in the launcher work while it is
-    /// open. It closes with the launcher.
+    /// A question at the launcher's start, about a newer release or new official mods, with Not now as its other answer. Not modal: Play
+    /// and everything else in the launcher work while it is open. It closes with the launcher.
     /// </summary>
-    sealed class NewOfficialModsForm : Form
+    sealed class StartQuestionForm : Form
     {
-        public readonly Button Review = new UcuButton(UcuButton.Look.Primary) { Name = "NewOfficialModsReview", Text = "Review" };
+        public readonly Button Yes = new UcuButton(UcuButton.Look.Primary) { Name = "StartQuestionYes" };
 
-        public NewOfficialModsForm(string text)
+        public StartQuestionForm(string title, string text, string yes)
         {
-            Text = "New official mods";
-            Name = "NewOfficialModsForm";
+            Text = title;
+            Name = "StartQuestionForm";
+            Yes.Text = yes;
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             Font = SystemFonts.MessageBoxFont;
@@ -174,15 +175,15 @@ namespace ReleaseGate
             StartPosition = FormStartPosition.Manual;
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            var later = new UcuButton { Name = "NewOfficialModsLater", Text = "Not now" };
+            var later = new UcuButton { Name = "StartQuestionLater", Text = "Not now" };
             var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(14) };
             t.Controls.Add(new Label { Text = text, UseMnemonic = false, AutoSize = true, MaximumSize = new Size(430, 0), Margin = new Padding(3, 0, 3, 12) });
             var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
             buttons.Controls.Add(later);
-            buttons.Controls.Add(Review);
+            buttons.Controls.Add(Yes);
             t.Controls.Add(buttons);
             Controls.Add(t);
-            AcceptButton = Review;
+            AcceptButton = Yes;
             CancelButton = later;
             later.Click += (s, e) => Close();
             // CenterParent works for a modal window only.

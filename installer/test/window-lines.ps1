@@ -63,6 +63,14 @@ Quit
 # 2. 2.x only: step 2 targets that folder and offers updating it to 3.x; one confirmation, No changes nothing, Yes replaces it.
 Remove-Item "$Root\profile\*" -Recurse -Force
 Ini $ini2 $TwoOffer; Remove-Item (Split-Path $ini3) -Recurse -Force -ErrorAction SilentlyContinue
+# The launcher copy in that folder (a 2.x launcher that updated itself to this one) has no package beside it: step 1 reads the release by
+# itself, or Next could never be pressed. The test's release source refuses the connection, so a read that was started ends in Try again.
+Open "$TwoOffer\BattleTech UCU Launcher.exe"
+[Win]::SetText((Kids | Where-Object { [Win]::Class($_) -like '*EDIT*' -and [Win]::Visible($_) } | Select-Object -First 1), $steam); Start-Sleep 2
+$read = WaitFor { [bool](Button 'Try again') } 60
+Shot 'step1-2x-launcher-copy'
+Check "2.x only, its own launcher copy: step 1 reads the release: $((Texts) -replace '\s+', ' ')" ($read -and (Texts) -notmatch 'The release is read online first')
+Quit
 Open "$Root\pkg3\setup.exe" "--backup-root `"$Root\no-steam`""
 [Win]::SetText((Kids | Where-Object { [Win]::Class($_) -like '*EDIT*' -and [Win]::Visible($_) } | Select-Object -First 1), $steam)
 if (-not (WaitFor { $b = Button '*Next*'; $b -and [Win]::IsWindowEnabled($b) } 60)) { Shot 'stuck'; throw 'Next stays disabled' }

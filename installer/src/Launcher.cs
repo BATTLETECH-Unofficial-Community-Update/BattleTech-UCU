@@ -24,6 +24,7 @@ namespace ReleaseGate
         public string OfficialKnown;            // official mods: ids the list offered when the player's choice was saved (comma list); null = never saved, so all are wanted
         public string OfficialChosen = "";      // official mods: ids the player left ticked then (comma list)
         public string OfficialSeen;             // official mods: ids the player has been told of (comma list, OfficialMods.TakeNew); null = no record yet
+        public string ReleaseAsked;             // the last release the player was asked to update to (Launcher.TakeRelease); null = none yet
         public bool CheckOnStart = true;        // look for a newer release when the window opens
         public bool CloseOnPlay = true;         // close the launcher once the game has started
         public string GraphicsApi = D3D12;      // d3d12 (DirectX 12 with split graphics jobs), d3d12-nojobs, d3d11 or vulkan (3.x only); a saved "default" reads as d3d12
@@ -116,6 +117,7 @@ namespace ReleaseGate
                         case "OfficialKnown": s.OfficialKnown = v; break;
                         case "OfficialChosen": s.OfficialChosen = v; break;
                         case "OfficialSeen": s.OfficialSeen = v; break;
+                        case "ReleaseAsked": s.ReleaseAsked = v; break;
                         case "CheckOnStart": s.CheckOnStart = v != "0"; break;
                         case "CloseOnPlay": s.CloseOnPlay = v != "0"; break;
                         // d3d12 alone doesn't say whether the player picked it: launchers before ApiChosen saved it either way.
@@ -166,6 +168,7 @@ namespace ReleaseGate
                 b.Append("OfficialChosen=").Append(OfficialChosen ?? "").Append("\r\n");
             }
             if (OfficialSeen != null) b.Append("OfficialSeen=").Append(OfficialSeen).Append("\r\n");
+            if (ReleaseAsked != null) b.Append("ReleaseAsked=").Append(ReleaseAsked).Append("\r\n");
             b.Append("CheckOnStart=").Append(CheckOnStart ? "1" : "0").Append("\r\n");
             b.Append("CloseOnPlay=").Append(CloseOnPlay ? "1" : "0").Append("\r\n");
             // A card's default is never saved as a choice, so it follows the card when the player changes it.
@@ -314,6 +317,24 @@ namespace ReleaseGate
         public static bool SameVersion(string a, string b)
         {
             return a != null && b != null && string.Equals(Bare(a), Bare(b), StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// The question about a release the install doesn't have, for every launcher window; null when it is current or the player was
+        /// already asked about this release. The release counts as asked from here on. A record that can't be saved gives null, or every
+        /// start would ask again.
+        /// </summary>
+        public static string TakeRelease(LauncherSettings s, string installed, string latest)
+        {
+            if (installed == null || latest == null || SameVersion(installed, latest) || SameVersion(s.ReleaseAsked, latest)) return null;
+            string before = s.ReleaseAsked;
+            s.ReleaseAsked = Bare(latest);
+            if (s.Save() != null)
+            {
+                s.ReleaseAsked = before;
+                return null;
+            }
+            return "UCU " + Bare(latest) + " is available. You have " + Bare(installed) + ".\n\nUpdate now? Only the files that changed are downloaded; your saves and settings stay.";
         }
 
         /// <summary>Release pages are shown on the main repository, which carries the notes; the data repository's copy has only files.</summary>

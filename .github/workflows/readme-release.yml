@@ -1,0 +1,34 @@
+# When a release is published, puts the latest one in README.md's "Current Release" block and rebuilds the website.
+name: README release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: readme-release
+
+jobs:
+  update:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          python3 .github/scripts/readme-release.py "$tag"
+          if git diff --quiet; then echo "README.md already names $tag"; exit 0; fi
+          git config user.name InternetDadCo
+          git config user.email 353763065+InternetDadCo@users.noreply.github.com
+          git commit -m "Update for UCU ${tag#v}" -- README.md
+          git push
+          gh workflow run pages.yml --ref main   # a push made with this token doesn't start other workflows

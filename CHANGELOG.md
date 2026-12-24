@@ -1,6 +1,14 @@
 # Changelog
 
-The latest release is [3.2.1-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.1-3B).
+The latest release is [3.2.2-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.2-3B).
+
+## 3.2.2-3B (BTUCU 3.2.2 Beta 3)
+
+Fixes dark blocks that flashed on rocks and cliffs on macOS, and a loading screen that never closed when a career save failed to load.
+
+- [UCU Bugfix] **On macOS, dark blocks should no longer flash on rocks and cliffs while the camera moves.** They showed with *Reflections* on, when one bad pixel spread to its neighbors. A single dark pixel may still show now and then.
+- [Retail Bugfix] **A career save that fails to load no longer leaves you on the loading screen.** You now see the error and return to the main menu.
+- [Mod Support] **The skirmish Mech Bay's *Clash*, *Battle* and *War* filters list the right stock lances when a mod raises the cost limits.** *Clash* also listed the medium lances, and *War* listed none.
 
 ## 3.2.1-3B (BTUCU 3.2.1 Beta 3)
 

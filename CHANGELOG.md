@@ -1,14 +1,32 @@
 # Changelog
 
-The latest release is [3.1.14-2B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.1.14-2B).
+The latest release is [3.2.0-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.0-3B).
 
-## (Unreleased) Next release
+## 3.2.0-3B (BTUCU 3.2.0 Beta 3)
 
-In progress and not released yet.
+Adds AMD FSR upscaling on Windows, shortens several loading times, and lets enemy 'Mechs use Death From Above.
 
+- [New Feature] **AMD FSR upscaling on Windows.** *FSR Quality*, *Balanced* and *Performance* under *Video > Upscaling* draw the battle at a lower resolution and scale it up, for a higher frame rate. FSR also runs on other makers' cards and needs DirectX 12, the launcher's default. If it can't run, the game uses STP.
+- [UCU Bugfix] **Changing *Upscaling* with ray tracing on no longer turns the 3D scene black.**
+- [Retail Bugfix] **Enemy 'Mechs with healthy legs can now use Death From Above.** In the original game, the AI only considered the attack once its legs were badly damaged, and then turned it down for that same damage. It also overrated its chance to hit.
+- [Retail Bugfix] **An enemy unit no longer does nothing for the rest of a battle after an error in its AI.** It now starts fresh on its next turn.
+- [Retail Bugfix] **The store's *Weapons*, *Ammo*, *Equipment* and *'Mechs* tabs list their items in order.** They now sort by type and name, as the *All* tab does. The original game showed them in no particular order.
+- [Multiplayer] **In co-op, the store keeps your tab, filter and sort order when it refreshes.** It used to go back to *All*, for example after another player bought something.
 - [Performance] **A new career reaches the commander appearance screen sooner.** The game drew every commander portrait before it showed the screen. It now draws the first page and fills in the rest while you choose. With BTA 21.0's 420 portraits, the wait after *Start* fell from 51 seconds to 18.
 - [Performance] **Saved games load about a second faster with large modpacks (e.g. BTA 21.0).** While a scene had no sun, as on a loading screen, the game searched every object for one each time a camera drew. It now looks four times a second. A BTA 21.0 save that took 13.4 seconds to load takes 12.5.
 - [Performance] **The game starts about a second sooner with the Mech Painter installed.** The painter used to decode every paint pattern's masks at startup. It now decodes a pattern's masks the first time a 'Mech shows it.
+- [Performance] **13 character portraits use far less memory.** The original game stores them at four times the size of the others. Loading all 13 now takes 17 MB instead of 268, and they look the same on screen.
+- [Performance] **On macOS, music no longer builds up in memory during long sessions.** The game kept every piece of music it had finished playing.
+- [UCU Bugfix] **Save and Apply to All Mechs in the Mech Painter now paints every 'Mech that can wear the scheme.** Some Community Asset Bundle 'Mechs showed as saved but went back to their old colors when you opened them. If that happened to yours, apply the paint again.
+- [UCU Bugfix] **The Travel Speed setting no longer lowers your difficulty score in BTA.** It took 1.00 off the score at every speed.
+- [Mod Adapter] **You can load a save made in the middle of a Mission Control mission.** On contract types that Mission Control adds, such as Blackout, the battle never took a turn after the load. A save made before this release still can't be loaded; start the mission again from an earlier one.
+- [Mod Support] **On macOS and Linux, CustomUnits no longer starts a unit's engine sound twice.** UCU's sound engine didn't tell the mod that the sound was already playing.
+- [Launcher] **On macOS and Linux, you can try a failed install again without restarting the launcher.** The second try used to skip the downloads and then report thousands of failed checks.
+- [Mod Support] **Mods can do more with units, ships and skirmish.** They can add units that start a contract off the map, let a unit ride on an enemy, keep chosen upgrades when you change ships, and raise the skirmish lance cost limits. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Saving a battle again after you load it keeps units off the map, attached units and ejected pilots as they were.** The second save lost them. Dormant in UCU unless activated by a mod.
+- [Mod Support] **You can save during a mission while an ejected pilot is on foot.** The save used to fail. Dormant in UCU unless activated by a mod.
+- [Mod Support] **A co-op battle with powered-down units no longer ends after a resync.** The two PCs disagreed about those units each time a guest reloaded the battle. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Leaving or boarding a 'Mech out of turn no longer causes a co-op resync.** It now happens on every PC at the same moment. Dormant in UCU unless activated by a mod.
 
 ## 3.1.14-2B (BTUCU 3.1.14 Beta 2)
 

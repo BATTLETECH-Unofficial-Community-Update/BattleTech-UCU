@@ -413,6 +413,9 @@ namespace ReleaseGate
             // Before any server is asked. BATTLETECH itself looks like 2.x, so its own refusals come before the line's.
             string inside = Installer.InsideRetail(dest, retail) ?? Installer.DestRefusal(dest, new Entry[0]) ?? Lines.Refusal(dest);
             if (inside != null) return Fail(inside, (int)InstallResult.Failed);
+            // The window runs retries in this process. A previous remote release makes HasPackage
+            // true and would skip Fetch on the next attempt. Keep resumable downloads on disk.
+            Installer.ForgetPackage();
             if (remote == null && !Installer.HasPackage) remote = Remote.DefaultSource;
             if (remote != null)
             {

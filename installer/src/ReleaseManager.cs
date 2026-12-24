@@ -112,7 +112,8 @@ namespace ReleaseGate
             "dstoragecore.dll", "D3D12", "MonoBleedingEdge", "CoreCLR", "Managed", "UnityClrProfiler.dll",
             "concrt140.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll", "msvcp140_codecvt_ids.dll",
             "vcruntime140.dll", "vcruntime140_1.dll", "vcruntime140_threads.dll",
-            "BattleTech_Data", "ModSupport", "NVUnityPlugin.dll", "nvngx_dlss.dll" };
+            "BattleTech_Data", "ModSupport", "NVUnityPlugin.dll", "nvngx_dlss.dll",
+            "AMDUnityPlugin.dll", "amd_fidelityfx_loader_dx12.dll", "amd_fidelityfx_upscaler_dx12.dll" };
 
         public static PlayerInfo Player(string dir)
         {

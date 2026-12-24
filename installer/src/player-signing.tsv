@@ -48,6 +48,7 @@ sign	Managed/com.rlabrecque.steamworks.net.dll
 leave	Managed/GalaxyCSharp.dll	c00d02cda71afea94c58c9dd2d0f537ec748bfa094fab740c115cb8386232ca798a38111666eb1ad6c76a4e5b364072f5893c7bc333089e3f61b12b574e3ea9e
 leave	Managed/InControl.dll	f2804fad92a889fc3da3838d0f8c26a96c3096d89772a34dee830ad73c1fb6521c8cdbe7380cdefedf560e0525cf717178f4cb6ed294e11dd2eeac880ddfc316
 vendor	.NET
+vendor	Advanced Micro Devices
 vendor	Microsoft Corporation
 vendor	Microsoft Windows
 vendor	Microsoft Windows Software Compatibility Publisher

@@ -29,7 +29,9 @@ namespace ReleaseGate
             {
                 "Assembly-CSharp.dll", "Assembly-CSharp-firstpass.dll", "Dapper.Unity.dll", "InControl.dll",
                 "Mono.Data.Sqlite.dll", "Newtonsoft.Json.dll", "Unity.TextMeshPro.dll", "UnityEngine.dll", "UnityEngine.UI.dll",
-                "DOTween.dll", "DOTweenPro.dll" // for mods that use DOTweenAnimation or HBSDOTweenButton
+                "DOTween.dll", "DOTweenPro.dll", // for mods that use DOTweenAnimation or HBSDOTweenButton
+                "ShadowrunDTO.dll", "BattleTech.Common.dll", // isogame and other game types outside Assembly-CSharp
+                "Unity.RenderPipelines.Core.Runtime.dll", "Unity.RenderPipelines.Universal.Runtime.dll" // for mods with their own shaders
             })
             {
                 string path = Path.Combine(managed, name);
@@ -79,8 +81,8 @@ namespace ReleaseGate
         {
             return "# UCU Unity 7 managed references\n\n" +
                 "Compile-time references from the UCU CoreCLR player build " + version + ".\n\n" +
-                "The package contains the game, firstpass, Dapper, InControl, SQLite, Newtonsoft, TextMeshPro, " +
-                "UnityEngine, and `UnityEngine.*Module.dll` references used by ModTek from the player's root `Managed` folder. " +
+                "The package contains the game, firstpass, Dapper, InControl, SQLite, Newtonsoft, TextMeshPro, DOTween, ShadowrunDTO, BattleTech.Common, URP, " +
+                "UnityEngine, and `UnityEngine.*Module.dll` references used by ModTek and mods from the player's root `Managed` folder. " +
                 ".NET 10 framework references come from the SDK. " +
                 "`mscorlib.dll` is intentionally excluded because the player copy is a CoreCLR facade.\n\n" +
                 "All assemblies are under `ref/net10.0/`; they are compile-time references and are not runtime payloads.\n";

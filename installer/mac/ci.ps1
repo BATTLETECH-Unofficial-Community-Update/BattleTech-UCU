@@ -3,7 +3,7 @@
 # GitHub only signs, notarizes and staples them (.github/workflows/mac-app.yml).
 #   ci.ps1 -Out <new folder outside the repository> [-Commit <rev>] [-TokenFile <org token>] [-Unity7] [-NoDispatch]
 # -Unity7 builds and signs the Unity 7 tool only (Apple silicon). The two unsigned tools go to a pre-release mac-input-<commit> of the private repository; earlier ones are deleted first.
-# -NoDispatch stops after the upload. Needs build.ps1's SDK, and gh.
+# -NoDispatch stops after the upload. Needs build.ps1's SDK.
 param([Parameter(Mandatory)][string]$Out, [string]$Commit = 'HEAD', [string]$TokenFile, [switch]$Unity7, [switch]$NoDispatch)
 $ErrorActionPreference = 'Stop'
 $repo = (& git -C $PSScriptRoot rev-parse --show-toplevel).Trim()
@@ -25,17 +25,25 @@ Expand-Archive "$Out\src.zip" "$Out\src"
 $assets = @(foreach ($rid in $(if ($Unity7) { 'osx-arm64' } else { 'osx-arm64', 'osx-x64' })) { Copy-Item "$Out\build\$rid\ucu" "$Out\assets\ucu-$rid"; "$Out\assets\ucu-$rid" })
 $assets | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $(Split-Path -Leaf $_)" }
 
-$env:GH_TOKEN = (Get-Content -Raw $TokenFile).Trim()
-try {
-    $tag = "mac-input-$($sha.Substring(0, 10))"
-    $old = @(& gh release list --repo $private --limit 100 --json tagName --jq '.[].tagName' | Where-Object { $_ -like 'mac-input-*' })
-    foreach ($t in $old) { & gh release delete $t --repo $private --cleanup-tag --yes }
-    & gh release create $tag --repo $private --target $sha --prerelease --latest=false --title $tag --notes 'Unsigned ucu tools for the Mac setup app workflow (mac/ci.ps1). Deleted by the next run of it.' @assets
-    if ($LASTEXITCODE -ne 0) { throw 'gh release create failed.' }
-    if ($NoDispatch) { "Uploaded $tag; not dispatched." }
-    else {
-        & gh workflow run mac-app.yml --repo $private --ref main -f "commit=$sha" -f "tools_release=$tag" -f "unity7=$("$Unity7".ToLower())"
-        if ($LASTEXITCODE -ne 0) { throw 'gh workflow run failed.' }
-        "Dispatched Mac setup app for $sha."
-    }
-} finally { Remove-Item Env:\GH_TOKEN -ErrorAction SilentlyContinue }
+# GitHub's REST API with the org token, never the gh CLI (Sam, 2026-12-23).
+$head = @{ Authorization = "Bearer $((Get-Content -Raw $TokenFile).Trim())"; Accept = 'application/vnd.github+json'; 'User-Agent' = 'api-client' }
+$api = "https://api.github.com/repos/$private"
+$tag = "mac-input-$($sha.Substring(0, 10))"
+$old = @((Invoke-RestMethod "$api/releases?per_page=100" -Headers $head) | Where-Object { $_.tag_name -like 'mac-input-*' })
+foreach ($r in $old) {
+    $null = Invoke-RestMethod "$api/releases/$($r.id)" -Method Delete -Headers $head
+    $null = Invoke-RestMethod "$api/git/refs/tags/$($r.tag_name)" -Method Delete -Headers $head
+}
+$body = @{ tag_name = $tag; target_commitish = $sha; name = $tag; prerelease = $true; make_latest = 'false'
+    body = 'Unsigned ucu tools for the Mac setup app workflow (mac/ci.ps1). Deleted by the next run of it.' } | ConvertTo-Json
+$release = Invoke-RestMethod "$api/releases" -Method Post -Headers $head -Body $body -ContentType 'application/json'
+foreach ($a in $assets) {
+    $up = ($release.upload_url -replace '\{.*$') + '?name=' + (Split-Path -Leaf $a)
+    $null = Invoke-RestMethod $up -Method Post -Headers $head -InFile $a -ContentType 'application/octet-stream' -TimeoutSec 1800
+}
+if ($NoDispatch) { "Uploaded $tag; not dispatched." }
+else {
+    $body = @{ ref = 'main'; inputs = @{ commit = $sha; tools_release = $tag; unity7 = "$Unity7".ToLower() } } | ConvertTo-Json
+    $null = Invoke-RestMethod "$api/actions/workflows/mac-app.yml/dispatches" -Method Post -Headers $head -Body $body -ContentType 'application/json'
+    "Dispatched Mac setup app for $sha."
+}

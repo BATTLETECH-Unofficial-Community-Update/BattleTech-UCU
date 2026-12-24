@@ -513,8 +513,8 @@ namespace ReleaseGate
                 + "On any other card the game keeps its own anti-aliasing.";
             tip.SetToolTip(dlssLabel, dlssTip);
             tip.SetToolTip(_dlss, dlssTip);
-            // 3.x: DLAA is the game's own Video > Upscaling choice (URP's DLSS upscaler); the credit stays here (D-20261129-3).
-            Span(t, dlssInGame = new Label { Text = "DLAA (Video > Upscaling in the game) uses NVIDIA DLSS, a technology of NVIDIA Corporation. NVIDIA and DLSS are trademarks of NVIDIA Corporation.", AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 3) });
+            // 3.x: DLAA and DLSS are the game's own Video > Upscaling choices (URP's DLSS upscaler); the credit stays here (D-20261129-3).
+            Span(t, dlssInGame = new Label { Text = "DLAA and DLSS (Video > Upscaling in the game) use NVIDIA DLSS, a technology of NVIDIA Corporation. NVIDIA and DLSS are trademarks of NVIDIA Corporation.", AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 3) });
             _twoOnly.AddRange(new Control[] { dlssLabel, _dlss, dlssCredit });
             _threeOnly.Add(dlssInGame);
             Span(t, new Label { Text = "Extra launch options, passed to BattleTech.exe (for example -screen-fullscreen 0)", AutoSize = true, MaximumSize = new Size(590, 0), Margin = new Padding(3, 8, 3, 3) });

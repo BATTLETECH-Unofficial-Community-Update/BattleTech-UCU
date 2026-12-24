@@ -69,12 +69,12 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 ## Current Release
 
 <!-- release-version -->
-**Version [3.0.5-1B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.0.5-1B)** (UCU 3.0.5 Beta 1), available to anyone who owns a retail copy through Steam or GOG. See ([Release Notes](https://docs.btucu.org/changelog/)) for details. Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
+**Version [3.2.1-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.1-3B)** (UCU 3.2.1 Beta 3), available to anyone who owns a retail copy through Steam or GOG. See ([Release Notes](https://docs.btucu.org/changelog/)) for details. Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
 
 - **3**: Major release. The 3 series runs on Unity 7 and CoreCLR.
-- **0**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
-- **2**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
-- **1B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 1' in this example)
+- **2**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
+- **1**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
+- **3B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 3' in this example)
 <!-- /release-version -->
 
 UCU is committed to **zero breaking changes**, meaning that a save from the retail release or an earlier UCU release should continue to load in the latest release.

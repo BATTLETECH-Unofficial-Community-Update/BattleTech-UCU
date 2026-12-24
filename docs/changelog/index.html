@@ -1,55 +1,17 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BTUCU changelog</title>
+---
+layout: default
+title: BTUCU changelog
+---
 <!-- Shows the main branch's CHANGELOG.md, filtered by the [Category] tag each entry starts with.
      Links: ?tag=retail-bugfix   ?tag=retail-bugfix,ucu-bugfix   #3.1.14-2B
      A new category needs no change here: it appears as soon as an entry uses it. To make its tag a link on GitHub,
      add its address to the list at the end of CHANGELOG.md. -->
-<style>
-  :root {
-    color-scheme: light dark;
-    --bg: light-dark(#f6f5f2, #15181b);
-    --text: light-dark(#22262a, #dcdfe1);
-    --muted: light-dark(#5d656c, #98a1a8);
-    --line: light-dark(#d5d3cc, #333a40);
-    --accent: light-dark(#9a4408, #f0a050);
-    --on-accent: light-dark(#ffffff, #15181b);
-  }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.55 system-ui, sans-serif; }
-  main { max-width: 52rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
-  h1 { margin: 0 0 .25rem; font-size: 1.9rem; }
-  h2 { margin: 2.5rem 0 .5rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 1.2rem; }
-  h2 a { color: inherit; text-decoration: none; }
-  h2 a:hover { text-decoration: underline; }
-  h3 { margin: 1.5rem 0 .25rem; font-size: 1rem; }
-  a { color: var(--accent); }
-  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  p { margin: .5rem 0; }
-  ul { margin: .5rem 0; padding-left: 1.2rem; }
-  li { margin: .6rem 0; overflow-wrap: anywhere; }
-  code { font-size: .9em; }
-  nav { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.5rem 0 .75rem; }
-  nav a { padding: .3rem .7rem; border: 1px solid var(--line); border-radius: 4px; color: inherit; text-decoration: none; }
-  nav a:hover { border-color: var(--accent); }
-  nav a[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  nav span { opacity: .75; font-variant-numeric: tabular-nums; }
-  .tag { font-size: .85rem; font-weight: 600; text-decoration: none; }
-  .tag:hover { text-decoration: underline; }
-  #status { color: var(--muted); }
-</style>
-</head>
-<body>
-<main>
-  <h1>BTUCU changelog</h1>
-  <p>Select one or more categories from the release notes below.</p>
-  <nav id="tags" aria-label="Categories"></nav>
-  <p id="status" role="status">Loading the changelog…</p>
-  <div id="log"></div>
-  <noscript><p>This page needs JavaScript. You can read the <a href="https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/blob/main/CHANGELOG.md">changelog on GitHub</a>.</p></noscript>
-</main>
+<h1>BTUCU changelog</h1>
+<p>Select one or more categories from the release notes below.</p>
+<nav id="tags" aria-label="Categories"></nav>
+<p id="status" role="status">Loading the changelog…</p>
+<div id="log"></div>
+<noscript><p>This page needs JavaScript. You can read the <a href="https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/blob/main/CHANGELOG.md">changelog on GitHub</a>.</p></noscript>
 <script>
 const REPO = 'BATTLETECH-Unofficial-Community-Update/BattleTech-UCU';
 // Sections written before entries had tags, whose heading says what every entry is.
@@ -167,5 +129,3 @@ fetch(`https://raw.githubusercontent.com/${REPO}/main/CHANGELOG.md`)
     $('status').innerHTML = `The changelog couldn't be loaded. You can read it <a href="https://github.com/${REPO}/blob/main/CHANGELOG.md">on GitHub</a>.`;
   });
 </script>
-</body>
-</html>

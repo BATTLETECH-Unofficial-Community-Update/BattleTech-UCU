@@ -37,6 +37,7 @@ h3 { margin: 1.5rem 0 .25rem; font-size: 1rem; }
 p { margin: .75rem 0; }
 ul, ol { margin: .5rem 0; padding-left: 1.2rem; }
 li { margin: .4rem 0; }
+li:has(> input) { list-style: none; }
 img { max-width: 100%; }
 hr { margin: 2.5rem 0; border: 0; }
 code { font-size: .9em; }

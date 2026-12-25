@@ -17,6 +17,7 @@ namespace ReleaseGate
     {
         SupportNoticeForm()
         {
+            SuspendLayout();     // the display's scaling is applied once, at ResumeLayout, to the size and every control
             Text = SupportNotice.Title;
             Font = SystemFonts.MessageBoxFont;
             AutoScaleDimensions = new SizeF(96, 96);
@@ -56,6 +57,7 @@ namespace ReleaseGate
             CancelButton = no;
             AcceptButton = yes;
             Shown += (s, e) => yes.Focus();
+            ResumeLayout(true);
         }
 
         /// <summary>True when the player pressed "I Understand".</summary>
@@ -90,6 +92,7 @@ namespace ReleaseGate
         public LinkForm(string title, Action<int> done)
         {
             _done = done;
+            SuspendLayout();     // the display's scaling is applied once, at ResumeLayout, to the size and every control
             Text = title;
             Font = SystemFonts.MessageBoxFont;
             AutoScaleDimensions = new SizeF(96, 96);
@@ -115,6 +118,7 @@ namespace ReleaseGate
             _tick.Tick += (s, e) => _art.Invalidate();
             FormClosing += (s, e) => { if (Running && e.CloseReason != CloseReason.WindowsShutDown) e.Cancel = true; };
             ShowProgress();
+            ResumeLayout(true);
         }
 
         protected override void Dispose(bool disposing)

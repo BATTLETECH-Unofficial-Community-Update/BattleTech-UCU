@@ -40,6 +40,7 @@ namespace ReleaseGate
             _recorded = recorded ?? new Dictionary<string, string[]>();
             _ucu = ucuVersion;
             Index = index;
+            SuspendLayout();     // the display's scaling is applied once, at ResumeLayout, to the size and every control
             Text = "Official mods";
             Name = "OfficialModsForm";
             AutoScaleDimensions = new SizeF(96F, 96F);
@@ -80,6 +81,7 @@ namespace ReleaseGate
                 DialogResult = DialogResult.OK;
             };
             Shown += (s, e) => ReadList();
+            ResumeLayout(true);
         }
 
         void ReadList()
@@ -134,6 +136,8 @@ namespace ReleaseGate
 
         void Add(string id, string title, string description, bool enabled, bool isNew = false)
         {
+            // Added after the window was scaled, so these sizes are scaled here.
+            int dpi = DeviceDpi;
             var box = new CheckBox
             {
                 Name = "OfficialMod_" + id,
@@ -143,11 +147,11 @@ namespace ReleaseGate
                 Enabled = enabled,
                 Checked = _chosen.Contains(id),
                 Font = new Font(Font, FontStyle.Bold),
-                Margin = new Padding(6, 8, 3, 0),
+                Margin = new Padding(6 * dpi / 96, 8 * dpi / 96, 3 * dpi / 96, 0),
                 AccessibleDescription = description,
             };
             if (isNew) box.ForeColor = Color.FromArgb(0, 110, 50);
-            var note = new Label { Text = description, AutoSize = true, MaximumSize = new Size(440, 0), Margin = new Padding(24, 0, 3, 4), ForeColor = SystemColors.GrayText };
+            var note = new Label { Text = description, AutoSize = true, MaximumSize = new Size(440 * dpi / 96, 0), Margin = new Padding(24 * dpi / 96, 0, 3 * dpi / 96, 4 * dpi / 96), ForeColor = SystemColors.GrayText };
             _boxes.Add(box);
             _list.Controls.Add(box);
             _list.Controls.Add(note);
@@ -164,6 +168,7 @@ namespace ReleaseGate
 
         public StartQuestionForm(string title, string text, string yes)
         {
+            SuspendLayout();     // the display's scaling is applied once, at ResumeLayout, to the size and every control
             Text = title;
             Name = "StartQuestionForm";
             Yes.Text = yes;
@@ -188,6 +193,7 @@ namespace ReleaseGate
             later.Click += (s, e) => Close();
             // CenterParent works for a modal window only.
             Load += (s, e) => Location = new Point(Owner.Left + (Owner.Width - Width) / 2, Owner.Top + (Owner.Height - Height) / 2);
+            ResumeLayout(true);
         }
     }
 }

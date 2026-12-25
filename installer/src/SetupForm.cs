@@ -774,8 +774,6 @@ namespace ReleaseGate
             using (var f = new Form
             {
                 Text = string.Format("Modified retail file ({0} of {1})", index, total),
-                AutoScaleDimensions = new SizeF(96F, 96F),
-                AutoScaleMode = AutoScaleMode.Dpi,
                 Font = SystemFonts.MessageBoxFont,
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 MinimizeBox = false,
@@ -825,6 +823,9 @@ namespace ReleaseGate
                 buttons.Controls.Add(copyBtn);
                 t.Controls.Add(buttons);
                 f.Controls.Add(t);
+                // Last: setting these scales what the form holds at that moment, and nothing added later.
+                f.AutoScaleDimensions = new SizeF(96F, 96F);
+                f.AutoScaleMode = AutoScaleMode.Dpi;
                 f.AcceptButton = copyBtn;
                 f.CancelButton = cancelBtn;
                 DialogResult dr = f.ShowDialog(this);

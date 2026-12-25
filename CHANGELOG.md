@@ -1,14 +1,15 @@
 # Changelog
 
-The latest release is [3.2.2-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.2-3B).
+The latest release is [3.2.3-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.3-3B).
 
 ## 3.2.3-3B (BTUCU 3.2.3 Beta 3)
 
 Adds controller support, fixes the star map and 'Mech footprints, and makes co-op recover better when the host drops out.
 
-- [New Feature] **You can play with a controller.** The left stick moves a pointer that works on every screen, the right stick moves the camera or scrolls lists, and the D-pad steps through menus. Your mouse takes over again as soon as you move it. We tested this with a simulated controller only, so please [tell us](https://issues.btucu.org) how yours works: the model, USB or Bluetooth, your system, and whether Steam Input is on.
+- [New Feature] **You can play with a controller.** The left stick moves a pointer that works on every screen, the right stick moves the camera or scrolls lists, and the D-pad steps through menus and zooms the battle camera and star map. Your mouse takes over again as soon as you move it. We tested this with a simulated controller only, so please [tell us](https://issues.btucu.org) how yours works: the model, USB or Bluetooth, your system, and whether Steam Input is on.
 - [UCU Bugfix] **The star map no longer leaves trails of stars while you scroll.** Lights from the room behind it no longer show over the map, and its colors are closer to the original game's.
 - [UCU Bugfix] **'Mech footprints look like the original game's again.** Each step left flat smears beside the foot. On macOS, footprints were probably missing.
+- [UCU Bugfix] **On macOS and Linux, one broken sound no longer silences every sound after it.** The game skips that sound and notes it in the log. It also notes when it has to refuse a sound, so if your effects go silent, please send us [a bug report](https://issues.btucu.org).
 - [Retail Bugfix] **After a flashpoint briefing, the planet no longer cuts through the Leopard's rooms.** It covered most of the Command Center, the Barracks and Navigation.
 - [Multiplayer] **A guest no longer gets stuck on the loading screen when the host drops out.** If the host is still there, the guest rejoins.
 - [Multiplayer] **A guest gets back to the main menu cleanly when the host closes the session.**

@@ -2,6 +2,28 @@
 
 The latest release is [3.2.2-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.2-3B).
 
+## 3.2.3-3B (BTUCU 3.2.3 Beta 3)
+
+Adds controller support, fixes the star map and 'Mech footprints, and makes co-op recover better when the host drops out.
+
+- [New Feature] **You can play with a controller.** The left stick moves a pointer that works on every screen, the right stick moves the camera or scrolls lists, and the D-pad steps through menus. Your mouse takes over again as soon as you move it. We tested this with a simulated controller only, so please [tell us](https://issues.btucu.org) how yours works: the model, USB or Bluetooth, your system, and whether Steam Input is on.
+- [UCU Bugfix] **The star map no longer leaves trails of stars while you scroll.** Lights from the room behind it no longer show over the map, and its colors are closer to the original game's.
+- [UCU Bugfix] **'Mech footprints look like the original game's again.** Each step left flat smears beside the foot. On macOS, footprints were probably missing.
+- [Retail Bugfix] **After a flashpoint briefing, the planet no longer cuts through the Leopard's rooms.** It covered most of the Command Center, the Barracks and Navigation.
+- [Multiplayer] **A guest no longer gets stuck on the loading screen when the host drops out.** If the host is still there, the guest rejoins.
+- [Multiplayer] **A guest gets back to the main menu cleanly when the host closes the session.**
+- [Multiplayer] **A guest's Mech Lab always reserves the parts it takes from storage.** Another player could sometimes take the same part, and the refit was then refused.
+- [Mod Adapter] **In BTA co-op, a guest keeps more of the mods' data after a resync.** This covers IRTweaks, CollateralDamage and CustomUnits.
+- [Mod Adapter] **Mission Control countdowns keep running after you load a save made during a mission.** A loaded Combat Patrol never got its artillery or its time limit. Saves made before this release aren't repaired.
+- [Mod Support] **The salvage screen no longer breaks when a mod leaves a destroyed row behind.** It showed "Select 0 items" and let you pick nothing. An old BattletechPerformanceFix did this after *Revert* in the Mech Lab.
+- [Launcher] **The launcher asks once per release whether to update.**
+- [Mod Support] **Mods can carry a battlefield into the next contract: damaged and destroyed buildings, wrecks, scorch marks and unit damage.** Dormant in UCU unless activated by a mod.
+- [Mod Support] **Mods can add battle armor squads.** Each hit lands on one trooper, and the squad falls with its last one. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Mods can react when a unit's activation begins, give the units they add their own emblem, and see which parts open Mech Labs have reserved.** Dormant in UCU unless activated by a mod.
+- [Mod Support] **In co-op, powering up, attaching, detaching and leaving or entering the map out of turn no longer cause a resync.** Dormant in UCU unless activated by a mod.
+- [Mod Support] **The skirmish Mech Bay's filter buttons show the new cost limits when a mod raises them.**
+- [Mod Support] **A stored vehicle or fighter shows its own icon in the Mech Bay's *Storage* tab.** Selecting one without an icon no longer causes an error.
+
 ## 3.2.2-3B (BTUCU 3.2.2 Beta 3)
 
 Fixes dark blocks that flashed on rocks and cliffs on macOS, and a loading screen that never closed when a career save failed to load.

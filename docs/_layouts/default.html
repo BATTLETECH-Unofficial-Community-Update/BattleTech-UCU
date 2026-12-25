@@ -11,13 +11,13 @@
   <div>
     <a class="brand" href="{{ '/' | relative_url }}"><img src="{{ '/assets/header.jpg' | relative_url }}" width="800" height="84" alt="BATTLETECH Unofficial Community Update: home"></a>
     <nav aria-label="Site">
-      <a href="{{ '/docs/' | relative_url }}"{% unless page.url == '/' or page.url contains '/changelog/' %} aria-current="true"{% endunless %}>Docs</a>
-      <a href="{{ '/changelog/' | relative_url }}"{% if page.url contains '/changelog/' %} aria-current="true"{% endif %}>Release Notes</a>
       <a href="https://releases.btucu.org">Download</a>
-      <a href="https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU">GitHub</a>
+      <a href="{{ '/changelog/' | relative_url }}"{% if page.url contains '/changelog/' %} aria-current="true"{% endif %}>Release Notes</a>
       <a href="https://issues.btucu.org">Report an Issue</a>
       <a href="https://discord.gg/EwjeK3WWdG">Discord</a>
       <a href="https://buymeacoffee.com/btucu">Support BTUCU</a>
+      <a href="https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU">GitHub</a>
+      <a href="{{ '/docs/' | relative_url }}"{% unless page.url == '/' or page.url contains '/changelog/' %} aria-current="true"{% endunless %}>Docs</a>
     </nav>
   </div>
 </header>

@@ -1,6 +1,26 @@
 # Changelog
 
-The latest release is [3.2.3-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.3-3B).
+The latest release is [3.2.4-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.4-3B).
+
+## 3.2.4-3B (BTUCU 3.2.4 Beta 3) - Merry Christmas!
+
+Fixes the mouse cursor blinking while a controller is plugged in, allied vehicles repeating their moves in BTA night battles, and finished battles staying in memory in modded games. Also fixes several co-op faults, so everyone in a session needs this version.
+
+- [UCU Bugfix] **The mouse cursor no longer blinks while a controller is plugged in.**  Now only a button or a firm push of a stick switches to the controller.
+- [New Feature] **Controller support can be turned off.** Untick *Controller* under *Settings > Gameplay*, and the game ignores every controller. 
+- [Mod Support] **In BTA, allied vehicles no longer repeat the same move on dark maps until the AI runs out of time.** An error in reading the camera's settings for night vision kept their move from counting. It could happen in any modpack with LowVisibility.
+- [Mod Support] **In modded games, finished battles no longer leave their map data in memory.** In our BTA test, the maps of three out of four finished battles stayed loaded, so memory use grew with each contract. Now none do. Some mods still hold on to a little data from past battles.
+- [Multiplayer] **Both players start each round with the same units on the map.** When a mod brought in units at the start of a round, the two games could disagree about the turn order, and the guest had to reload the battle.
+- [Multiplayer] **Missed support weapons in melee and death-from-above attacks hit the same thing for both players.** The guest's game now waits for the host's result.
+- [Multiplayer] **A Mech Bay pop-up only acts on the 'Mech it names.** If a guest changed the bays while the host had a pop-up open, *Scrap*, *Store* or *Stop Task* could act on a different 'Mech, and a repair could be charged twice.
+- [UCU Bugfix] **A repair or refit order for a 'Mech you no longer have is canceled and refunded.** It used to cause an error every day and skip the rest of that day's events.
+- [Mod Adapter] **Mission Control reinforcements still arrive after a co-op resync.** The guest's game used to lose their countdowns.
+- [Mod Support] **A fighter that has left the map no longer keeps a destroy objective open.** Dormant in UCU unless activated by a mod.
+- [Mod Support] **Mods can keep their text in translation files.** It follows the game's language, and co-op players can use different languages. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Mods can give each unit type its own location names, armor diagram and leg equipment slots, and show a battle armor squad by its troopers.** Dormant in UCU unless activated by a mod.
+- [Mod Support] **Mods can decide what happens to riders when their carrier is destroyed, and reveal an area to one team for a few rounds.** Dormant in UCU unless activated by a mod.
+- [Mod Support] **A drop pod lands where a mod has moved the unit's spawn point, and a mod can play a missile launcher's effect outside an attack without an error.**
+- [Launcher] **Updating UCU keeps your changes to `data/debug/settings.json`.** Every update used to replace the file, so debug settings were lost. If a release changes the file, the launcher adds the new settings and keeps yours. *Repair* still restores the original. Updating to this release with an older launcher can still replace the file one last time, so copy your settings first.
 
 ## 3.2.3-3B (BTUCU 3.2.3 Beta 3)
 

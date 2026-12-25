@@ -21,6 +21,7 @@ Fixes the mouse cursor blinking while a controller is plugged in, allied vehicle
 - [Mod Support] **Mods can decide what happens to riders when their carrier is destroyed, and reveal an area to one team for a few rounds.** Dormant in UCU unless activated by a mod.
 - [Mod Support] **A drop pod lands where a mod has moved the unit's spawn point, and a mod can play a missile launcher's effect outside an attack without an error.**
 - [Launcher] **Updating UCU keeps your changes to `data/debug/settings.json`.** Every update used to replace the file, so debug settings were lost. If a release changes the file, the launcher adds the new settings and keeps yours. *Repair* still restores the original. Updating to this release with an older launcher can still replace the file one last time, so copy your settings first.
+- [Launcher] **The launcher's pop-up windows are now the right size on high-resolution screens.** On a 4K monitor with Windows display scaling at 200%, the *Official mods* window showed only one line of its list. This fix is in Windows launcher 1.0.44, released after 3.2.4-3B came out. If you already have 3.2.4-3B, the launcher offers you the update.
 
 ## 3.2.3-3B (BTUCU 3.2.3 Beta 3)
 

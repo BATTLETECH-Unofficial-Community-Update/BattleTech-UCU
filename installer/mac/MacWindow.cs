@@ -798,18 +798,19 @@ namespace ReleaseGate
         }
 
         /// <summary>Install, or update an install made by this tool; an update that finds nothing new repairs what differs.</summary>
-        void Go()
+        void Go(bool repair = false)
         {
             string dest = CurrentInstall();
             if (dest == null) { Show(_status, "Choose where to install.", Bad); return; }
             bool over = Replacing(dest);
             var a = new List<string> { Installer.HasRecord(dest) && !Installer.Unfinished(dest) && !over ? "update" : "install", "--dest", dest, "--line", Lines.Current.ToString() };
             if (over) a.Add("--over-2x");
+            else if (repair && a[0] == "update") a.Add("--repair");
             string retail = (_retail.Text ?? "").Trim();
             if (retail.Length > 0) { a.Add("--retail"); a.Add(retail); }
             a.Add(_mods.IsChecked == true ? "--mods" : "--no-mods");
             if (_officialChosen != null) { a.Add("--official-mods"); a.Add(OfficialArg(_officialChosen)); }
-            RunCommand(a[0] == "install" ? "Installing" : "Updating", a.ToArray());
+            RunCommand(repair ? "Repairing" : a[0] == "install" ? "Installing" : "Updating", a.ToArray());
         }
 
         /// <summary>Runs one ucu command on a worker thread, its output in the log box and its progress on the bar.</summary>

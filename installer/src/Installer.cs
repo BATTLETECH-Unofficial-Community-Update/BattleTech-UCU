@@ -7,8 +7,10 @@ using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 
 namespace ReleaseGate
 {
@@ -368,12 +370,19 @@ namespace ReleaseGate
 
         /// <summary>
         /// Checks every file the install folder's public manifest lists: present, same size, same SHA-512. Lists what differs
-        /// in message. Files the manifest doesn't list (saves, logs, settings, mods) are not checked. The differing files are
-        /// marked stale in the install record, so the next run rewrites them: one damaged with its size and write time kept
-        /// looks current to the record.
+        /// in message. Files the manifest doesn't list (saves, logs, settings, mods) are not checked. User edits in
+        /// data/debug/settings.json are reported without marking the install damaged or stale, so updates keep them and Repair
+        /// can still restore the shipped file.
         /// </summary>
         public static InstallResult Verify(string dest, InstallProgress progress, CancellationToken stop, out string message)
         {
+            bool editedSettings;
+            return Verify(dest, progress, stop, out message, out editedSettings);
+        }
+
+        public static InstallResult Verify(string dest, InstallProgress progress, CancellationToken stop, out string message, out bool editedSettings)
+        {
+            editedSettings = false;
             string path = Path.Combine(dest, PublicManifest.FileName);
             if (!File.Exists(path))
             {
@@ -394,17 +403,26 @@ namespace ReleaseGate
             }
             progress.Total = rows.Values.Sum(r => r.Size);
             var bad = new ConcurrentBag<string>();
+            int editedSettingsFlag = 0;
             try
             {
                 Parallel.ForEach(rows.Values.OrderByDescending(r => r.Size), new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = stop }, r =>
                 {
                     string f = Path.Combine(dest, r.Path);
                     if (!File.Exists(f)) bad.Add("missing " + r.Path);
-                    else if (new FileInfo(f).Length != r.Size) bad.Add("size " + r.Path);
-                    else if (PublicManifest.Sha512File(f) != r.Sha512) bad.Add("hash " + r.Path);
+                    else
+                    {
+                        bool sizeBad = new FileInfo(f).Length != r.Size;
+                        bool hashBad = !sizeBad && PublicManifest.Sha512File(f) != r.Sha512;
+                        if (sizeBad || hashBad)
+                        {
+                            if (IsDebugSettings(r.Path)) Interlocked.Exchange(ref editedSettingsFlag, 1);
+                            else bad.Add((sizeBad ? "size " : "hash ") + r.Path);
+                        }
 #if UCU_MAC
-                    else if (r.Exec && !MacPlatform.IsExecutable(f) && NativeCodeFile(f)) bad.Add("mode " + r.Path);   // a lost execute bit: the app wouldn't start
+                        else if (r.Exec && !MacPlatform.IsExecutable(f) && NativeCodeFile(f)) bad.Add("mode " + r.Path);   // a lost execute bit: the app wouldn't start
 #endif
+                    }
                     Interlocked.Add(ref progress.Done, r.Size);
                 });
             }
@@ -416,6 +434,7 @@ namespace ReleaseGate
 #if UCU_MAC && !UCU_LINUX
             CheckSeal(dest, bad);
 #endif
+            editedSettings = editedSettingsFlag != 0;
             string sum = "Manifest SHA-256 " + PublicManifest.Sha256Of(bytes) + ".";
             if (bad.Count > 0)
             {
@@ -435,14 +454,17 @@ namespace ReleaseGate
                 {
                     next = "They couldn't be marked for repair (" + e.Message + "), so a repair may skip them.";
                 }
-                message = string.Format("{0} of {1} files differ from the public manifest: {2}{3}. {4} {5}",
-                    l.Count, rows.Count, string.Join(", ", l.Take(5)), l.Count > 5 ? ", ..." : "", next, sum);
+                string settingsNote = editedSettings ? " (data/debug/settings.json also has user edits and will be reset on Repair.)" : "";
+                message = string.Format("{0} of {1} files differ from the public manifest: {2}{3}. {4}{5} {6}",
+                    l.Count, rows.Count, string.Join(", ", l.Take(5)), l.Count > 5 ? ", ..." : "", next, settingsNote, sum);
                 return InstallResult.Damaged;
             }
 #if UCU_MAC && !UCU_LINUX
             sum = "The signature list (CodeResources) matches what was installed. " + sum;
 #endif
-            message = string.Format("All {0} files match the public manifest. {1}", rows.Count, sum);
+            message = editedSettings
+                ? string.Format("All {0} files match the public manifest, except data/debug/settings.json which has user edits (kept on update; run Repair to reset it). {1}", rows.Count, sum)
+                : string.Format("All {0} files match the public manifest. {1}", rows.Count, sum);
             return InstallResult.Installed;
         }
 
@@ -463,7 +485,7 @@ namespace ReleaseGate
 
         /// <summary>As above, giving the whole plan (null when the folder is refused before it is read); progress counts the package files read.
         /// allowReplaceOffer lets the window plan a folder holding UCU 2.x before the player agrees to replace it.</summary>
-        public static string CheckDest(string dest, RetailCheck c, out Plan plan, InstallProgress progress, bool allowReplaceOffer = false)
+        public static string CheckDest(string dest, RetailCheck c, out Plan plan, InstallProgress progress, bool allowReplaceOffer = false, bool repair = false)
         {
             plan = null;
             long space = 0;
@@ -516,7 +538,7 @@ namespace ReleaseGate
             if (holdsPackage && real.StartsWith(RealPath(PackageFolder).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
                 return "Install somewhere outside this package folder.";
 #endif
-            try { plan = PlanInstall(c, full, progress); space = plan.Space; }
+            try { plan = PlanInstall(c, full, progress, repair); space = plan.Space; }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 return "That folder can't be read: " + e.Message;
@@ -1162,13 +1184,161 @@ namespace ReleaseGate
             return f.Exists ? f.Length : 0;
         }
 
+        internal static bool IsDebugSettings(string rel)
+        {
+            if (string.IsNullOrEmpty(rel)) return false;
+            string p = rel.Replace('\\', '/');
+#if UCU_MAC && !UCU_LINUX
+            return string.Equals(p, "BattleTech.app/Contents/Resources/Data/StreamingAssets/data/debug/settings.json", StringComparison.OrdinalIgnoreCase);
+#else
+            return string.Equals(p, "BattleTech_Data/StreamingAssets/data/debug/settings.json", StringComparison.OrdinalIgnoreCase);
+#endif
+        }
+
+        static bool IsPreservedDebugSettings(string dest, Dictionary<string, string[]> old, Entry e, bool repair)
+        {
+            if (repair || !IsDebugSettings(e.Path)) return false;
+            string[] had;
+            return old.TryGetValue(e.Path, out had) && had[1] == e.Sha256 && File.Exists(Path.Combine(dest, e.Path));
+        }
+
+        static bool HasUserEdits(string target, string[] had)
+        {
+            if (had == null || !File.Exists(target)) return false;
+            if (had[1] != "-" && Stamp(target, had[1]).SequenceEqual(had)) return false;
+            return had[1] == "-" || !string.Equals(Gate.HashFile(target), had[1], StringComparison.OrdinalIgnoreCase);
+        }
+
+        static bool TryMergeDebugSettings(string userJson, string shippedJson, out string mergedJson)
+        {
+            mergedJson = null;
+            var js = new JavaScriptSerializer();
+            Dictionary<string, object> user, shipped;
+            try
+            {
+                user = js.DeserializeObject(userJson) as Dictionary<string, object>;
+                shipped = js.DeserializeObject(shippedJson) as Dictionary<string, object>;
+            }
+            catch (Exception e) when (e is ArgumentException || e is InvalidOperationException) { return false; }
+            if (user == null || shipped == null) return false;
+            var merged = new Dictionary<string, object>(shipped, StringComparer.Ordinal);
+            foreach (var kv in user)
+            {
+                object shippedVal;
+                if (!merged.TryGetValue(kv.Key, out shippedVal)) { merged[kv.Key] = kv.Value; continue; }
+                var uArr = kv.Value as object[];
+                var sArr = shippedVal as object[];
+                if (uArr != null && sArr != null)
+                {
+                    if (IsKvArray(sArr, uArr))
+                        merged[kv.Key] = MergeKvArray(sArr, uArr);
+                    else if (kv.Key == "fileLogAppenders" || kv.Key == "filesToLoadOnTopOfThis")
+                        merged[kv.Key] = MergeDistinctArray(sArr, uArr);
+                    else
+                        merged[kv.Key] = kv.Value;
+                }
+                else if (kv.Value is Dictionary<string, object> uObj && shippedVal is Dictionary<string, object> sObj)
+                {
+                    var obj = new Dictionary<string, object>(sObj, StringComparer.Ordinal);
+                    foreach (var inner in uObj) obj[inner.Key] = inner.Value;
+                    merged[kv.Key] = obj;
+                }
+                else
+                    merged[kv.Key] = kv.Value;
+            }
+            var sb = new StringBuilder();
+            FormatJson(merged, js, sb, 0);
+            sb.Append('\n');
+            string candidate = sb.ToString();
+            try
+            {
+                if (!(js.DeserializeObject(candidate) is Dictionary<string, object>)) return false;
+            }
+            catch (Exception e) when (e is ArgumentException || e is InvalidOperationException) { return false; }
+            mergedJson = candidate;
+            return true;
+        }
+
+        static bool IsKvArray(object[] a, object[] b)
+        {
+            return (a.Length > 0 || b.Length > 0) && a.Concat(b).All(x => x is Dictionary<string, object> d && d.ContainsKey("k") && d["k"] is string);
+        }
+
+        static object[] MergeKvArray(object[] shipped, object[] user)
+        {
+            var result = new List<object>(shipped.Length + user.Length);
+            var index = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (object item in shipped)
+            {
+                var d = (Dictionary<string, object>)item;
+                index[(string)d["k"]] = result.Count;
+                result.Add(d);
+            }
+            foreach (object item in user)
+            {
+                var d = (Dictionary<string, object>)item;
+                string k = (string)d["k"];
+                int at;
+                if (index.TryGetValue(k, out at)) result[at] = d;
+                else { index[k] = result.Count; result.Add(d); }
+            }
+            return result.ToArray();
+        }
+
+        static object[] MergeDistinctArray(object[] shipped, object[] user)
+        {
+            var result = new List<object>(shipped);
+            foreach (object item in user)
+            {
+                bool seen = item is string us
+                    ? result.Any(x => x is string xs && string.Equals(xs, us, StringComparison.Ordinal))
+                    : result.Any(x => Equals(x, item));
+                if (!seen) result.Add(item);
+            }
+            return result.ToArray();
+        }
+
+        static void FormatJson(object value, JavaScriptSerializer js, StringBuilder sb, int indent)
+        {
+            if (value is Dictionary<string, object> dict)
+            {
+                if (dict.Count == 0) { sb.Append("{}"); return; }
+                sb.Append("{\n");
+                int i = 0;
+                foreach (var kv in dict)
+                {
+                    sb.Append(' ', (indent + 1) * 2).Append(js.Serialize(kv.Key)).Append(": ");
+                    FormatJson(kv.Value, js, sb, indent + 1);
+                    if (++i < dict.Count) sb.Append(',');
+                    sb.Append('\n');
+                }
+                sb.Append(' ', indent * 2).Append('}');
+                return;
+            }
+            if (value is object[] arr)
+            {
+                if (arr.Length == 0) { sb.Append("[]"); return; }
+                sb.Append("[\n");
+                for (int i = 0; i < arr.Length; i++)
+                {
+                    sb.Append(' ', (indent + 1) * 2);
+                    FormatJson(arr[i], js, sb, indent + 1);
+                    if (i + 1 < arr.Length) sb.Append(',');
+                    sb.Append('\n');
+                }
+                sb.Append(' ', indent * 2).Append(']');
+                return;
+            }
+            sb.Append(js.Serialize(value));
+        }
+
         /// <summary>
         /// What an install into dest still has to do. Space counts only what isn't there yet: files already current need
         /// nothing, a file being replaced (or a .part a stopped run left) gives back its own size, and blobs already in the
         /// download folder need no more room. Asking for the whole game again made a run stopped by a full disk unresumable
         /// (GitHub issue 1).
         /// </summary>
-        public static Plan PlanInstall(RetailCheck c, string dest, InstallProgress progress = null)
+        public static Plan PlanInstall(RetailCheck c, string dest, InstallProgress progress = null, bool repair = false)
         {
             var plan = new Plan();
             Dictionary<string, string[]> old = ReadRecord(dest);
@@ -1185,7 +1355,8 @@ namespace ReleaseGate
             {
                 if (progress != null && (!link || e.RetailPath.Length > 0)) Interlocked.Increment(ref progress.Done);
                 bool linked = link && Linkable(e);
-                if (IsCurrent(dest, old, e) && (IsModifiedRetail(old, e) || !NeedsRelink(c.Folder, dest, e, link, linked))) { plan.Same++; continue; }
+                if ((IsCurrent(dest, old, e) && (IsModifiedRetail(old, e) || !NeedsRelink(c.Folder, dest, e, link, linked)))
+                    || IsPreservedDebugSettings(dest, old, e, repair)) { plan.Same++; continue; }
                 plan.Files++;
                 plan.WriteBytes += e.Size;
                 string target = Path.Combine(dest, e.Path);
@@ -1580,7 +1751,7 @@ namespace ReleaseGate
         }
 
         /// <summary>Stops after the files in progress when cancelled. Finished files stay, and a later run skips them.</summary>
-        public static InstallResult Install(RetailCheck c, string dest, InstallProgress progress, CancellationToken stop, out string message, RetailConflictPrompt onConflict = null)
+        public static InstallResult Install(RetailCheck c, string dest, InstallProgress progress, CancellationToken stop, out string message, RetailConflictPrompt onConflict = null, bool repair = false)
         {
             message = null;
             byte[] key = c.Key;
@@ -1625,7 +1796,7 @@ namespace ReleaseGate
                     return InstallResult.Failed;
                 }
             }
-            int same = 0, linkedFiles = 0;
+            int same = 0, linkedFiles = 0, mergedSettings = 0, keptUnmergedSettings = 0;
             long linkedBytes = 0, copiedRetail = 0;
             bool link = CanLink(retail, dest);
 #if UCU_MAC
@@ -1654,7 +1825,8 @@ namespace ReleaseGate
                     {
                         string target = Path.Combine(dest, e.Path);
                         bool linked = link && Linkable(e);
-                        if (IsCurrent(dest, old, e) && (IsModifiedRetail(old, e) || !NeedsRelink(retail, dest, e, link, linked)))
+                        if ((IsCurrent(dest, old, e) && (IsModifiedRetail(old, e) || !NeedsRelink(retail, dest, e, link, linked)))
+                            || IsPreservedDebugSettings(dest, old, e, repair))
                         {
                             Interlocked.Add(ref progress.Done, e.Size);
                             Interlocked.Increment(ref same);
@@ -1718,9 +1890,30 @@ namespace ReleaseGate
                             ManifestRow row = null;
                             MacPlatform.SetMode(part, c.Manifest != null && c.Manifest.TryGetValue(e.Path, out row) && row.Exec && NativeCodeFile(part));
 #endif
-                            if (File.Exists(target)) File.Delete(target);
-                            File.Move(part, target);
-                            now[e.Path] = Stamp(target, e.Sha256);
+                            string[] had;
+                            if (!repair && IsDebugSettings(e.Path) && old.TryGetValue(e.Path, out had) && HasUserEdits(target, had))
+                            {
+                                string merged;
+                                if (TryMergeDebugSettings(File.ReadAllText(target), File.ReadAllText(part), out merged))
+                                {
+                                    File.WriteAllText(part, merged, new UTF8Encoding(false));
+                                    File.Delete(target);
+                                    File.Move(part, target);
+                                    Interlocked.Increment(ref mergedSettings);
+                                }
+                                else
+                                {
+                                    File.Delete(part);
+                                    Interlocked.Increment(ref keptUnmergedSettings);
+                                }
+                                now[e.Path] = new[] { "-1", e.Sha256, "0" };
+                            }
+                            else
+                            {
+                                if (File.Exists(target)) File.Delete(target);
+                                File.Move(part, target);
+                                now[e.Path] = Stamp(target, e.Sha256);
+                            }
 #if UCU_MAC
                             // The record is written every second, not only at the end: a killed install leaves what it finished, so install resumes it.
                             lock (now)
@@ -1903,6 +2096,10 @@ namespace ReleaseGate
                     text += string.Format(" {0} modified retail file(s) were copied at your request (not checked against the public manifest).", acceptedModified);
                 else if (c.ManifestBytes != null)
                     text += " Files written match the public manifest, SHA-256 " + c.ManifestSha256 + ".";
+                if (mergedSettings > 0)
+                    text += " Merged your edits in data/debug/settings.json with updated defaults.";
+                if (keptUnmergedSettings > 0)
+                    text += " Kept your edited data/debug/settings.json (new defaults could not be merged automatically).";
                 return InstallResult.Installed;
             }
         }

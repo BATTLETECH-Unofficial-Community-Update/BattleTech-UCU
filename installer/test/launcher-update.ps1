@@ -19,7 +19,11 @@ $gate = Split-Path $PSScriptRoot
 $url = "http://127.0.0.1:$Port/release.json"
 $fail = 0
 function Check([string]$what, [bool]$ok) { if ($ok) { "ok   $what" } else { "FAIL $what"; $script:fail++ } }
-function Hash([string]$p) { (Get-FileHash -LiteralPath $p).Hash }
+# Get-FileHash's lock stops the launcher renaming its own exe, so a poll of it made the update under test fail. This read allows a rename.
+function Hash([string]$p) {
+    $f = [IO.File]::Open($p, 'Open', 'Read', 'ReadWrite, Delete')
+    try { (Get-FileHash -InputStream $f).Hash } finally { $f.Dispose() }
+}
 function Build([string]$version, [string]$gate = $script:gate) {
     $d = "$Root\src-$version"
     New-Item -ItemType Directory -Force $d | Out-Null
@@ -103,7 +107,7 @@ public static class Acc {
     }
 }
 '@
-function Updated { (Hash $exe) -eq (Hash $v2) }
+function Updated { (Test-Path $exe) -and (Hash $exe) -eq (Hash $v2) }
 function Fetched { [bool](Select-String -Path $log -Pattern 'BattleTechUCUSetup' -Quiet) }
 
 try {

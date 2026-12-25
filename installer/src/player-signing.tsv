@@ -22,6 +22,8 @@ sign	Managed/Unity.Burst.dll
 sign	Managed/Unity.Collections.LowLevel.ILSupport.dll
 sign	Managed/Unity.Collections.dll
 sign	Managed/Unity.DynamicAmbientProbe.Runtime.dll
+sign	Managed/Unity.InputSystem.ForUI.dll
+sign	Managed/Unity.InputSystem.dll
 sign	Managed/Unity.InternalAPIEngineBridge.004.dll
 sign	Managed/Unity.InternalAPIEngineBridge.ObjectDispatcher.Runtime.dll
 sign	Managed/Unity.InternalAPIEngineBridge.RenderPipelines.Core.Runtime.dll

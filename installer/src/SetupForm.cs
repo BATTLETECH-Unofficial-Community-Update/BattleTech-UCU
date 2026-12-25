@@ -108,7 +108,7 @@ namespace ReleaseGate
         CancellationTokenSource _stop;
         int _checkId, _destId;
         InstallProgress _reading;   // the destination read under way (Reading), or null
-        bool _destEdited, _settingDest, _installing, _installed, _opening;
+        bool _destEdited, _settingDest, _installing, _installed, _opening, _repairMode;
         string _repair;             // the folder a failed Verify install is to repair once the package is read; null when none
         string _source = Remote.DefaultSource;
         volatile string _phase = "Installing";
@@ -327,6 +327,7 @@ namespace ReleaseGate
                 if (_check.Problem != null)
                 {
                     _repair = null;
+                    _repairMode = false;
                     // An update that can't confirm the game goes back to the step that says why.
                     if (_wizard.Visible && _step != Step.Confirm && !_installing) ShowStep(Step.Confirm);
                 }
@@ -437,7 +438,7 @@ namespace ReleaseGate
             Task.Run(() =>
             {
                 Installer.Plan plan;
-                string p = Installer.CheckDest(typed, check, out plan, progress, true);
+                string p = Installer.CheckDest(typed, check, out plan, progress, true, _repairMode);
                 return Tuple.Create(p, plan);
             }).ContinueWith(t =>
             {
@@ -497,6 +498,7 @@ namespace ReleaseGate
         void DestFailed()
         {
             _repair = null;
+            _repairMode = false;
             if (_wizard.Visible && _step == Step.Install && !_installing) ShowStep(Step.Options);
         }
 
@@ -528,6 +530,7 @@ namespace ReleaseGate
                 if (t.IsFaulted)
                 {
                     _repair = null;
+                    _repairMode = false;
                     ReleaseFailed("Couldn't get the release: " + t.Exception.GetBaseException().Message);
                     _updates.Visible = true;
                     _updates.Enabled = true;
@@ -553,6 +556,7 @@ namespace ReleaseGate
         void OfferNewerInstaller(RemotePackage p, string source)
         {
             _repair = null;
+            _repairMode = false;
             if (Setup.Handed)
             {
                 ReleaseFailed("Release " + p.Version + " needs a newer installer than the one it ships.");
@@ -604,6 +608,7 @@ namespace ReleaseGate
             string foreign = Installer.ForeignGame(dest);
             if (foreign != null)
             {
+                _repairMode = false;
                 Show(_destNote, foreign, Bad);
                 return;
             }
@@ -612,6 +617,7 @@ namespace ReleaseGate
             string refusal = replace ? null : Lines.Refusal(dest);
             if (refusal != null)
             {
+                _repairMode = false;
                 Show(_destNote, refusal, Bad);
                 return;
             }
@@ -619,14 +625,21 @@ namespace ReleaseGate
             if (!replace && Directory.Exists(dest) && Directory.GetFileSystemEntries(dest).Length > 0 && !File.Exists(Path.Combine(dest, Installer.RecordName)) &&
                 MessageBox.Show(this, "That folder isn't empty. Files with the same names will be replaced. Continue?", Title,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            {
+                _repairMode = false;
                 return;
+            }
             // One plain confirmation before anything in a UCU 2.x folder is changed or removed.
             if (replace && MessageBox.Show(this, "Update UCU 2.x to UCU 3.x in " + dest + "?\n\nUCU 2.x in that folder is replaced and can't be played from there any more. If the update stops halfway, UCU won't run from there until you run it again.\n\nYour mods, a linked mod pack and the saves in that folder stay, and BATTLETECH isn't changed. If you installed ModTek yourself, UCU 3.x's own takes its place and yours is kept in \"ModTek from UCU 2.x\".", Title,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                _repairMode = false;
                 return;
+            }
             string problem = Installer.ProbeWrite(dest);
             if (problem != null)
             {
+                _repairMode = false;
                 Show(_destNote, problem, Bad);
                 return;
             }
@@ -642,6 +655,7 @@ namespace ReleaseGate
             bool replacing = Lines.Replacing(dest, out twos);       // also true for one that stopped halfway
             if (replacing && Launcher.GameRunning(dest))
             {
+                _repairMode = false;
                 Lines.Over2x = false;
                 Show(_destNote, "The game is running from that folder. Close it first.", Bad);
                 return;
@@ -663,6 +677,8 @@ namespace ReleaseGate
             InstallProgress progress = _progress;
             CancellationToken token = _stop.Token;
             RemotePackage remote = Installer.Remote;
+            bool repair = _repairMode;
+            _repairMode = false;
             bool mods = _mods.Checked;
             HashSet<string> official = _officialChosen;
             List<OfficialMod> officialIndex = _officialIndex;
@@ -676,7 +692,7 @@ namespace ReleaseGate
             {
                 if (remote != null)
                 {
-                    InstallResult f = Installer.Fetch(Installer.PlanInstall(check, dest), dest, progress, token, out message);
+                    InstallResult f = Installer.Fetch(Installer.PlanInstall(check, dest, null, repair), dest, progress, token, out message);
                     if (f != InstallResult.Installed) return f;
                     _phase = "Installing";
                     Interlocked.Exchange(ref progress.Done, 0);
@@ -701,7 +717,7 @@ namespace ReleaseGate
                     applyAll = all;
                     return choice;
                 };
-                InstallResult r = Installer.Install(check, dest, progress, token, out message, onConflict);
+                InstallResult r = Installer.Install(check, dest, progress, token, out message, onConflict, repair);
                 if (r == InstallResult.Installed)
                 {
                     string m = Installer.ApplyMods(dest, mods);

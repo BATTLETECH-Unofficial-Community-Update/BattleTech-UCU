@@ -125,7 +125,7 @@ namespace ReleaseGate
             int line = 0;
             bool over2x = false;
             string codeOption = null, codeFile = null;      // 3.x only: 2.x unlocks on the game files alone
-            bool copy = false, saves = true, dryRun = false, acceptModifiedRetail = false;
+            bool copy = false, saves = true, dryRun = false, acceptModifiedRetail = false, repairFlag = false;
             bool? mods = null;
             HashSet<string> official = null;
             int first = 1;
@@ -157,6 +157,7 @@ namespace ReleaseGate
                 else if (a[i] == "--line" && i + 1 < a.Length && Lines.Parse(a[i + 1]) != 0) line = Lines.Parse(a[++i]);
                 else if (a[i] == "--over-2x") over2x = true;
                 else if (a[i] == "--accept-modified-retail") acceptModifiedRetail = true;
+                else if (a[i] == "--repair") repairFlag = true;
                 else if (a[i] == "--unlock-url" && i + 1 < a.Length) Unlock.UrlOverride = a[++i];
                 else if (a[i] == "--steam-root" && i + 1 < a.Length) SaveBackup.SteamRootOverride = Path.GetFullPath(a[++i]);
                 else if (a[i] == "--backup-root" && i + 1 < a.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(a[++i]);
@@ -212,15 +213,16 @@ namespace ReleaseGate
                 case "verify": return Verify(dest);
                 case "repair":
                     if (!Installer.HasRecord(dest)) return Fail(dest + (Installer.Unfinished(dest) ? " holds an install that stopped before it wrote anything down: run install again." : " holds no install made by this tool: run install."), (int)InstallResult.Failed);
-                    int v = Verify(dest);
-                    if (v == (int)InstallResult.Installed)
+                    bool editedSettings;
+                    int v = Verify(dest, out editedSettings);
+                    if (v == (int)InstallResult.Installed && !editedSettings)
                     {
                         string placed = MacLauncher.PlaceBundle(dest);   // the launcher is outside the manifest, so verify says nothing of it
                         if (placed != null) Console.Error.WriteLine(placed);
                         Console.Out.WriteLine("Nothing to repair.");
                         return 0;
                     }
-                    if (v != (int)InstallResult.Damaged) return v;
+                    if (v != (int)InstallResult.Damaged && !(v == (int)InstallResult.Installed && editedSettings)) return v;
                     break;
                 case "update":
                     if (!Installer.HasRecord(dest)) return Fail(dest + (Installer.Unfinished(dest) ? " holds an install that stopped before it wrote anything down: run install again." : " holds no install made by this tool: run install."), (int)InstallResult.Failed);
@@ -231,7 +233,7 @@ namespace ReleaseGate
             }
             if (Gate.U7 && Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
             bool replacing = Lines.Replacing(dest, out _);       // also true for one that stopped halfway
-            int r = Install(dest, retail, remote, dryRun, acceptModifiedRetail);
+            int r = Install(dest, retail, remote, dryRun, acceptModifiedRetail, cmd == "repair" || repairFlag);
             if (r == 0 && !dryRun)
             {
                 if (replacing) LauncherSettings.Forget(Lines.Two, dest);
@@ -372,8 +374,14 @@ namespace ReleaseGate
 
         static int Verify(string dest)
         {
+            bool editedSettings;
+            return Verify(dest, out editedSettings);
+        }
+
+        static int Verify(string dest, out bool editedSettings)
+        {
             string message;
-            InstallResult r = Installer.Verify(dest, Progress, Stop, out message);
+            InstallResult r = Installer.Verify(dest, Progress, Stop, out message, out editedSettings);
             (r == InstallResult.Installed ? Console.Out : Console.Error).WriteLine(message);
             return (int)r;
         }
@@ -394,7 +402,7 @@ namespace ReleaseGate
             return done ? 0 : (int)InstallResult.Failed;
         }
 
-        static int Install(string dest, string retail, string remote, bool dryRun, bool acceptModifiedRetail)
+        static int Install(string dest, string retail, string remote, bool dryRun, bool acceptModifiedRetail, bool repair)
         {
             string notHere = MacLines.NotHere(Lines.Current);
             if (notHere != null) return Fail(notHere, (int)InstallResult.Failed);
@@ -429,12 +437,12 @@ namespace ReleaseGate
             }
             RetailCheck c = Installer.Check(retail);
             if (c.Problem != null) return Fail(c.Problem, (int)InstallResult.RetailRefused);
-            long space;
-            string problem = Installer.CheckDest(dest, c, out space);
+            Installer.Plan checkedPlan;
+            string problem = Installer.CheckDest(dest, c, out checkedPlan, null, false, repair);
             if (problem != null) return Fail(problem, (int)InstallResult.Failed);
             string note = Installer.LinkNote(c, dest);
             if (note.Length > 0) Console.Out.WriteLine(note);
-            Installer.Plan plan = Installer.PlanInstall(c, dest);
+            Installer.Plan plan = checkedPlan ?? Installer.PlanInstall(c, dest, null, repair);
             if (remote != null)
             {
                 Console.Out.WriteLine(string.Format("{0} files to write ({1:F2} GiB), {2} up to date, {3} to remove; {4} package files to download ({5:F2} GiB).",
@@ -458,7 +466,7 @@ namespace ReleaseGate
             RetailConflictPrompt onConflict = acceptModifiedRetail
                 ? (RetailConflictPrompt)((string rel, int index, int total, out bool applyAll) => { applyAll = true; return RetailConflictAction.Copy; })
                 : ConflictPrompt;
-            InstallResult r = Installer.Install(c, dest, Progress, Stop, out message, onConflict);
+            InstallResult r = Installer.Install(c, dest, Progress, Stop, out message, onConflict, repair);
             (r == InstallResult.Installed ? Console.Out : Console.Error).WriteLine(message);
             return (int)r;
         }

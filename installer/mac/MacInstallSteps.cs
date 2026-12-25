@@ -202,7 +202,7 @@ namespace ReleaseGate
             _workTitle.Text = repair ? "Repairing UCU" : "Updating UCU";
             Show(_workNote, "In " + dest + ". Only the files that changed are downloaded; your saves and settings stay.", Plain);
             ShowStep(Step.Install);
-            Go();
+            Go(repair);
         }
 
         void StartVerify()

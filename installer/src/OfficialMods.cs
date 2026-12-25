@@ -1,5 +1,5 @@
 // Official mods (SCOPE.md entry 16): curated ModTek mods published in the Official-Mods repository. The installer
-// lists them (OfficialModsForm on Windows, MacWindow on a Mac), every one chosen by default on Windows (Sam, 2026-12-05; the
+// lists them (OfficialModsForm on Windows, MacWindow on a Mac and Linux), every one chosen by default on all three (Sam, 2026-12-05; the
 // player's changed choice is remembered, Pref), and puts the chosen ones in one
 // folder UCU owns inside ModTek's Mods folder (Sam, 2026-12-03, decision D-20261203-1 "A, the UCU Official Mods folder"):
 // <install>\Mods\UCU Official Mods\<folder>, on a Mac BattleTech.app/Contents/Resources/Mods/UCU Official Mods/<folder>.

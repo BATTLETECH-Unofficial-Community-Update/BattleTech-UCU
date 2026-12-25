@@ -157,6 +157,7 @@ namespace ReleaseGate
         void ShowLauncher(TabPage tab)
         {
             if (_step == Step.ModPack) ReturnPack();
+            _repairMode = false;
             _wizard.Visible = false;
             _tabs.Visible = true;
             _tabs.SelectedTab = tab;
@@ -171,6 +172,7 @@ namespace ReleaseGate
             _upToDateStops = false;
             _installed = false;
             _repair = null;
+            _repairMode = false;
             _noPack.Checked = true;
             ShowStep(Step.Confirm);
             if (!Installer.HasPackage && Installer.Remote == null) { if (!_opening) OpenRemote(_source); }
@@ -183,6 +185,7 @@ namespace ReleaseGate
             string dest = CurrentInstall();
             if (!Launcher.IsInstall(dest)) { ShowWizardFresh(); return; }
             _maintaining = true;
+            _repairMode = repair;
             _workTitle.Text = repair ? "Repairing UCU" : "Updating UCU";
             Show(_workNote, "In " + dest + ". Only the files that changed are downloaded; your saves and settings stay.", SystemColors.ControlText);
             ShowStep(Step.Install);
@@ -292,6 +295,7 @@ namespace ReleaseGate
         void UpToDate(string version)
         {
             _repair = null;
+            _repairMode = false;
             _installed = true;
             FinishToHome("UCU is up to date: release " + version + " is installed, so there was nothing to download.");
         }

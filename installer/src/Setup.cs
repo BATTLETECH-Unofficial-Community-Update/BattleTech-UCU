@@ -25,6 +25,7 @@
 //                                                            on, or off when Smart App Control is on
 //   --accept-modified-retail                                 copies whole retail-sourced files whose hash differs instead
 //                                                            of failing; fingerprint, ranged, missing and packed files still fail
+//   --repair                                                 with --dest: restores modified data/debug/settings.json to shipped defaults
 //   BattleTechUCUSetup --verify <install folder>             checks every installed file against the install's copy of
 //                                                            the public manifest (ucu-manifest.tsv); no window, no network
 //   --line 2                                                only manages, updates or uninstalls an existing UCU 2.x install; it can't
@@ -94,7 +95,7 @@ namespace ReleaseGate
                 return (int)r;
             }
             string dest = null, retail = null, remote = null;
-            bool detect = true, dryRun = false, backupOnly = false, acceptModifiedRetail = false;
+            bool detect = true, dryRun = false, backupOnly = false, acceptModifiedRetail = false, repair = false;
             bool? mods = null;
             bool officialOnly = false;
             HashSet<string> official = null;
@@ -108,6 +109,7 @@ namespace ReleaseGate
                 else if (a[i] == "--line" && i + 1 < a.Length) i++;     // read above, before anything that depends on it
                 else if (a[i] == "--over-2x") Lines.Over2x = true;
                 else if (a[i] == "--accept-modified-retail") acceptModifiedRetail = true;
+                else if (a[i] == "--repair") repair = true;
                 else if (a[i] == "--mods") mods = true;
                 else if (a[i] == "--no-mods") mods = false;
                 else if (a[i] == HandedFlag) Handed = true;
@@ -166,7 +168,7 @@ namespace ReleaseGate
             }
             AttachConsole(-1);
             if (Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
-            return (int)Headless(retail ?? Gate.FindRetail(), dest, remote, dryRun, mods, official, acceptModifiedRetail);
+            return (int)Headless(retail ?? Gate.FindRetail(), dest, remote, dryRun, mods, official, acceptModifiedRetail, repair);
         }
 
         /// <summary>A command about an install works on that install's line, whichever line this build starts on.</summary>
@@ -284,7 +286,7 @@ namespace ReleaseGate
             return b.Append('\\', slashes * 2).Append('"').ToString();
         }
 
-        static InstallResult Headless(string retail, string dest, string remote, bool dryRun, bool? mods, HashSet<string> official, bool acceptModifiedRetail)
+        static InstallResult Headless(string retail, string dest, string remote, bool dryRun, bool? mods, HashSet<string> official, bool acceptModifiedRetail, bool repair)
         {
             // A destination that holds another BATTLETECH game is refused before anything is read online or any server is asked.
             string foreign = dest == null ? null : Installer.ForeignGame(dest) ?? Lines.Refusal(Path.GetFullPath(dest));
@@ -340,8 +342,8 @@ namespace ReleaseGate
                 return InstallResult.RetailRefused;
             }
             dest = Path.GetFullPath(dest ?? SetupForm.DefaultDest(c.Folder));
-            long space;
-            string problem = Installer.CheckDest(dest, c, out space);
+            Installer.Plan checkedPlan;
+            string problem = Installer.CheckDest(dest, c, out checkedPlan, null, false, repair);
             if (problem != null)
             {
                 Console.Error.WriteLine(problem);
@@ -354,7 +356,7 @@ namespace ReleaseGate
             if (linkNote.Length > 0) Console.Out.WriteLine(linkNote);
             if (remote != null)
             {
-                Installer.Plan plan = Installer.PlanInstall(c, dest);
+                Installer.Plan plan = checkedPlan ?? Installer.PlanInstall(c, dest, null, repair);
                 Console.Out.WriteLine(string.Format("{0} files to write ({1:F2} GiB), {2} up to date, {3} to remove; {4} package files to download ({5:F2} GiB).",
                     plan.Files, plan.WriteBytes / 1073741824.0, plan.Same, plan.Remove, plan.Fetch.Count, plan.FetchBytes / 1073741824.0));
                 if (dryRun) return InstallResult.Installed;
@@ -388,7 +390,7 @@ namespace ReleaseGate
             RetailConflictPrompt onConflict = acceptModifiedRetail
                 ? (RetailConflictPrompt)((string rel, int index, int total, out bool applyAll) => { applyAll = true; return RetailConflictAction.Copy; })
                 : null;
-            InstallResult r = Installer.Install(c, dest, new InstallProgress(), CancellationToken.None, out message, onConflict);
+            InstallResult r = Installer.Install(c, dest, new InstallProgress(), CancellationToken.None, out message, onConflict, repair);
             (r == InstallResult.Installed ? Console.Out : Console.Error).WriteLine(message);
             if (r == InstallResult.Installed)
             {

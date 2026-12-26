@@ -227,7 +227,7 @@ BTUCU is entirely volunteer-driven.
 * [gkirkpatrick](https://github.com/gkirkpatrick), project developer
 * [Blacknova](mattacma-cloud), project developer and content creator
 * [drewpi](https://github.com/drewpi), project advisor, content creator
-* [FufukuSn](https://github.com/FufukuSn), MapKit and level editor lead
+* [FufukuSn](https://github.com/FufukuSn), MapKit and level editor project developer
 
 ## Credits
 

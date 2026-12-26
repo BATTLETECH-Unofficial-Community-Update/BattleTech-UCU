@@ -1,18 +1,27 @@
 # Changelog
 
-The latest release is [3.2.5-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.5-3B).
+The latest release is [3.2.6-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.6-3B).
+
+## 3.2.6-3B (BTUCU 3.2.6 Beta 3)
+
+A small update. It fixes battles hanging on a Death From Above attack in BTA, and adds a desktop shortcut offer and a *Release notes* button to the launcher. Everyone in a co-op session needs this version.
+
+- [Mod Adapter] **In BTA, a Death From Above attack no longer hangs the battle.** The attack never started, and the battle stopped taking orders. It could happen in any modpack with CBTBehaviorsEnhanced. ([issue #174](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/174))
+- [Launcher] **The launcher offers to put a shortcut on your desktop after your first install.** It asks once. Updates and repairs don't ask.
+- [Launcher] **You can read the release notes while UCU installs or updates.** The new *Release notes* button opens the changelog on our website, and the install keeps going.
+- [Mod Support] **A VTOL that is shot down falls to the ground.** Its wreck used to hang in the air. Dormant in UCU unless activated by a mod.
 
 ## 3.2.5-3B (BTUCU 3.2.5 Beta 3)
 
 Mostly new hooks for mods and co-op fixes for BTA. It also fixes a crash when you switch FSR off and back on, and careers that wouldn't load after a mod update removed a star system. Everyone in a co-op session needs this version.
 
 - [UCU Bugfix] **Switching FSR off and back on during a battle no longer crashes the game.** We reproduced the crash and tested the fix on Windows.
-- [Mod Support] **A career loads again when a mod update has removed one of its star systems.** A BTA update did this. If your company was in that system, it moves to another one nearby. Contracts and flashpoints there are gone, and a trip through it is canceled without a penalty.
-- [Multiplayer] **From the second battle of a session on, the host waits for a guest who is still loading.** The battle used to start without them, and the guest could miss initiative icons and turn banners.
+- [Mod Support] **A career loads again when a mod update has removed one of its star systems.** If your company was in that system, it moves to another one nearby. 
+- [Multiplayer] **From the second battle of a session on, the host waits for a guest who is still loading.** The battle no longer starts without them.
 - [Multiplayer] **Co-op battles no longer get stuck on the briefing when a guest leaves or rejoins while a saved battle loads.**
 - [Multiplayer] **A guest whose host leaves goes back to the main menu.** A guest who was still waiting for the campaign could be left on "Receiving the campaign...".
 - [Multiplayer] **The guest's pilots keep their portraits after a resync.**
-- [Mod Adapter] **In BTA co-op, battle armor calls and strafes work for both players.** The other player's game used to skip a battle armor drop, a strafe could do different damage in each game, and the round could get stuck. In co-op, the call now ends the unit's turn.
+- [Mod Adapter] **In BTA co-op, battle armor calls and strafes work for both players.** BA drops and strafing are now correctly synced between clients.
 - [Mod Adapter] **In BTA co-op, an emergency vent ends the turn in both games, and calling battle armor or a strafe costs its Resolve once.** The other player's game used to charge it twice.
 - [Mod Support] **A pilot who ejected can crew another 'Mech without it counting as destroyed.** Dormant in UCU unless activated by a mod.
 - [Mod Support] **Battle armor squads can jump on high ground.** A squad standing higher up than its jump distance had nowhere to land. Dormant in UCU unless activated by a mod.

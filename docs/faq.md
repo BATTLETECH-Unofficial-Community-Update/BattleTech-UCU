@@ -16,7 +16,7 @@ permalink: /faq/
 
 ## 1. Does BT-UCU support Linux/MacOS? {#linux-macos}
 
-BTUCU supports Apple silicon (arm64) and Linux, both via Proton with the Windows install or a Linux native version with Vulkan shaders.
+BTUCU supports Apple silicon (arm64) Macs and Linux. On Linux, you can use either the Windows install through Proton or the native Linux version with Vulkan shaders.
 
 ## 2. Does BT-UCU support GOG? {#gog}
 

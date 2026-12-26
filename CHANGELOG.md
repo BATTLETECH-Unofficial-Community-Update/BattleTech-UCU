@@ -1,6 +1,26 @@
 # Changelog
 
-The latest release is [3.2.4-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.4-3B).
+The latest release is [3.2.5-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.5-3B).
+
+## 3.2.5-3B (BTUCU 3.2.5 Beta 3)
+
+Mostly new hooks for mods and co-op fixes for BTA. It also fixes a crash when you switch FSR off and back on, and careers that wouldn't load after a mod update removed a star system. Everyone in a co-op session needs this version.
+
+- [UCU Bugfix] **Switching FSR off and back on during a battle no longer crashes the game.** We reproduced the crash and tested the fix on Windows.
+- [Mod Support] **A career loads again when a mod update has removed one of its star systems.** A BTA update did this. If your company was in that system, it moves to another one nearby. Contracts and flashpoints there are gone, and a trip through it is canceled without a penalty.
+- [Multiplayer] **From the second battle of a session on, the host waits for a guest who is still loading.** The battle used to start without them, and the guest could miss initiative icons and turn banners.
+- [Multiplayer] **Co-op battles no longer get stuck on the briefing when a guest leaves or rejoins while a saved battle loads.**
+- [Multiplayer] **A guest whose host leaves goes back to the main menu.** A guest who was still waiting for the campaign could be left on "Receiving the campaign...".
+- [Multiplayer] **The guest's pilots keep their portraits after a resync.**
+- [Mod Adapter] **In BTA co-op, battle armor calls and strafes work for both players.** The other player's game used to skip a battle armor drop, a strafe could do different damage in each game, and the round could get stuck. In co-op, the call now ends the unit's turn.
+- [Mod Adapter] **In BTA co-op, an emergency vent ends the turn in both games, and calling battle armor or a strafe costs its Resolve once.** The other player's game used to charge it twice.
+- [Mod Support] **A pilot who ejected can crew another 'Mech without it counting as destroyed.** Dormant in UCU unless activated by a mod.
+- [Mod Support] **Battle armor squads can jump on high ground.** A squad standing higher up than its jump distance had nowhere to land. Dormant in UCU unless activated by a mod.
+- [Mod Support] **Mods can count vehicles, fighters and battle armor toward a full lance, and stop a drop with a message of their own.** Dormant in UCU unless activated by a mod.
+- [Mod Support] **Mods can set their own rules for removing and installing parts in the Mech Lab, and refuse a refit.** Dormant in UCU unless activated by a mod.
+- [Mod Support] **Mods can play voice lines from `.ogg` and `.wav` files.** On macOS and Linux, UCU also has new support for sound banks with PCM or ADPCM audio, which no mod has tested yet. Dormant in UCU unless activated by a mod.
+- [Mod Support] **In co-op, a mod's ship call starts as soon as you confirm it.** It used to wait for the next order. Dormant in UCU unless activated by a mod.
+- [Mod Support] **An enemy lance that a mod has cut off from communications no longer wakes up when another lance sees you.** Dormant in UCU unless activated by a mod.
 
 ## 3.2.4-3B (BTUCU 3.2.4 Beta 3) - Merry Christmas!
 

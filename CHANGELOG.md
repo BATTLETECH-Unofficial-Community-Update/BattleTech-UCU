@@ -1,6 +1,17 @@
 # Changelog
 
-The latest release is [3.2.6-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.6-3B).
+The latest release is [3.2.7-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.7-3B).
+
+## 3.2.7-3B (BTUCU 3.2.7 Beta 3)
+
+This update fixes rivers and lakes that turned white in the rain, wrecks that lost their burnt look after a load, and a BTA solo duel that couldn't be saved. The rest is for mods, mostly infantry platoons. Everyone in a co-op session needs this version.
+
+- [UCU Bugfix] **Rivers and lakes no longer turn white in the rain.** They are dark blue again, as in the original game. On sunny days the water is also a little closer to the original, but still paler.
+- [Retail Bugfix] **Destroyed vehicles and turrets stay burnt after you load a battle.** Before, their wrecks got their clean paint back.
+- [Retail Bugfix] **An undamaged vehicle's structure reads full on the combat display.** The total beside the bar used to be too high, such as 45/75.
+- [Mod Adapter] **In BTA, you can save during the "Life Lesson" solo duel.** Every save failed once that battle had started. ([issue #175](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/175))
+- [Mod Support] **A missing or damaged asset bundle in a mod no longer stops the game from loading.** The game writes an error to the log and goes on without it.
+- [Mod Support] **Infantry platoons work in battle.** You can see them, their attacks no longer hold up the battle, and the company keeps track of their losses after a co-op mission. Mods can give them their own figures. Dormant in UCU unless activated by a mod.
 
 ## 3.2.6-3B (BTUCU 3.2.6 Beta 3)
 

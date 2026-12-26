@@ -1,0 +1,126 @@
+# Builds the macOS launcher (ucu, Apple silicon, UCU 3.x) from installer/, then signs it with the project's Developer ID, wraps
+# it in "BattleTech UCU Setup.app", notarizes, staples and tests it (installer/mac/app.sh), and attests what it signed:
+#   gh attestation verify ucu-setup-macos-arm64-u7.zip -R BATTLETECH-Unofficial-Community-Update/BattleTech-UCU
+# Runs by itself when the launcher's source changes on main, or by hand on main. Nobody approves a run.
+# A release takes both files from one run: unpack mac-setup-notarized-<commit> and give its folder to the Release Manager's
+# Mac release tab as the ucu output folder.
+# Secrets, all in the environment mac-signing, which only main can use:
+#   MACOS_CERTIFICATE_P12       the "Developer ID Application" certificate with its private key, a .p12, base64
+#   MACOS_CERTIFICATE_PASSWORD  the .p12's password
+#   APPLE_NOTARY_KEY_P8         the App Store Connect API key, the .p8 file's text
+#   APPLE_NOTARY_KEY_ID         that key's ID
+#   APPLE_NOTARY_ISSUER_ID      a team key's issuer ID. An individual key has none (it needs Xcode 26 or newer): leave it out
+# Public only: this file has no copy in the development repository, and publish-source.ps1 leaves it alone.
+name: Mac setup app
+
+on:
+  push:
+    branches: [main]
+    paths: ['installer/mac/**', 'installer/src/**', '.github/workflows/mac-setup.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:   # apart from the signing job, so no package or build step runs beside the certificate
+    runs-on: windows-2025
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.405'   # keep equal to installer/mac/global.json
+      - name: Build
+        shell: powershell
+        run: |
+          & .\installer\mac\build.ps1 -Out "$env:RUNNER_TEMP\build" -Unity7
+          if (-not $?) { exit 1 }
+          (Get-FileHash "$env:RUNNER_TEMP\build\osx-arm64\ucu").Hash.ToLower()
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac-unsigned-${{ github.sha }}
+          path: ${{ runner.temp }}/build/osx-arm64/ucu
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 45
+    environment: mac-signing   # main only, no approval step
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:   # every action pinned: they run beside the certificate
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          sparse-checkout: installer/mac
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8
+        with:
+          name: mac-unsigned-${{ github.sha }}
+          path: ${{ runner.temp }}/build/osx-arm64
+      - name: Signing identity
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+          KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          for v in P12 P12_PASSWORD P8 KEY_ID; do
+            [ -n "${!v}" ] || { echo "::error::A signing secret is missing from the environment mac-signing ($v)."; exit 1; }
+          done
+          [ -n "$ISSUER" ] || echo "::notice::No issuer ID: the notary key is used as an individual key."
+          keychain="$RUNNER_TEMP/sign.keychain-db"
+          pass=$(openssl rand -hex 24)
+          (umask 077; printf '%s' "$P12" | base64 -d > "$RUNNER_TEMP/cert.p12")
+          security create-keychain -p "$pass" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$pass" "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign > /dev/null
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)
+          [ -n "$identity" ] || { echo "::error::The .p12 holds no Developer ID Application identity."; exit 1; }
+          # This log is public: mask the identity, its name and its team, which codesign and spctl print.
+          name=${identity#Developer ID Application: }
+          team=$(printf '%s' "$name" | sed -n 's/.*(\([A-Z0-9]*\))$/\1/p')
+          echo "::add-mask::$identity"
+          echo "::add-mask::$name"
+          echo "::add-mask::${name% (*}"
+          [ -z "$team" ] || echo "::add-mask::$team"
+          (umask 077; printf '%s\n' "$P8" > "$RUNNER_TEMP/notary.p8")
+          {
+            echo "MAC_SIGN_IDENTITY=$identity"
+            echo "NOTARY_KEY=$RUNNER_TEMP/notary.p8"
+            echo "NOTARY_KEY_ID=$KEY_ID"
+            echo "NOTARY_ISSUER=$ISSUER"
+          } >> "$GITHUB_ENV"
+      - name: Sign, notarize and test
+        env:
+          UCU_UNITY7: 'true'
+        run: bash installer/mac/app.sh "$RUNNER_TEMP/build" "$RUNNER_TEMP/out"
+      - name: Remove the signing material
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/cert.p12"
+          security delete-keychain "$RUNNER_TEMP/sign.keychain-db" 2>/dev/null || true
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8   # v4
+        with:
+          subject-path: |
+            ${{ runner.temp }}/out/osx-arm64/ucu
+            ${{ runner.temp }}/out/osx-arm64/ucu-setup-macos-arm64-u7.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7
+        with:
+          name: mac-setup-notarized-${{ github.sha }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 30

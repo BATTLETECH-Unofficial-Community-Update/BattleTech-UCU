@@ -660,6 +660,7 @@ namespace ReleaseGate
                 Show(_destNote, "The game is running from that folder. Close it first.", Bad);
                 return;
             }
+            bool first = Launcher.FirstInstall(_settings, dest);
             _installing = true;
             SetInputs(false);
             SetLauncherInputs(false);
@@ -754,6 +755,7 @@ namespace ReleaseGate
                     ShowLine();
                     Installed(dest);
                     InstallFinished(dest, remote != null ? remote.Version : null);
+                    if (first) OfferShortcut(dest);
                 }
                 else
                 {

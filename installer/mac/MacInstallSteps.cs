@@ -23,7 +23,7 @@ namespace ReleaseGate
         readonly StackPanel _stepper = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(16, 10, 16, 0) };
         readonly TextBlock[] _stepLabels = new TextBlock[StepNames.Length];
         readonly Control[] _pages = new Control[StepNames.Length];
-        readonly Button _next = Primary("Next"), _back = new Button { Content = "Back" }, _toHome = new Button { Content = "Cancel" };
+        readonly Button _next = Primary("Next"), _back = new Button { Content = "Back" }, _toHome = new Button { Content = "Cancel" }, _notes = new Button { Content = "Release notes" };
         readonly TextBlock _retailNote = Note(), _destNote = Note(), _workTitle = StepHeading(""), _workNote = Note();
         readonly DispatcherTimer _retailSettle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         Step _step;
@@ -67,7 +67,7 @@ namespace ReleaseGate
             var body = new Panel();
             foreach (Control p in _pages) body.Children.Add(p);
             var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, ItemSpacing = 8, LineSpacing = 6 };
-            buttons.Children.AddRange(new Control[] { _toHome, _back, _cancel, _go, _next });
+            buttons.Children.AddRange(new Control[] { _notes, _toHome, _back, _cancel, _go, _next });
             var footer = new Border { Child = buttons, Padding = new Thickness(16, 8, 16, 12) };
             DockPanel.SetDock(_stepper, Dock.Top);
             DockPanel.SetDock(footer, Dock.Bottom);
@@ -80,6 +80,7 @@ namespace ReleaseGate
             _next.Click += (s, e) => ShowStep(Step.Options);
             _back.Click += (s, e) => ShowStep(_step == Step.Install ? Step.Options : Step.Validate);
             _toHome.Click += (s, e) => ShowTabs(_homeTab);
+            _notes.Click += (s, e) => ReleaseGate.Launcher.Open(ReleaseGate.Launcher.ChangelogPage(_latest != null ? MacTag(_latest.Version) : null));
             return _steps;
         }
 
@@ -115,6 +116,7 @@ namespace ReleaseGate
         {
             bool installed = ReleaseGate.Launcher.IsInstall(CurrentInstall()) || ReleaseGate.Launcher.IsInstall(_settings.Install);
             _cancel.IsVisible = _busy;
+            _notes.IsVisible = _step == Step.Install;
             _next.IsVisible = !_busy && _step == Step.Validate;
             _next.IsEnabled = _retailOk;
             _go.IsVisible = !_busy && _step == Step.Options;

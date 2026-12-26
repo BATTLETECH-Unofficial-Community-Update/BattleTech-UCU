@@ -16,7 +16,7 @@ Push-Location $here   # dotnet finds global.json (the pinned SDK) from the curre
 try {
 $rids = if ($Unity7) { @('osx-arm64') } else { @('osx-arm64', 'osx-x64') }
 foreach ($rid in $rids) {
-    # Forward slashes: the macOS runner runs this script too (.github/workflows/mac-app.yml).
+    # Forward slashes, so the script runs on any OS.
     $a = @('publish', "$here/UcuMac.csproj", '-c', 'Release', '-r', $rid, '--self-contained', '-p:PublishSingleFile=true',
         '-p:DisableTransitiveFrameworkReferenceDownloads=true', "-p:BaseIntermediateOutputPath=$Out/obj-$rid/", '-o', "$Out/$rid", '-m:1', '-nodeReuse:false', '-nologo', '-v', 'q')
     if ($Unity7) { $a += '-p:UcuUnity7=true' }

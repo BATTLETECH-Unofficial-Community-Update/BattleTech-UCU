@@ -344,6 +344,12 @@ namespace ReleaseGate
             return ReleasesPage + "/tag/" + Uri.EscapeDataString(r.Version);
         }
 
+        /// <summary>The website's changelog, at a release's own section when the release is known: what the update step's button opens.</summary>
+        public static string ChangelogPage(string version)
+        {
+            return "https://btucu.org/changelog/" + (version != null ? "#" + Uri.EscapeDataString(Bare(version)) : "");
+        }
+
         // ---- the game ----
 
         /// <summary>BattleTech.exe processes started from this install.</summary>
@@ -828,6 +834,18 @@ namespace ReleaseGate
 
         /// <summary>The name of a shortcut to the launcher, without .lnk.</summary>
         public const string ShortcutName = "BattleTech UCU";
+
+        public const string ShortcutOffer = "UCU is installed.\n\nCreate a shortcut to the launcher on your desktop?";
+
+        /// <summary>
+        /// True when installing into dest is this line's first install, so the window offers a desktop shortcut after it: not an update,
+        /// a repair, a second copy, or 3.x over 2.x. Ask before the install starts; a first install that stopped halfway still counts.
+        /// </summary>
+        public static bool FirstInstall(LauncherSettings s, string dest)
+        {
+            string twos;
+            return !HasInstall(s.Install) && (!HasInstall(dest) || Installer.Unfinished(dest)) && !Lines.Replacing(dest, out twos);
+        }
 
         /// <summary>What a .lnk file starts, or null when it can't be read.</summary>
         public static string ShortcutTarget(string lnk)

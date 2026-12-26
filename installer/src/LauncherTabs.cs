@@ -696,11 +696,21 @@ namespace ReleaseGate
         {
             string dest = CurrentInstall();
             if (!Launcher.IsInstall(dest)) { Show(_toolsStatus, "Install UCU first.", Bad); return; }
-            string problem = Launcher.PlaceCopy(dest);
-            string shown = Launcher.ShortcutName, desc = "BattleTech: Unofficial Community Update (UCU) launcher";
-            if (problem == null)
-                problem = Launcher.Shortcut(Path.Combine(folder, shown + ".lnk"), Launcher.CopyPath(dest), "", dest, desc);
-            Show(_toolsStatus, problem ?? "Shortcut \"" + shown + "\" made in " + folder + ".", problem == null ? Good : Bad);
+            string problem = WriteShortcut(dest, folder);
+            Show(_toolsStatus, problem ?? "Shortcut \"" + Launcher.ShortcutName + "\" made in " + folder + ".", problem == null ? Good : Bad);
+        }
+
+        static string WriteShortcut(string dest, string folder)
+        {
+            return Launcher.PlaceCopy(dest) ?? Launcher.Shortcut(Path.Combine(folder, Launcher.ShortcutName + ".lnk"), Launcher.CopyPath(dest), "", dest, "BattleTech: Unofficial Community Update (UCU) launcher");
+        }
+
+        /// <summary>After the first install only (Launcher.FirstInstall): offers a desktop shortcut.</summary>
+        void OfferShortcut(string dest)
+        {
+            if (MessageBox.Show(this, Launcher.ShortcutOffer, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            string problem = WriteShortcut(dest, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+            if (problem != null) MessageBox.Show(this, problem, Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         // ---- shared ----

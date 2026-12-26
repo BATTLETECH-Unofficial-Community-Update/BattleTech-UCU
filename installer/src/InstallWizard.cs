@@ -24,6 +24,7 @@ namespace ReleaseGate
         readonly Button _back = new UcuButton { Name = "Back", Text = "Back" };
         // Back to Home when an install exists: "Cancel" while choosing (Tools, Install again), "Done" after a check on step 3.
         readonly Button _toHome = new UcuButton { Name = "ToHome", Text = "Cancel" };
+        readonly Button _notes = new UcuButton { Name = "UpdateNotes", Text = "Release notes" };
 
         readonly Label _releaseNote = new Label { Name = "ReleaseNote", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 10, 3, 3) };
         readonly Label _workTitle = StepHeading("");
@@ -113,7 +114,7 @@ namespace ReleaseGate
             _status.Margin = new Padding(3, 0, 3, 4);
             footer.Controls.Add(_status);
             var buttons = new FlowLayoutPanel { Name = "FooterButtons", FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0) };
-            buttons.Controls.AddRange(new Control[] { _next, _go, _close, _back, _updates, _toHome });
+            buttons.Controls.AddRange(new Control[] { _next, _go, _close, _back, _updates, _toHome, _notes });
             footer.Controls.Add(buttons);
             footer.SizeChanged += (s, e) => _status.MaximumSize = new Size(Math.Max(100, footer.ClientSize.Width - footer.Padding.Horizontal - 6), 0);
 
@@ -124,6 +125,7 @@ namespace ReleaseGate
             _next.Click += (s, e) => NextPressed();
             _back.Click += (s, e) => ShowStep(_step == Step.Install ? Step.Options : Step.Confirm);
             _toHome.Click += (s, e) => ShowLauncher(_homeTab);
+            _notes.Click += (s, e) => Launcher.Open(Launcher.ChangelogPage(Installer.Remote != null ? Installer.Remote.Version : _latest != null ? _latest.Version : null));
             _noPack.CheckedChanged += (s, e) => { _wizPackSlot.Visible = _wantPack.Checked; ShowFooter(); };
             _wizPackSlot.Visible = false;
             return _wizard;
@@ -223,6 +225,7 @@ namespace ReleaseGate
             bool work = _installing;
             ShowBar();
             _close.Visible = work;
+            _notes.Visible = _step == Step.Install;
             _back.Visible = !work && (_step == Step.Options || (_step == Step.Install && !_installed));
             _go.Visible = !work && _step == Step.Options;
             _next.Visible = !work && (_step == Step.Confirm || _step == Step.ModPack);

@@ -819,6 +819,7 @@ namespace ReleaseGate
             if (_busy) return;
             string dest = CurrentInstall();
             if (dest != null && ReleaseGate.Launcher.HasInstall(dest) && MacLauncher.GameRunning(dest)) { Show(_status, "Close the game first.", Bad); return; }
+            bool first = args[0] == "install" && ReleaseGate.Launcher.FirstInstall(_settings, dest);
             SetBusy(true);
             _log.Text = "";
             Show(_status, what + "...", Plain);
@@ -866,6 +867,7 @@ namespace ReleaseGate
                 ShowOfficial();
                 RefreshInstallButtons();
                 QueueHome();
+                if (code == 0 && first) OfferShortcut(dest);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
@@ -1093,7 +1095,7 @@ namespace ReleaseGate
             backups.Click += (s, e) => OpenFolder(SaveBackup.BackupRoot);
             mods.Click += (s, e) => OpenFolder(MacLauncher.ModsFolder(CurrentInstall()));
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            desktop.Click += (s, e) => MakeShortcut(Path.Combine(home, "Desktop"), false);
+            desktop.Click += (s, e) => MakeShortcut(DesktopFolder, false);
 #if UCU_LINUX
             apps.Click += (s, e) => MakeShortcut(Path.Combine(home, ".local", "share", "applications"), true);
 #else
@@ -1113,6 +1115,17 @@ namespace ReleaseGate
             if (dir == null || !Directory.Exists(dir)) { Show(_toolsStatus, "That folder doesn't exist yet" + (dir != null ? ": " + dir : "") + ".", Bad); return; }
             ReleaseGate.Launcher.Open(dir);
             Show(_toolsStatus, "", Plain);
+        }
+
+        /// <summary>The player's Desktop; on Linux the one their XDG settings name, which may be translated.</summary>
+        static string DesktopFolder { get { return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolderOption.DoNotVerify); } }
+
+        /// <summary>After the first install only (Launcher.FirstInstall): offers a desktop shortcut.</summary>
+        async void OfferShortcut(string dest)
+        {
+            if (!await Ask(ReleaseGate.Launcher.ShortcutOffer)) return;
+            string problem = MacLauncher.Shortcut(dest, DesktopFolder, false);
+            if (problem != null) await Ask(problem, "OK", null);
         }
 
         void MakeShortcut(string folder, bool app)

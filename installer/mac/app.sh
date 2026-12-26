@@ -1,6 +1,6 @@
 #!/bin/bash
 # Signs the ucu tools that build.ps1 published and wraps each in "BattleTech UCU Setup.app", the download a Mac player
-# double-clicks: no Terminal. macOS only (.github/workflows/mac-app.yml runs it).
+# double-clicks: no Terminal. macOS only (the public repository's .github/workflows/mac-setup.yml runs it).
 #   bash app.sh <folder build.ps1 wrote> <out folder, new>
 # Out: osx-arm64/ and osx-x64/, each with the signed ucu and ucu-setup-macos-<arm64|intel>.zip, where the Release Manager's
 # Mac release tab looks for both (PublishCli.PrepareMac).

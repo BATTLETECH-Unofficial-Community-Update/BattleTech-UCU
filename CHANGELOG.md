@@ -4,7 +4,7 @@ The latest release is [3.2.8-3B](https://github.com/BATTLETECH-Unofficial-Commun
 
 ## 3.2.8-3B (BTUCU 3.2.8 Beta 3)
 
-This update fixes ground that visibly changed as you moved the camera, cut-off lights on the DropShip loading screen, and a battle freeze in BTA when you call in a *Tank Airdrop* after loading a save. The launcher's setup is also easier to follow, and it warns you when you link the wrong mod folder. Everyone in a co-op session needs this version.
+This update fixes ground that visibly changed as you moved the camera, cut-off lights on the DropShip loading screen, and a battle freeze in BTA when you call in a Tank Airdrop after loading a save. The launcher's setup is also easier to follow, and it warns you when you link the wrong mod folder. 
 
 - [UCU Bugfix] **The ground no longer changes its look in a square around the camera.** Steep slopes switched from a fine crosshatch to slabs of rock as you moved the camera. The ground near you now looks as it does in the original game, and the change farther out is gradual. ([issue #180](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/180))
 - [UCU Bugfix] **Lights on the DropShip loading screen are no longer cut off along straight edges.** This left a white block at the thrusters of BTA's Union, and no engine light on parts of the Leopard. ([issue #179](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/179))
@@ -12,7 +12,7 @@ This update fixes ground that visibly changed as you moved the camera, cut-off l
 - [Launcher] **The launcher warns you when a mod pack is missing mods it needs.** This usually means you chose the pack's download folder instead of the installed one. In BTA, that led to a WarTechIIC error. ([issue #177](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/177))
 - [Launcher] **The launcher asks for the Mods folder in your original BATTLETECH installation.** It won't accept UCU's own Mods folder, and it asks before using a folder with no game files beside it. You can still use a pack that you keep somewhere else.
 - [Launcher] **Setup explains each choice more clearly.** If one of your original game files was modified, setup now recommends that you stop and repair the game in Steam or GOG Galaxy first. *No mod pack (Vanilla)* is now called *No external mod pack*.
-- [Mod Support] **A mod can build one turret out of several parts.** We have tested it in single player on Windows, not in co-op. Dormant in UCU unless activated by a mod.
+- [Mod Support] **A mod can build one turret out of several parts.** Dormant in UCU unless activated by a mod.
 
 ## 3.2.7-3B (BTUCU 3.2.7 Beta 3)
 

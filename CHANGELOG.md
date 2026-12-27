@@ -13,7 +13,6 @@ This update brings back the forests beyond the map edge and lights the DropShip 
 - [Multiplayer] **In co-op with the MechAffinity mod, pilots should no longer gain the same bonus again each time a battle loads.** The two players' games then disagreed about a pilot's skills, and every resync brought the mismatch back. ([issue #184](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/184))
 - [Mod Support] **A safeguard for a battle that freezes after you select a unit.** One BTA co-op player's log shows the melee row of the weapon list refreshing itself over and over. UCU now stops that and logs what caused it. We couldn't reproduce the freeze, so please send us your log if it still happens. ([issue #188](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/188))
 - [Retail Bugfix] **Texts over a unit no longer get lost behind the turn banner.** A text that comes up while the banner is showing, or while you aim, now waits until you can see it.
-- [Launcher] **The launcher links a mod pack signed by the UCU project without asking first.** It still asks about every other pack that another program added.
 
 ## 3.2.8-3B (BTUCU 3.2.8 Beta 3)
 

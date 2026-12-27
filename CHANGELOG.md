@@ -2,6 +2,10 @@
 
 The latest release is [3.2.8-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.8-3B).
 
+## (Unreleased) Next release
+
+- [Mod Support] **Some mod 'Mechs should no longer stand with their upper body turned backwards or sideways on macOS and Linux.** Their legs faced the right way, but the torso, arms and head didn't. It affected BTA's Wasp, Stinger and HBK-6S Hunchback, among others. ([issue #181](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/181))
+
 ## 3.2.8-3B (BTUCU 3.2.8 Beta 3)
 
 This update fixes ground that visibly changed as you moved the camera, cut-off lights on the DropShip loading screen, and a battle freeze in BTA when you call in a Tank Airdrop after loading a save. The launcher's setup is also easier to follow, and it warns you when you link the wrong mod folder. 

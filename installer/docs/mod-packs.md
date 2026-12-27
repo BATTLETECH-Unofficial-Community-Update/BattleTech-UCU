@@ -20,6 +20,14 @@ are linked too. `BTASaves`, `BTALightSaves` and `ModSaves` beside it are copied 
 UCU never changes, moves or deletes the pack's files. Mods do write their logs and settings into their own folders while
 the game runs, as they do in any ModTek install, unless the player chose to copy the pack.
 
+A pack should hold every mod its own mods need. When an enabled mod's `DependsOn` names a mod the pack doesn't have, ModTek
+won't load it, so the launcher warns on Home and in the form that adds a pack. BTA's download folder (`BtalCache\BtaCache`) is
+such a pack: its installer adds the `CAB-*` mods to the folder it installs into.
+
+When the player adds a pack or moves one to another folder, the launcher refuses UCU's own `Mods` folder. It asks them to
+confirm a folder with a missing dependency or no mods, and one with neither the game's files beside its `Mods` nor an `id` in
+`ucu-pack.json`. A standalone pack that gives itself an `id` is not asked about its layout.
+
 ## ucu-pack.json: the pack describes itself
 
 At the top of the pack's folder, beside `Mods` (or inside the folder itself when the pack is a bare Mods folder). UTF-8 JSON:
@@ -97,7 +105,7 @@ the Windows launcher asks on Play whether to link again when linked mods were ad
 *Re-sync*.
 
 Nothing has to be unregistered, and a pack may be uninstalled while it is linked: delete its folder and nothing in the UCU
-install. The launcher shows it as missing, Play says so instead of starting the game, and choosing *No mod pack* or another pack
+install. The launcher shows it as missing, Play says so instead of starting the game, and choosing *No external mod pack* or another pack
 clears its links. The player can then remove it from the list. A pack the player chose to copy goes on working.
 
 The list and the folder belong to one user of the computer. An installer that runs as another account (elevated with other

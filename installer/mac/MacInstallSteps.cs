@@ -17,7 +17,7 @@ namespace ReleaseGate
     sealed partial class MacWindow
     {
         enum Step { Validate, Options, Install }
-        static readonly string[] StepNames = { "Validate Retail Installation", "Options", "Install" };
+        static readonly string[] StepNames = { "Find your original BATTLETECH game", "Options", "Install" };
 
         readonly DockPanel _steps = new DockPanel();
         readonly StackPanel _stepper = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(16, 10, 16, 0) };
@@ -52,15 +52,15 @@ namespace ReleaseGate
             var browseDest = new Button { Content = "Browse..." };
 #if UCU_LINUX
             browseRetail.Click += async (s, e) => { string p = await PickFolder("Choose the folder that holds BattleTech and BattleTech_Data (Steam's or GOG's Linux BATTLETECH)", _retail.Text); if (p != null) _retail.Text = p; };
-            string intro = "UCU installs beside your own copy of BATTLETECH, which stays unchanged. Choose the folder that holds BattleTech and BattleTech_Data; Steam's and GOG's are found on their own.";
+            string intro = "UCU uses files from your original BATTLETECH game to create a separate installation. You can still play the original game. After setup, use the Mods tab to add an existing mod pack and copy its saves.\n\nIf the folder below is missing or incorrect, select the folder containing BattleTech and BattleTech_Data.";
 #else
             browseRetail.Click += async (s, e) => { string p = await PickFolder("Choose the folder that holds BattleTech.app (Steam's or GOG's BATTLETECH)", _retail.Text); if (p != null) _retail.Text = p; };
-            string intro = "UCU installs beside your own copy of BATTLETECH, which stays unchanged. Choose the folder that holds BattleTech.app; Steam's and GOG's are found on their own.";
+            string intro = "UCU uses files from your original BATTLETECH game to create a separate installation. You can still play the original game. After setup, use the Mods tab to add an existing mod pack and copy its saves.\n\nIf the folder below is missing or incorrect, select the folder containing BattleTech.app.";
 #endif
-            browseDest.Click += async (s, e) => { string p = await PickFolder("Choose where UCU is installed (a folder of its own)", _dest.Text); if (p != null) _dest.Text = p; };
-            _pages[0] = StepPage(StepHeading("Validate Retail Installation"), new TextBlock { Text = intro, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) },
+            browseDest.Click += async (s, e) => { string p = await PickFolder("Choose a separate folder for UCU", _dest.Text); if (p != null) _dest.Text = p; };
+            _pages[0] = StepPage(StepHeading("Find your original BATTLETECH game"), new TextBlock { Text = intro, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) },
                 Heading("BATTLETECH folder"), PathRow(_retail, browseRetail), _retailNote);
-            _pages[1] = StepPage(StepHeading("Choose where and how to install"), Heading("Install to"), PathRow(_dest, browseDest), _destNote, _mods, OfficialRow());
+            _pages[1] = StepPage(StepHeading("Choose a separate folder for UCU"), Heading("UCU folder"), PathRow(_dest, browseDest), _destNote, _mods, OfficialRow());
             _log.Height = 140;
             _pages[2] = StepPage(_workTitle, _workNote, _bar, _status, _log);
 
@@ -212,7 +212,7 @@ namespace ReleaseGate
             string dest = CurrentInstall();
             _maintaining = true;
             _workTitle.Text = "Checking your install";
-            Show(_workNote, "Every file in " + dest + " is compared with the release's public manifest. Nothing is changed.", Plain);
+            Show(_workNote, "Checking " + dest + " for missing or damaged UCU files. This check does not replace files.", Plain);
             ShowStep(Step.Install);
             RunCommand("Verifying", new[] { "verify", "--dest", dest, "--line", Lines.Current.ToString() });
         }

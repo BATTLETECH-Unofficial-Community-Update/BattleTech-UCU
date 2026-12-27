@@ -71,7 +71,7 @@ $script:wp = [Win]::Start("$Install\BattleTech UCU Launcher.exe", '--no-detect',
 if (-not (WaitFor { $script:top = Main; $script:top } 40)) { throw 'no window' }
 if (-not (WaitFor { (Choice) -and [Combo]::Count((Choice)) -gt 0 } 20)) { throw 'no choice beside Play' }
 Start-Sleep 1
-Check "fresh: the only choice is no pack ($([Combo]::Item((Choice), 0)))" ([Combo]::Count((Choice)) -eq 1 -and [Combo]::Item((Choice), 0) -like 'No mod pack*')
+Check "fresh: the only choice is no pack ($([Combo]::Item((Choice), 0)))" ([Combo]::Count((Choice)) -eq 1 -and [Combo]::Item((Choice), 0) -eq 'No external mod pack')
 Check 'fresh: Play starts the game at once' ((Play $false) -and -not (Linked))
 
 Shot 'home-first'
@@ -81,9 +81,20 @@ Check 'mods tab: the whole form that adds a pack shows without scrolling, and th
 $about = Kids | Where-Object { [Win]::Text($_) -like 'Modpacks disable*' }
 Check 'mods tab: the in-mission saves text wraps and shows too' ((Box $about).Height -gt 40 -and (Box $about).Bottom -lt (Box $top).Bottom)
 $box = Kids | Where-Object { [Win]::Class($_) -like '*EDIT*' } | Select-Object -First 1
+Check 'picker: names the original game' ((Texts) -match 'Mods folder in your original BATTLETECH installation')
+[Win]::SetText($box, "$Install\Mods"); Start-Sleep -Milliseconds 400
+Check 'picker: cannot add UCU itself' ((Texts) -match "UCU's own Mods folder" -and -not [Combo]::IsWindowEnabled((Button 'Add pack')))
 [Win]::SetText($box, $Alpha); Start-Sleep -Milliseconds 500
 Check 'add: the form says what it found' ((Texts) -match 'Mod pack found')
-[Win]::Click((Button 'Add pack')); Start-Sleep 1
+[Win]::Click((Button 'Add pack'))
+if (-not (WaitFor { $script:ask = Window 'Check the mod folder'; $script:ask } 10)) { throw 'no source confirmation' }
+Shot 'unusual-source' $ask
+Check 'picker: shows the source before saving' ((Texts $ask).Contains("$Alpha\Mods"))
+[Win]::Click((Button '*No' $ask)); Start-Sleep -Milliseconds 400
+Check 'picker: declining preserves the choice without adding or linking' (([Win]::Text($box) -eq $Alpha) -and (Get-Content $ini -Raw) -notmatch 'PackSelected=alpha' -and -not (Linked))
+[Win]::Click((Button 'Add pack'))
+if (-not (WaitFor { $script:ask = Window 'Check the mod folder'; $script:ask } 10)) { throw 'no second source confirmation' }
+[Win]::Click((Button '*Yes' $ask)); Start-Sleep 1
 Check 'add: on the list and chosen, not linked yet' ((Texts) -match 'Alpha is on the list and chosen' -and (Get-Content $ini -Raw) -match 'PackSelected=alpha' -and -not (Linked))
 Shot 'mods-tab-added'
 
@@ -175,6 +186,18 @@ Check 'log level: Quiet all mods sets Normal, and the selected mod shows it' ((G
 Shot 'mod-options-quiet'
 [Win]::Click((Button 'Reset logging')); $null = WaitFor { -not (Test-Path $lv) } 10; Check 'log level: Reset logging undoes Quiet all mods' (-not (Test-Path $lv))
 Remove-Item "$Beta\Mods\ModB\ModB.dll"; Remove-Item "$Install\Mods\NeedsB" -Recurse -ErrorAction SilentlyContinue; Remove-Item $state; Tab 0
+
+# A pack whose mods need a mod it doesn't have: warned about on Home and in the form that adds a pack.
+$was = [IO.File]::ReadAllText("$Beta\Mods\ModB\mod.json"); [IO.File]::WriteAllText("$Beta\Mods\ModB\mod.json", '{ "Name": "ModB", "DependsOn": ["CAB-Misc"] }')
+[Combo]::Choose((Choice), 0); [Combo]::Choose((Choice), 2)
+Check 'incomplete pack: Home warns and names the mod' (WaitFor { (Texts) -match "need a mod it doesn't have \(CAB-Misc\)" } 10)
+Shot 'home-incomplete-pack'
+Tab 1; [Win]::SetText($box, $Beta); Start-Sleep -Milliseconds 500
+Check 'incomplete pack: so does the form' ((Texts) -match "On the list as Beta Pack.*need a mod it doesn't have")
+Shot 'mods-tab-incomplete-pack'
+[IO.File]::WriteAllText("$Beta\Mods\ModB\mod.json", $was); [Win]::SetText($box, ''); Tab 0
+[Combo]::Choose((Choice), 0); [Combo]::Choose((Choice), 2)
+Check 'incomplete pack: no warning once it is whole' (WaitFor { (Texts) -notmatch "doesn't have" } 10)
 
 # None again, by the choice beside Play.
 [Combo]::Choose((Choice), 0)

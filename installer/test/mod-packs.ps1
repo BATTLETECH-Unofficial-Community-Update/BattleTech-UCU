@@ -129,6 +129,28 @@ function OwnKept { (Test-Path "$mods\UCU Official Mods\Off\mod.json") -and -not 
 $base = @{}; foreach ($p in $alpha, $beta, $gamma) { $base[$p] = Tree $p }
 function PacksSame([string]$after) { Check "the packs are unchanged after $after" (-not ($alpha, $beta, $gamma | Where-Object { (Test-Path -LiteralPath $_) -and (Tree $_) -ne $base[$_] })) }
 
+# 0. INCOMPLETE. A download folder: ModTek and mods, without the ones an installer adds. A mod that is off needs nothing.
+$short = "$Root\packs\Short"; Put "$short\Mods\ModTek\lib\ModTek.Preloader.dll" 'packs'
+Put "$short\Mods\Core\mod.json" '{ "Name": "Core", "DependsOn": ["ModTek", "CAB-Misc", "CAB-3025", "core units"] }'
+Put "$short\Mods\Units\nested\mod.json" '{ "Name": "Core Units", "DependsOn": ["cab-misc"] }'
+Put "$short\Mods\Off\mod.json" '{ "Name": "Off", "Enabled": false, "DependsOn": ["Nothing"] }'
+$game = "$Root\Original Game"
+Put "$game\Mods\ModTek\lib\ModTek.Preloader.dll" 'loader'
+Put "$game\BattleTech.exe" 'game'; Put "$game\BattleTech_Data\test" 'data'
+Check 'picker: loader alone warns' ($MP::SourceWarning($game) -like '*No installed mods*')
+Put "$game\Mods\Group\Example\mod.json" '{"Name":"Example"}'
+Check 'picker: original game and Mods are accepted without warnings' (-not $MP::SourceProblem($ucu,$game) -and -not $MP::SourceWarning($game) -and -not $MP::SourceWarning("$game\Mods"))
+Check 'picker: missing loader gives directions' ($MP::SourceProblem($ucu,"$game\Mods\Group") -like '*original BATTLETECH*')
+Check 'picker: cannot link destination to itself' ($MP::SourceProblem($game,"$game\Mods") -like "*UCU's own*" -and $MP::SourceProblem($game,$game) -like "*UCU's own*")
+Check 'picker: pack metadata permits standalone installs' (-not $MP::SourceWarning($beta))
+Check 'picker: nonstandard source identifies the resolved folder' ($MP::SourceWarning($alpha).Contains("$alpha\Mods"))
+Check 'picker: incomplete pack explains missing dependencies' ($MP::SourceWarning($short) -like '*CAB-Misc*')
+$said = $MP::Incomplete($short)
+Check "incomplete: names each missing mod once ($said)" ($said -match "need 2 mods it doesn't have \(CAB-3025, CAB-Misc\)")
+Check 'incomplete: a whole pack, and a folder with no pack, say nothing' (-not $MP::Incomplete($alpha) -and -not $MP::Incomplete("$Root\packs\NotYet"))
+Put "$short\Mods\CAB\mod.json" '{ "Name": "CAB-Misc" }'; Put "$short\Mods\CAB2\mod.json" '{ "Name": "CAB-3025" }'
+Check 'incomplete: nothing to say once they are there' (-not $MP::Incomplete($short))
+
 # 1. ADOPT. Linked by the script of the release before this one: on the list the first time, chosen, and nothing to do.
 $old = "$Root\old-link-mods.ps1"; [IO.File]::WriteAllText($old, ((& git -C $gate show 455f885e8c:tools/mod-link/link-mods.ps1 2>$null) -join "`r`n"))
 $script:out = & powershell -NoProfile -ExecutionPolicy Bypass -File $old -Bta $alpha -Ucu $ucu; if ($LASTEXITCODE -ne 0) { $script:out; throw 'the first link failed' }

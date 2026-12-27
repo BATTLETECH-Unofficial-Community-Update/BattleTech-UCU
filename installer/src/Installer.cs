@@ -265,9 +265,9 @@ namespace ReleaseGate
 #if UCU_LINUX
                     if (vault == null) { c.Problem = "The game package wasn't found. Put package-linux.vault and its data folder beside ucu, or use --remote."; return c; }
 #elif UCU_MAC
-                    if (vault == null) { c.Problem = "The game package wasn't found. Put package-mac.vault and its data folder beside ucu, or use --remote."; return c; }
+                    if (vault == null) { c.Problem = "The game package wasn't found. Put " + Gate.VaultName + " and its data folder beside ucu, or use --remote."; return c; }
 #else
-                    if (vault == null) { c.Problem = "The game package wasn't found. Keep the downloaded zip, or package.vault, in the same folder as this installer."; return c; }
+                    if (vault == null) { c.Problem = "The game package wasn't found. Keep the downloaded zip or " + Gate.VaultName + " and its data folder beside this installer."; return c; }
 #endif
                     Unlock.Retail = c.Folder;
                     c.Store = Gate.StoreOf(c.Folder);

@@ -75,10 +75,10 @@ namespace ReleaseGate
         static readonly Color Good = Color.FromArgb(0, 110, 50), Bad = Color.FromArgb(170, 30, 30);
 
         readonly TextBox _retail = new TextBox { Name = "RetailPath", AccessibleName = "BATTLETECH folder", Dock = DockStyle.Fill };
-        readonly TextBox _dest = new TextBox { Name = "DestPath", AccessibleName = "Install to", Dock = DockStyle.Fill };
+        readonly TextBox _dest = new TextBox { Name = "DestPath", AccessibleName = "UCU folder", Dock = DockStyle.Fill };
         readonly Label _retailNote = Note("RetailNote");
         readonly TextBox _code = new TextBox { Name = "AccessCode", AccessibleName = "Access code", Dock = DockStyle.Fill, CharacterCasing = CharacterCasing.Upper };
-        readonly Label _codeCaption = new Label { Text = "Access code (only if you were given one: a Steam or GOG copy unlocks without one)", AutoSize = true, Margin = new Padding(3, 0, 3, 3) };
+        readonly Label _codeCaption = new Label { Text = "Access code (optional). Leave blank for Steam or GOG unless the UCU team gave you a code.", AutoSize = true, Margin = new Padding(3, 0, 3, 3) };
         readonly Label _codeNote = Note("CodeNote");
         readonly Label _destNote = Note("DestNote");
         readonly CheckBox _mods = new CheckBox { Name = "ModSupport", AutoSize = true, Checked = !Installer.SmartAppControl, Margin = new Padding(3, 0, 3, 8) };    // its text is the line's (ShowLine)
@@ -209,7 +209,7 @@ namespace ReleaseGate
             _destSettle.Tick += (s, e) => { _destSettle.Stop(); RunDestCheck(); };
             _updates.Click += (s, e) => OpenRemote(_source);
             _browseRetail.Click += (s, e) => Browse(_retail, "Choose the folder that holds BattleTech.exe");
-            _browseDest.Click += (s, e) => Browse(_dest, "Choose where to install");
+            _browseDest.Click += (s, e) => Browse(_dest, "Choose a separate folder for UCU");
             _go.Click += (s, e) => GoPressed();
             _close.Click += (s, e) => Close();
             FormClosing += OnClosing;
@@ -298,15 +298,15 @@ namespace ReleaseGate
         {
             if (_opening)
             {
-                Show(_retailNote, "Waiting for the release...", SystemColors.ControlText);
+                Show(_retailNote, "Looking for the latest UCU release...", SystemColors.ControlText);
                 return;
             }
             // A launcher in its install has no package until a release is read: nothing to check BATTLETECH against yet.
             if (!Installer.HasPackage)
             {
                 // A failed release read is why no folder can be checked: say so here, where the player is looking, not only in the status line.
-                if (_releaseFailed) Show(_retailNote, "This folder can't be checked until the release is read. The reason is in the message at the bottom of the window." + (_updates.Visible ? " Use Try again." : ""), Bad);
-                else Show(_retailNote, "The release is read online first.", SystemColors.ControlText);
+                if (_releaseFailed) Show(_retailNote, "UCU couldn't get the release information needed to check this folder. See the message below." + (_updates.Visible ? " Use Try again." : ""), Bad);
+                else Show(_retailNote, "UCU needs the release information before it can check your game folder.", SystemColors.ControlText);
                 ShowDest();
                 ShowFooter();
                 return;
@@ -361,10 +361,11 @@ namespace ReleaseGate
                     }
                     // The manifest's hash is what the release notes publish, so a player can tie this package to them.
                     string release = Installer.Remote != null ? "Release " + Installer.Remote.Version + ". " : "";
-                    if (_check.ManifestSha256 != null)
-                        Show(_releaseNote, release + "Public manifest SHA-256 " + _check.ManifestSha256 + " (compare it with the release notes).", SystemColors.GrayText);
-                    else
-                        Show(_releaseNote, release + "This package has no public manifest.", SystemColors.GrayText);
+                    Show(_releaseNote, release, SystemColors.GrayText);
+                    _releaseNote.Visible = release.Length > 0;
+                    _showManifest.Checked = false;
+                    Show(_manifestNote, _check.ManifestSha256 == null ? "This package has no public manifest."
+                        : "Compare this SHA-256 checksum with the public manifest checksum in the release notes.\n" + _check.ManifestSha256, SystemColors.ControlText);
                 }
                 ShowDest();
                 ShowFooter();
@@ -775,7 +776,7 @@ namespace ReleaseGate
         {
             using (var f = new Form
             {
-                Text = string.Format("Modified retail file ({0} of {1})", index, total),
+                Text = string.Format("Modified BATTLETECH file ({0} of {1})", index, total),
                 Font = SystemFonts.MessageBoxFont,
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 MinimizeBox = false,
@@ -793,7 +794,7 @@ namespace ReleaseGate
                     AutoSize = true,
                     MaximumSize = new Size(490, 0),
                     Margin = new Padding(3, 0, 3, 4),
-                    Text = "This file in your BATTLETECH folder differs from the unmodified retail file:",
+                    Text = "This file differs from the original BATTLETECH version.",
                 });
                 t.Controls.Add(new Label
                 {
@@ -807,33 +808,30 @@ namespace ReleaseGate
                     AutoSize = true,
                     MaximumSize = new Size(490, 0),
                     Margin = new Padding(3, 0, 3, 12),
-                    Text = "Do you want to copy your modified file into UCU anyway? Modified retail files are not supported by UCU.",
+                    Text = "We recommend cancelling setup. Verify the original game files in Steam or repair them in GOG Galaxy, then run setup again. If you continue, UCU will copy the modified file. This is unsupported.",
                 });
                 var allBox = new CheckBox
                 {
                     AutoSize = true,
                     Margin = new Padding(3, 0, 3, 12),
-                    Text = "Use this answer for all conflicts",
+                    Text = "Apply this choice to all remaining modified files",
                 };
                 t.Controls.Add(allBox);
-                var cancelBtn = new UcuButton { Text = "Cancel", DialogResult = DialogResult.Cancel };
-                var skipBtn = new UcuButton { Text = "Don't copy", DialogResult = DialogResult.No };
-                var copyBtn = new UcuButton(UcuButton.Look.Primary) { Text = "Copy file", DialogResult = DialogResult.Yes };
+                var cancelBtn = new UcuButton(UcuButton.Look.Primary) { Text = "Cancel installation", DialogResult = DialogResult.Cancel };
+                var copyBtn = new UcuButton { Text = "Copy modified file", DialogResult = DialogResult.Yes };
                 var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
                 buttons.Controls.Add(cancelBtn);
-                buttons.Controls.Add(skipBtn);
                 buttons.Controls.Add(copyBtn);
                 t.Controls.Add(buttons);
                 f.Controls.Add(t);
                 // Last: setting these scales what the form holds at that moment, and nothing added later.
                 f.AutoScaleDimensions = new SizeF(96F, 96F);
                 f.AutoScaleMode = AutoScaleMode.Dpi;
-                f.AcceptButton = copyBtn;
+                f.AcceptButton = cancelBtn;
                 f.CancelButton = cancelBtn;
                 DialogResult dr = f.ShowDialog(this);
                 applyToAll = allBox.Checked;
                 if (dr == DialogResult.Yes) return RetailConflictAction.Copy;
-                if (dr == DialogResult.No) return RetailConflictAction.Skip;
                 return RetailConflictAction.Cancel;
             }
         }
@@ -859,7 +857,7 @@ namespace ReleaseGate
             else if (_officialIndex != null) ids = OfficialMods.Preferred(_officialIndex, Installer.Remote != null ? Installer.Remote.Version : null, null, null, null);
             else
             {
-                Show(_officialNote, "All official mods (the default). Applied when you install or update.", SystemColors.ControlText);
+                Show(_officialNote, "All official mods selected. Install or update UCU to apply this choice.", SystemColors.ControlText);
                 return;
             }
             var names = ids.Select(id =>
@@ -994,7 +992,7 @@ namespace ReleaseGate
             string dest = DestFull();
             _maintaining = true;
             _workTitle.Text = "Checking your install";
-            Show(_workNote, "Every file in " + dest + " is compared with the release's public manifest. Nothing is changed.", SystemColors.ControlText);
+            Show(_workNote, "Checking " + dest + " for missing or damaged UCU files. This check does not replace files.", SystemColors.ControlText);
             _installing = true;
             ShowStep(Step.Install);
             SetInputs(false);
@@ -1006,15 +1004,22 @@ namespace ReleaseGate
             _phase = "Checking";
             _tick.Start();
             string message = null;
-            Task.Run(() => Installer.Verify(dest, progress, token, out message)).ContinueWith(t =>
+            bool editedSettings = false;
+            Task.Run(() => Installer.Verify(dest, progress, token, out message, out editedSettings)).ContinueWith(t =>
             {
                 _tick.Stop();
                 _installing = false;
                 InstallResult r = t.IsFaulted ? InstallResult.Failed : t.Result;
                 string text = t.IsFaulted ? "Check failed: " + t.Exception.GetBaseException().Message : message;
                 _bar.Value = r == InstallResult.Installed ? _bar.Maximum : 0;
-                Show(_status, text, r == InstallResult.Installed ? Good : r == InstallResult.Cancelled ? SystemColors.ControlText : Bad);
-                Show(_workNote, r == InstallResult.Installed ? "Every file matches the release." : r == InstallResult.Cancelled ? "The check was stopped." : "Some files differ from the release; the message below names them.",
+                if (r == InstallResult.Installed)
+                {
+                    Show(_status, editedSettings ? "Your changes to data/debug/settings.json are still in place. Repair will reset them." : "", SystemColors.ControlText);
+                    Show(_checkDetails, text, SystemColors.ControlText);
+                    _showCheck.Visible = true;
+                }
+                else Show(_status, text, r == InstallResult.Cancelled ? SystemColors.ControlText : Bad);
+                Show(_workNote, r == InstallResult.Installed ? "UCU passed the file check." : r == InstallResult.Cancelled ? "The check was stopped." : "UCU could not verify all files. See the message below.",
                     r == InstallResult.Installed ? Good : r == InstallResult.Cancelled ? SystemColors.ControlText : Bad);
                 SetInputs(true);
                 _installed = true;      // step 3 offers Done (back to Home), not Back

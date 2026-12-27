@@ -49,6 +49,8 @@ WriteRand "$retail\BattleTech_Data\donor.bin" (3MB) 203
 
 $player = "$Root\player"
 New-Item -ItemType Directory -Force "$player\BattleTech_Data\StreamingAssets\Audio", "$player\BattleTech_Data\StreamingAssets\data" | Out-Null
+# ReleasePack detects a Unity 7 player by its CoreCLR folder. The installer defaults to that line.
+WriteRand "$player\CoreCLR\coreclr.dll" 4096 304
 Copy-Item "$retail\BattleTech.exe" "$player\BattleTech.exe"
 [IO.File]::WriteAllText("$player\steam_appid.txt", '637090')
 Copy-Item "$retail\BattleTech_Data\StreamingAssets\Audio\music.bnk" "$player\BattleTech_Data\StreamingAssets\Audio\music.bnk"
@@ -78,6 +80,10 @@ $modMusicSha = Sha "$retailMod\BattleTech_Data\StreamingAssets\Audio\music.bnk"
 $modSmallSha = Sha "$retailMod\BattleTech_Data\StreamingAssets\data\small.json"
 
 $ErrorActionPreference = 'Continue'
+
+# A standalone installer without its package must name the vault it actually looks for.
+RunSetup "$Root\tools" $retail "$Root\missing-package" @()
+Check "missing package names the Unity 7 vault" ($code -eq 3 -and $out -match 'package-u7\.vault')
 
 # 1. Without --accept-modified-retail: fails (exit 4), leaves .btu6-updating, does not write modified files
 $d1 = "$Root\inst-default"

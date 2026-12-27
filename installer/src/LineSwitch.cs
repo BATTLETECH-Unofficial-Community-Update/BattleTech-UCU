@@ -61,8 +61,8 @@ namespace ReleaseGate
         {
             if (Gate.U7)
             {
-                _mods.Text = "Mod support: install UCU's ModTek and load mods from the Mods folder";
-                _modsOn.Text = "Mod support: install UCU's ModTek and load mods from the install's Mods folder";
+                _mods.Text = "Mod support: install ModTek and load mods from UCU's Mods folder";
+                _modsOn.Text = "Mod support: use UCU's ModTek to load mods from UCU's Mods folder";
                 foreach (Control c in _twoOnly) c.Visible = false;
                 foreach (Control c in _threeOnly) c.Visible = true;
             }

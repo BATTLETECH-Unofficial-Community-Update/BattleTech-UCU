@@ -12,7 +12,7 @@ namespace ReleaseGate
     sealed partial class SetupForm
     {
         enum Step { Confirm, Options, Install, ModPack }
-        static readonly string[] StepNames = { "Validate Retail Installation", "Options", "Install", "Mod pack" };
+        static readonly string[] StepNames = { "Find your original BATTLETECH game", "Options", "Install", "Mod pack" };
 
         readonly Panel _wizard = new Panel { Name = "Wizard", Dock = DockStyle.Fill, BackColor = PageColor };
         readonly FlowLayoutPanel _stepper = new FlowLayoutPanel { Name = "Steps", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(14, 10, 14, 0), WrapContents = true };
@@ -26,8 +26,12 @@ namespace ReleaseGate
         readonly Button _toHome = new UcuButton { Name = "ToHome", Text = "Cancel" };
         readonly Button _notes = new UcuButton { Name = "UpdateNotes", Text = "Release notes" };
 
+        readonly CheckBox _showManifest = new CheckBox { Text = "Show release verification details", AutoSize = true };
+        readonly Label _manifestNote = Note("ManifestNote");
         readonly Label _releaseNote = new Label { Name = "ReleaseNote", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 10, 3, 3) };
         readonly Label _workTitle = StepHeading("");
+        readonly CheckBox _showCheck = new CheckBox { Text = "Show file check details", AutoSize = true, Visible = false };
+        readonly Label _checkDetails = Note("CheckDetails");
         readonly Label _workNote = Note("WorkNote");
         readonly RadioButton _noPack = new RadioButton { Name = "NoPack", Text = NoPackName, AutoSize = true, Checked = true, Margin = new Padding(3, 2, 3, 2) };
         readonly RadioButton _wantPack = new RadioButton { Name = "WantPack", Text = "Use a mod pack I already installed for BATTLETECH", AutoSize = true, Margin = new Padding(3, 2, 3, 8) };
@@ -71,15 +75,15 @@ namespace ReleaseGate
 
             // 1: confirm the copy of BATTLETECH (and the access code, for a locked package).
             TableLayoutPanel p = _pages[0] = StepPage();
-            Span(p, StepHeading("Validate Retail Installation"));
-            Span(p, Wrapping(new Label { Text = "UCU installs beside your own copy of BATTLETECH, which stays unchanged. Choose the folder that holds BattleTech.exe; Steam and GOG copies are found and confirmed on their own.", AutoSize = true, Margin = new Padding(3, 0, 3, 12) }));
+            Span(p, StepHeading("Find your original BATTLETECH game"));
+            Span(p, Wrapping(new Label { Text = "UCU uses files from your original BATTLETECH game to create a separate installation. You can still play the original game. Next, choose where to install UCU. If you enable mod support, you can add an existing pack and copy its saves.\n\nIf the folder below is missing or incorrect, select the folder containing BattleTech.exe.", AutoSize = true, Margin = new Padding(3, 0, 3, 12) }));
             AddRow(p, "BATTLETECH folder", _retail, _browseRetail, _retailNote);
             foreach (Control c in new Control[] { _codeCaption, _code, _codeNote }) Span(p, c);
 
             // 2: where to install, and with which options.
             p = _pages[1] = StepPage();
-            Span(p, StepHeading("Choose where and how to install"));
-            AddRow(p, "Install to", _dest, _browseDest, _destNote);
+            Span(p, StepHeading("Choose a separate folder for UCU"));
+            AddRow(p, "UCU folder", _dest, _browseDest, _destNote);
             Span(p, _mods);
             if (Installer.SmartAppControl) Span(p, Wrapping(new Label { Name = "SmartAppControlNote", Text = Installer.SmartAppControlNote, ForeColor = Bad, AutoSize = true, Margin = new Padding(3, 0, 3, 8) }));
             var official = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 8), WrapContents = true };
@@ -87,16 +91,23 @@ namespace ReleaseGate
             official.Controls.Add(_officialNote);
             Span(p, official);
             Span(p, _releaseNote);
+            Span(p, _showManifest);
+            Span(p, Wrapping(_manifestNote));
+            _manifestNote.Visible = false;
+            _showManifest.CheckedChanged += (s, e) => _manifestNote.Visible = _showManifest.Checked;
 
             // 3: the install, update, repair or check under way, and its outcome.
             p = _pages[2] = StepPage();
             Span(p, _workTitle);
             Span(p, _workNote);
+            Span(p, _showCheck);
+            Span(p, _checkDetails);
+            _showCheck.CheckedChanged += (s, e) => _checkDetails.Visible = _showCheck.Checked;
 
             // 4: a mod pack, for a new install with mod support on.
             p = _pages[3] = StepPage();
             Span(p, StepHeading("Use a mod pack?"));
-            Span(p, Wrapping(new Label { Text = "UCU can run a ModTek mod pack you already installed for retail BATTLETECH (BTA, RogueTech, BEX:T, Hyades Rim or another ModTek v4 pack). The pack's own install isn't changed. You can add more packs on the Mods tab and choose between them beside Play.", AutoSize = true, Margin = new Padding(3, 0, 3, 10) }));
+            Span(p, Wrapping(new Label { Text = "Choose the Mods folder in your original BATTLETECH installation (usually BATTLETECH\\Mods). In Steam, right-click BATTLETECH and choose Manage > Browse local files, then open Mods. For a separate ModTek pack, choose its installed folder.", AutoSize = true, Margin = new Padding(3, 0, 3, 10) }));
             Span(p, _noPack);
             Span(p, _wantPack);
             Span(p, _wizPackSlot);
@@ -200,6 +211,8 @@ namespace ReleaseGate
         void ShowStep(Step s)
         {
             if (_step == Step.ModPack && s != Step.ModPack) ReturnPack();
+            _showCheck.Checked = false;
+            _showCheck.Visible = _checkDetails.Visible = false;
             _step = s;
             _tabs.Visible = false;
             _wizard.Visible = true;
@@ -277,7 +290,7 @@ namespace ReleaseGate
                         }
                         else
                         {
-                            Show(_wizPackState, "The link stopped with an error (exit " + code + "); see its window. Fix it and link again, or choose No mod pack.", Bad);
+                            Show(_wizPackState, "UCU is installed, but the mod pack did not link (error " + code + "). Check the folder and try again, or choose No external mod pack and Continue. You can add the pack later on the Mods tab.", Bad);
                             ShowFooter();
                         }
                     });

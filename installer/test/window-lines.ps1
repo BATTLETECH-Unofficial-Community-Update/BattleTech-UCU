@@ -69,7 +69,7 @@ Open "$TwoOffer\BattleTech UCU Launcher.exe"
 [Win]::SetText((Kids | Where-Object { [Win]::Class($_) -like '*EDIT*' -and [Win]::Visible($_) } | Select-Object -First 1), $steam); Start-Sleep 2
 $read = WaitFor { [bool](Button 'Try again') } 60
 Shot 'step1-2x-launcher-copy'
-Check "2.x only, its own launcher copy: step 1 reads the release: $((Texts) -replace '\s+', ' ')" ($read -and (Texts) -notmatch 'The release is read online first')
+Check "2.x only, its own launcher copy: step 1 reads the release: $((Texts) -replace '\s+', ' ')" ($read -and (Texts) -notmatch 'UCU needs the release information')
 Quit
 Open "$Root\pkg3\setup.exe" "--backup-root `"$Root\no-steam`""
 [Win]::SetText((Kids | Where-Object { [Win]::Class($_) -like '*EDIT*' -and [Win]::Visible($_) } | Select-Object -First 1), $steam)

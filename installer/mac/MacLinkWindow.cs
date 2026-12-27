@@ -180,16 +180,16 @@ namespace ReleaseGate
 
         // ---- the mod packs ----
 
-        const string NoPackName = "No mod pack (Vanilla)";
+        const string NoPackName = "No external mod pack";
 
         readonly ComboBox _playPack = new ComboBox { Width = 300 };
         readonly ListBox _packList = new ListBox { SelectionMode = SelectionMode.Single, MaxHeight = 220, Margin = new Thickness(0, 0, 0, 4) };
         readonly Button _packApply = new Button { Content = "Link now" }, _packRename = new Button { Content = "Rename..." }, _packMove = new Button { Content = "Change folder..." }, _packRemove = new Button { Content = "Remove from list..." };
         readonly TextBlock _packNote = Note(), _packState = Note();
-        readonly TextBox _packFolder = new TextBox { Watermark = "The folder that holds the pack's Mods, or that Mods folder" };
-        readonly RadioButton _packJunction = new RadioButton { Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Link (no extra disk space; both games share the mods' settings)" }, IsChecked = true };
-        readonly RadioButton _packCopy = new RadioButton { Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Copy (about 20 GiB for BTA; UCU's copy is its own)" } };
-        readonly CheckBox _packSaves = new CheckBox { Content = "Bring the pack's saves (BTASaves, ModSaves) across", IsChecked = true };
+        readonly TextBox _packFolder = new TextBox { Watermark = ModPacks.SourcePrompt };
+        readonly RadioButton _packJunction = new RadioButton { Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Link to save space. Both games share mod settings." }, IsChecked = true };
+        readonly RadioButton _packCopy = new RadioButton { Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Copy to keep mods separate. Uses more disk space." } };
+        readonly CheckBox _packSaves = new CheckBox { Content = "Copy modded saves into UCU. Keep the originals.", IsChecked = true };
         readonly Button _packAdd = new Button { Content = "Add pack" };
         bool _showingPacks;     // the list and the choice are being filled, not changed by the player
         bool _switching;
@@ -201,7 +201,7 @@ namespace ReleaseGate
             _packCopy.IsChecked = _settings.PackCopy;
             _packJunction.IsChecked = !_settings.PackCopy;
             _packSaves.IsChecked = !_settings.PackNoSaves;
-            browse.Click += async (s, e) => { string p = await PickFolder("Choose the mod pack's install, or its Mods folder", _packFolder.Text); if (p != null) _packFolder.Text = p; };
+            browse.Click += async (s, e) => { string p = await PickFolder(ModPacks.SourcePrompt, _packFolder.Text); if (p != null) _packFolder.Text = p; };
             _packFolder.TextChanged += (s, e) => RefreshPackNote();
             _packList.SelectionChanged += (s, e) => ChoosePack(_packList.SelectedIndex);
             _playPack.SelectionChanged += (s, e) => ChoosePack(_playPack.SelectedIndex);
@@ -214,7 +214,7 @@ namespace ReleaseGate
             _packRename.Click += async (s, e) => await RenamePack(ModPacks.Selected(_settings));
             _packMove.Click += async (s, e) => await MovePack(ModPacks.Selected(_settings));
             _packRemove.Click += async (s, e) => await RemovePack(ModPacks.Selected(_settings));
-            _packAdd.Click += (s, e) => AddPack();
+            _packAdd.Click += async (s, e) => await AddPack();
             // An installer that ran while the launcher was open.
             Activated += (s, e) => { if (!_busy && Gate.U7 && ModPacks.InboxWaiting()) RefreshPacks(); };
             var p = new StackPanel { Spacing = 2 };
@@ -285,7 +285,7 @@ namespace ReleaseGate
         {
             PackLink link = ReleaseGate.Launcher.ReadLink(dest);
             ModPack linked = ModPacks.Linked(_settings, dest), chosen = ModPacks.Selected(_settings);
-            string text = link == null ? "No mod pack in use." : link.Incomplete ? "The last mod pack switch didn't finish." : (linked == null ? "A mod pack" : linked.Name) + " in use.";
+            string text = link == null ? "No external mod pack in use." : link.Incomplete ? "The last mod pack switch didn't finish." : (linked == null ? "A mod pack" : linked.Name) + " in use.";
             if (ModPacks.NeedsSwitch(_settings, dest, chosen)) text += chosen == null ? " Play puts the pack aside first." : " Play links " + chosen.Name + " first.";
             return text;
         }
@@ -293,11 +293,14 @@ namespace ReleaseGate
         void RefreshPackNote()
         {
             string dest = CurrentInstall(), folder = PackFolder(), problem = PackLinker.Problem(dest);
-            bool ok = ReleaseGate.Launcher.IsModTekPack(folder);
+            string sourceProblem = ModPacks.SourceProblem(dest, folder);
+            bool ok = sourceProblem == null;
             ModPack listed = ok ? ModPacks.At(_settings, folder) : null, chosen = ModPacks.Selected(_settings);
             string guess = ok ? ReleaseGate.Launcher.GuessPack(folder) : null, name = ok ? ModPacks.ReadInfo(folder).Name ?? (guess == null ? null : ReleaseGate.Launcher.PackName(guess)) : null;
-            Show(_packNote, folder.Length == 0 ? "" : !ok ? "No mod pack there (no ModTek v4 in it or in its Mods folder). Choose the folder the pack's installer filled, or its Mods folder."
-                : listed != null ? "On the list as " + listed.Name + ". Update pack changes how it is linked and whether its saves come across." : "Mod pack found" + (name == null ? "." : ": " + name + "."), ok ? Good : Bad);
+            string warning = ok ? ModPacks.Incomplete(folder) : null;
+            Show(_packNote, folder.Length == 0 ? ModPacks.SourceHelp : !ok ? sourceProblem
+                : (listed != null ? "On the list as " + listed.Name + ". Update pack changes how it is linked and whether its saves come across." : "Mod pack found" + (name == null ? "." : ": " + name + "."))
+                    + (warning == null ? "" : " " + warning), folder.Length == 0 ? Plain : ok && warning == null ? Good : Bad);
             _packAdd.Content = listed == null ? "Add pack" : "Update pack";
             _packAdd.IsEnabled = ok && !_busy;
             bool needs = problem == null && ModPacks.NeedsSwitch(_settings, dest, chosen);
@@ -309,9 +312,19 @@ namespace ReleaseGate
         }
 
         /// <summary>Puts the form's pack on the list, or changes how a listed one is linked, and chooses it.</summary>
-        void AddPack()
+        async Task<bool> AcceptSource(string folder)
         {
-            ModPack p = ModPacks.Add(_settings, PackFolder(), false);
+            string problem = ModPacks.SourceProblem(CurrentInstall(), folder);
+            if (problem != null) { await Ask(problem, "Choose another folder", null); return false; }
+            string warning = ModPacks.SourceWarning(folder);
+            return warning == null || await Ask(warning, "Use this folder", "Go back");
+        }
+
+        async Task AddPack()
+        {
+            string folder = PackFolder();
+            if (!await AcceptSource(folder)) return;
+            ModPack p = ModPacks.Add(_settings, folder, false);
             p.Copy = _packCopy.IsChecked == true;
             p.NoSaves = _packSaves.IsChecked != true;
             _settings.PackSelected = p.Id;
@@ -346,7 +359,7 @@ namespace ReleaseGate
         async Task MovePack(ModPack pack)
         {
             string picked = await PickFolder("Choose the folder " + pack.Name + " is in now", pack.Folder);
-            if (picked == null) return;
+            if (picked == null || !await AcceptSource(picked)) return;
             string problem = ModPacks.Move(_settings, pack, picked);
             if (problem == null) SaveSettings();
             RefreshPacks();

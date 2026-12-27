@@ -61,7 +61,7 @@ namespace ReleaseGate
                 AutoSize = true,
                 MaximumSize = new Size(480, 0),
                 Margin = new Padding(3, 0, 3, 10),
-                Text = "Optional mods that UCU checks with every release. Each stays its author's mod. All are installed by default; untick one to leave it out or remove it. Your choice is remembered.",
+                Text = "UCU checks these optional community mods with each release. All are selected by default. Clear a checkbox to leave a mod out or remove it. UCU remembers your choices.",
             });
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BorderStyle = BorderStyle.FixedSingle, BackColor = SystemColors.Window };
             scroll.Controls.Add(_list);

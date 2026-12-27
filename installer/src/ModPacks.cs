@@ -111,6 +111,72 @@ namespace ReleaseGate
 #endif
         }
 
+        /// <summary>
+        /// The warning for a pack whose mods need mods it doesn't have, such as BTA's download folder, which lacks the CAB-* mods its
+        /// installer adds. Null when nothing is missing or the folder holds no pack.
+        /// </summary>
+        public static string Incomplete(string folder)
+        {
+            string mods = Launcher.PackMods(folder);
+            if (mods == null) return null;
+            int count;
+            List<string> missing = ModStates.Missing(mods, out count);
+            if (count == 0) return "No installed mods were found here. Check that the pack has finished installing.";
+            if (missing.Count == 0) return null;
+            return "Warning: mods in this pack need " + (missing.Count == 1 ? "a mod it doesn't have" : missing.Count + " mods it doesn't have") + " ("
+                + Plain(string.Join(", ", missing.Take(4)), 100) + (missing.Count > 4 ? ", ..." : "") + "), so they won't load. "
+                + "Choose the Mods folder in your original BATTLETECH game. The pack's download folder may be incomplete.";
+        }
+
+        public const string SourcePrompt = "Choose the Mods folder in your original BATTLETECH installation";
+#if UCU_MAC && !UCU_LINUX
+        public const string SourceHelp = "Choose the folder containing the original BattleTech.app, or its Contents/Resources/Mods folder.";
+#else
+        public const string SourceHelp = "Choose the Mods folder in your original BATTLETECH installation. You can also select the game folder itself.";
+#endif
+
+        // The picker accepts game roots and directly selected packs. Compare the resolved Mods path in either case.
+        public static string SourceProblem(string dest, string folder)
+        {
+            string mods = Launcher.PackMods(folder);
+            if (mods == null) return "No mod pack found. " + SourceHelp;
+            try
+            {
+                mods = Path.GetFullPath(mods);
+                if (!string.IsNullOrEmpty(dest) && SamePath(mods, Path.GetFullPath(OfficialMods.ModsDir(dest))))
+                    return "This is UCU's own Mods folder. " + SourceHelp;
+            }
+            catch (Exception e) when (e is IOException || e is ArgumentException || e is NotSupportedException)
+            {
+                return "Check the folder path. " + SourceHelp;
+            }
+            return null;
+        }
+
+        static bool HasGameFiles(string parent)
+        {
+            if (parent == null || File.Exists(Path.Combine(parent, Installer.RecordName))) return false;
+            if (Directory.Exists(Path.Combine(parent, "BattleTech_Data")))
+                return File.Exists(Path.Combine(parent, "BattleTech.exe")) || File.Exists(Path.Combine(parent, "BattleTech"));
+            // The Mac game keeps Mods under BattleTech.app/Contents/Resources.
+            return Directory.Exists(Path.Combine(parent, "Data")) && File.Exists(Path.Combine(parent, "..", "MacOS", "BattleTech"));
+        }
+
+        // Ask only on submission. A standalone pack can be intentional, including one without a game executable.
+        public static string SourceWarning(string folder)
+        {
+            string mods = Launcher.PackMods(folder);
+            if (mods == null) return null;
+            string reason = Incomplete(folder);
+            if (reason == null)
+            {
+                string parent = Path.GetDirectoryName(Trim(Path.GetFullPath(mods)));
+                if (HasGameFiles(parent) || ReadInfo(folder).Id != null || (parent != null && ReadInfo(parent).Id != null)) return null;
+                reason = "UCU couldn't find the original BATTLETECH game files beside these mods. Check that you selected the installed pack, not a download or backup.";
+            }
+            return reason + "\n\n" + Path.GetFullPath(mods) + "\n\nUse this folder anyway?";
+        }
+
         /// <summary>Text that came from a pack, for the player: no line breaks or direction marks, and no longer than this. Null stays null.</summary>
         internal static string Plain(string text, int longest)
         {
@@ -218,7 +284,7 @@ namespace ReleaseGate
         {
             return "Another program added this mod pack to the launcher, or changed its folder:\n\n" + Plain(pack.Name, 80) + "\n" + Plain(pack.Folder, int.MaxValue)
                 + "\n\nMods are programs and can do anything on this computer that you can. UCU hasn't checked this pack. Link it only if you installed it yourself and trust where it came from."
-                + "\n\nLink it? To play without it, choose No, then another pack or No mod pack beside Play.";
+                + "\n\nLink it? To play without it, choose No, then another pack or No external mod pack beside Play.";
         }
 
         // Tested before the folder is looked at: on Windows, looking at a network path signs in to the server it names.

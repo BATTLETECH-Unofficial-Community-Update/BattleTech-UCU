@@ -55,7 +55,7 @@ namespace ReleaseGate
         /// <summary>A link script's own lines, with what only makes sense in a terminal replaced. link-mods.ps1's go through it too.</summary>
         public static string Reword(string line)
         {
-            if (line.StartsWith("To go back to vanilla:", StringComparison.Ordinal)) return "To play without the pack, choose No mod pack beside Play.";
+            if (line.StartsWith("To go back to vanilla:", StringComparison.Ordinal)) return "To play without the pack, choose No external mod pack beside Play.";
             if (line.StartsWith("To keep the two games apart", StringComparison.Ordinal)) return "To keep the two games apart, choose Copy for this pack on the Mods tab.";
             if (line.StartsWith("Under Proton the mod loader needs", StringComparison.Ordinal))
                 return "Start the game with Play in this launcher, which turns the mod loader on. To start it any other way, set this Steam launch option there:";

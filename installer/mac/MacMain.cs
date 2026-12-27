@@ -337,6 +337,8 @@ namespace ReleaseGate
             }
             else if (cmd == "unlink" && ReleaseGate.Launcher.ReadLink(dest) == null) return Fail("No mod pack is linked to " + dest + ".", (int)InstallResult.Failed);
             if (p != null) p.Unconfirmed = false;     // the player named it
+            string warning = p == null ? null : ModPacks.Incomplete(p.Folder);
+            if (warning != null) Console.Error.WriteLine(warning);
             s.PackSelected = p == null ? "" : p.Id;
             problem = s.Save();
             if (problem != null) return Fail("The list of mod packs couldn't be saved: " + problem, (int)InstallResult.Failed);

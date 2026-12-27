@@ -47,6 +47,17 @@ namespace ReleaseGate
             return found.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
+        /// <summary>What the enabled mods in a Mods folder depend on that isn't a mod in it. ModTek doesn't load a mod that needs one of those.</summary>
+        public static List<string> Missing(string mods, out int modCount)
+        {
+            var found = new List<ModEntry>();
+            if (Directory.Exists(mods)) Walk(mods, false, 0, found);
+            modCount = found.Count;
+            var have = new HashSet<string>(found.Select(m => m.Id), StringComparer.OrdinalIgnoreCase) { "ModTek" };    // UCU's own, whatever the pack holds
+            return found.Where(m => m.Enabled).SelectMany(m => m.DependsOn).Where(d => !have.Contains(d))
+                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(d => d, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
         static void Walk(string dir, bool linked, int depth, List<ModEntry> found)
         {
             string[] subs;

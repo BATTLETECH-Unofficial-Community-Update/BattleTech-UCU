@@ -12,7 +12,7 @@ namespace ReleaseGate
 {
     sealed partial class SetupForm
     {
-        const string NoPackName = "No mod pack (Vanilla)";
+        const string NoPackName = "No external mod pack";
 
         readonly ComboBox _playPack = new ComboBox { Name = "PlayPack", AccessibleName = "Mod pack to play", DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
         readonly ListView _packList = new ListView { Name = "PackList", AccessibleName = "Mod packs", View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false, LabelEdit = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, Dock = DockStyle.Fill, Height = 124 };
@@ -26,9 +26,9 @@ namespace ReleaseGate
         readonly TextBox _packFolder = new TextBox { Name = "PackFolder", AccessibleName = "Mod pack folder", Dock = DockStyle.Fill };
         readonly Button _packBrowse = new UcuButton(UcuButton.Look.Compact) { Name = "PackBrowse", Text = "Browse..." };
         readonly Label _packNote = Note("PackNote");
-        readonly RadioButton _packJunction = new RadioButton { Name = "PackJunction", Text = "Link (no extra disk space; both games share the mods' settings)", AutoSize = true, Checked = true };
-        readonly RadioButton _packCopy = new RadioButton { Name = "PackCopy", Text = "Copy (about 20 GiB; UCU's copy is its own)", AutoSize = true };
-        readonly CheckBox _packSaves = new CheckBox { Name = "PackSaves", Text = "Bring the pack's saves (BTASaves, ModSaves) across", AutoSize = true, Checked = true };
+        readonly RadioButton _packJunction = new RadioButton { Name = "PackJunction", Text = "Link to save space. Both games share mod settings.", AutoSize = true, Checked = true };
+        readonly RadioButton _packCopy = new RadioButton { Name = "PackCopy", Text = "Copy to keep mods separate. Uses more disk space.", AutoSize = true };
+        readonly CheckBox _packSaves = new CheckBox { Name = "PackSaves", Text = "Copy modded saves into UCU. Keep the originals.", AutoSize = true, Checked = true };
         readonly Button _packAdd = new UcuButton { Name = "PackAdd", Text = "Add pack" };
         readonly Button _packFind = new UcuButton { Name = "PackFind", Text = "Find in Steam" };
 
@@ -93,7 +93,7 @@ namespace ReleaseGate
             _packSaves.CheckedChanged += (s, e) => PackChanged();
             _packBrowse.Click += (s, e) =>
             {
-                string picked = PathPicker.Pick(this, "Choose the mod pack's install (the folder that holds Mods\\ModTek), or its Mods folder", _packFolder.Text, true, false);
+                string picked = PathPicker.Pick(this, ModPacks.SourcePrompt, _packFolder.Text, true, false);
                 if (picked != null) _packFolder.Text = picked;
             };
             // An installer that ran while the launcher was open.
@@ -140,7 +140,12 @@ namespace ReleaseGate
             _playPack.Items.AddRange(_settings.Packs.Select(p => (object)p.Name).ToArray());
             _playPack.SelectedIndex = selected;
             _showingPacks = false;
-            if (Launcher.IsInstall(dest)) Show(_homeMods, PackLine(dest), SystemColors.ControlText);
+            if (Launcher.IsInstall(dest))
+            {
+                ModPack chosen = ModPacks.Selected(_settings);
+                string warning = chosen == null ? null : ModPacks.Incomplete(chosen.Folder);
+                Show(_homeMods, PackLine(dest) + (warning == null ? "" : "\n" + warning), warning == null ? SystemColors.ControlText : Bad);
+            }
             RefreshPackNote();
         }
 
@@ -149,7 +154,7 @@ namespace ReleaseGate
         {
             PackLink link = Launcher.ReadLink(dest);
             ModPack linked = ModPacks.Linked(_settings, dest), chosen = ModPacks.Selected(_settings);
-            string text = "Mod support " + (Installer.ModsWanted(dest) ? "on" : "off") + "; " + (link == null ? "no mod pack in use." : link.Incomplete ? "the last mod pack switch didn't finish."
+            string text = "Mod support " + (Installer.ModsWanted(dest) ? "on" : "off") + "; " + (link == null ? "no external mod pack in use." : link.Incomplete ? "the last mod pack switch didn't finish."
                 : (linked == null ? "a mod pack" : linked.Name) + " in use.");
             if (ModPacks.NeedsSwitch(_settings, dest, chosen)) text += chosen == null ? " Play puts the pack aside first." : " Play links " + chosen.Name + " first.";
             return text;
@@ -167,18 +172,24 @@ namespace ReleaseGate
         void RefreshPackNote()
         {
             string folder = _packFolder.Text.Trim().Trim('"');
+            string problem = ModPacks.SourceProblem(CurrentInstall(), folder);
             ModPack listed = folder.Length == 0 ? null : ModPacks.At(_settings, folder);
             _packAdd.Text = listed == null ? "Add pack" : "Update pack";
             if (folder.Length == 0)
-                Show(_packNote, "Choose the folder the pack's installer filled (it holds Mods\\ModTek), or a pack's Mods folder such as BATTLETECH\\Mods_HyadesRim.", SystemColors.ControlText);
-            else if (!Launcher.IsModTekPack(folder))
-                Show(_packNote, "No mod pack there (no ModTek v4 in it or in its Mods folder). Choose the folder the pack's installer filled, or its Mods folder.", Bad);
-            else if (listed != null)
-                Show(_packNote, "On the list as " + listed.Name + ". Update pack changes how it is linked and whether its saves come across.", Good);
+                Show(_packNote, ModPacks.SourceHelp, SystemColors.ControlText);
+            else if (problem != null)
+                Show(_packNote, problem, Bad);
             else
             {
-                string guess = Launcher.GuessPack(folder), name = ModPacks.ReadInfo(folder).Name ?? (guess == null ? null : Launcher.PackName(guess));
-                Show(_packNote, "Mod pack found" + (name == null ? "." : ": " + name + ".") + (guess == Launcher.PackRogueTech ? " It hasn't been tested on UCU yet; report what you find." : ""), Good);
+                string text;
+                if (listed != null) text = "On the list as " + listed.Name + ". Update pack changes how it is linked and whether its saves come across.";
+                else
+                {
+                    string guess = Launcher.GuessPack(folder), name = ModPacks.ReadInfo(folder).Name ?? (guess == null ? null : Launcher.PackName(guess));
+                    text = "Mod pack found" + (name == null ? "." : ": " + name + ".") + (guess == Launcher.PackRogueTech ? " It hasn't been tested on UCU yet; report what you find." : "");
+                }
+                string warning = ModPacks.Incomplete(folder);
+                Show(_packNote, warning == null ? text : text + " " + warning, warning == null ? Good : Bad);
             }
             RefreshModsButtons();
         }
@@ -187,7 +198,7 @@ namespace ReleaseGate
         bool PackReady()
         {
             string dest = CurrentInstall();
-            return Launcher.IsInstall(dest) && Launcher.CanLink(dest) && Launcher.IsModTekPack(_packFolder.Text.Trim().Trim('"')) && !_installing && !Linking;
+            return Launcher.IsInstall(dest) && Launcher.CanLink(dest) && ModPacks.SourceProblem(dest, _packFolder.Text.Trim().Trim('"')) == null && !_installing && !Linking;
         }
 
         void RefreshPackButtons()
@@ -199,16 +210,25 @@ namespace ReleaseGate
             _packApply.Text = chosen == null ? "Unlink now" : needs || !installed ? "Link now" : "Re-sync";
             _packApply.Enabled = canLink && free && (chosen == null ? needs : Launcher.IsModTekPack(chosen.Folder));
             _packRename.Enabled = _packMove.Enabled = _packRemove.Enabled = free && chosen != null;
-            _packAdd.Enabled = free && Launcher.IsModTekPack(_packFolder.Text.Trim().Trim('"'));
+            _packAdd.Enabled = free && ModPacks.SourceProblem(dest, _packFolder.Text.Trim().Trim('"')) == null;
             _packFind.Enabled = _packList.Enabled = _playPack.Enabled = free;
             if (installed && !canLink) Show(_packState, "This install has no ModSupport loader files; update UCU to link a pack.", Bad);
+        }
+
+        bool AcceptSource(string folder)
+        {
+            string problem = ModPacks.SourceProblem(CurrentInstall(), folder);
+            if (problem != null) { MessageBox.Show(this, problem, "Choose a mod folder", MessageBoxButtons.OK, MessageBoxIcon.Warning); return false; }
+            string warning = ModPacks.SourceWarning(folder);
+            return warning == null || MessageBox.Show(this, warning, "Check the mod folder", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
         /// <summary>Puts the form's pack on the list, or changes how a listed one is linked, and chooses it.</summary>
         bool AddPack()
         {
             string folder = _packFolder.Text.Trim().Trim('"');
-            if (!Launcher.IsModTekPack(folder)) return false;
+            if (!AcceptSource(folder)) return false;
             ModPack p = ModPacks.Add(_settings, folder, false);
             p.Copy = _packCopy.Checked;
             p.NoSaves = !_packSaves.Checked;
@@ -223,11 +243,11 @@ namespace ReleaseGate
         {
             try
             {
-                List<string> found = ModPacks.Search().Where(f => ModPacks.At(_settings, f) == null).ToList();
+                List<string> found = ModPacks.Search().Where(f => ModPacks.At(_settings, f) == null && AcceptSource(f)).ToList();
                 foreach (string f in found) ModPacks.Add(_settings, f, false);
                 SaveSettings();
                 RefreshPacks();
-                Show(_packState, found.Count == 0 ? "No other mod pack was found in your Steam libraries." : "Added from your Steam libraries: " + string.Join(", ", found.Select(f => ModPacks.At(_settings, f).Name)) + ".", SystemColors.ControlText);
+                Show(_packState, found.Count == 0 ? "No new mod packs were added from Steam." : "Added from your Steam libraries: " + string.Join(", ", found.Select(f => ModPacks.At(_settings, f).Name)) + ".", SystemColors.ControlText);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_packState, "Your Steam libraries couldn't be searched: " + e.Message, Bad); }
         }
@@ -235,7 +255,7 @@ namespace ReleaseGate
         void MovePack(ModPack pack)
         {
             string picked = PathPicker.Pick(this, "Choose the folder " + pack.Name + " is in now", pack.Folder, true, false);
-            if (picked == null) return;
+            if (picked == null || !AcceptSource(picked)) return;
             string problem = ModPacks.Move(_settings, pack, picked);
             if (problem == null) SaveSettings();
             RefreshPacks();
@@ -331,7 +351,7 @@ namespace ReleaseGate
             {
                 if (code == 0) StartGame(dest);
                 else if (code == LinkDeclined) Show(_homeStatus, "The game wasn't started.", SystemColors.ControlText);
-                else Show(_homeStatus, code == -1 ? "This install can't link a mod pack: update UCU, or choose No mod pack." : "The game wasn't started, because the mod pack switch stopped. Its window says why. Play tries it again.", Bad);
+                else Show(_homeStatus, code == -1 ? "This install can't link a mod pack: update UCU, or choose No external mod pack." : "The game wasn't started, because the mod pack switch stopped. Its window says why. Play tries it again.", Bad);
             });
         }
     }

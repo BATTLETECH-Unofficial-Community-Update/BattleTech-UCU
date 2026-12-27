@@ -308,7 +308,7 @@ namespace ReleaseGate
             RetailConflictAction action = RetailConflictAction.Cancel;
             var w = new Window
             {
-                Title = $"Modified retail file ({index} of {total})",
+                Title = $"Modified BATTLETECH file ({index} of {total})",
                 Width = 520,
                 SizeToContent = SizeToContent.Height,
                 CanResize = false,
@@ -316,21 +316,19 @@ namespace ReleaseGate
             };
             var allBox = new CheckBox
             {
-                Content = "Use this answer for all conflicts",
+                Content = "Apply this choice to all remaining modified files",
                 Margin = new Thickness(0, 4, 0, 12),
             };
-            var copyBtn = new Button { Content = "Copy file", Classes = { "accent" }, IsDefault = true };
-            var skipBtn = new Button { Content = "Don't copy" };
-            var cancelBtn = new Button { Content = "Cancel", IsCancel = true };
+            var copyBtn = new Button { Content = "Copy modified file" };
+            var cancelBtn = new Button { Content = "Cancel installation", Classes = { "accent" }, IsDefault = true, IsCancel = true };
             copyBtn.Click += (s, e) => { action = RetailConflictAction.Copy; w.Close(); };
-            skipBtn.Click += (s, e) => { action = RetailConflictAction.Skip; w.Close(); };
             cancelBtn.Click += (s, e) => { action = RetailConflictAction.Cancel; w.Close(); };
-            var buttons = Row(copyBtn, skipBtn, cancelBtn);
+            var buttons = Row(copyBtn, cancelBtn);
             buttons.HorizontalAlignment = HorizontalAlignment.Right;
             w.Content = Page(
-                new TextBlock { Text = "This file in your BATTLETECH folder differs from the unmodified retail file:", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) },
+                new TextBlock { Text = "This file differs from the original BATTLETECH version.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) },
                 new TextBlock { Text = relativePath, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 0, 0, 8) },
-                new TextBlock { Text = "Do you want to copy your modified file into UCU anyway? Modified retail files are not supported by UCU.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) },
+                new TextBlock { Text = "We recommend cancelling setup. Verify the original game files in Steam or repair them in GOG Galaxy, then run setup again. If you continue, UCU will copy the modified file. This is unsupported.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) },
                 allBox,
                 buttons);
             await w.ShowDialog(this);
@@ -391,7 +389,12 @@ namespace ReleaseGate
             if (!MacMods.Native(dest)) Show(_homeMods, "This is the Windows version. Start it with its own launcher, under Proton.", Plain);
             else
 #endif
-            Show(_homeMods, "Mod support " + (Installer.ModsWanted(dest) ? "on" : "off") + (MacLauncher.PlaysModded(dest) ? ": Play starts the game with mods. " : ". ") + (Gate.U7 ? PackLine(dest) : ""), Plain);
+            {
+                ModPack chosen = Gate.U7 ? ModPacks.Selected(_settings) : null;
+                string warning = chosen == null ? null : ModPacks.Incomplete(chosen.Folder);
+                Show(_homeMods, "Mod support " + (Installer.ModsWanted(dest) ? "on" : "off") + (MacLauncher.PlaysModded(dest) ? ": Play starts the game with mods. " : ". ") + (Gate.U7 ? PackLine(dest) : "")
+                    + (warning == null ? "" : "\n" + warning), warning == null ? Plain : Bad);
+            }
             Show(_homeVersion, "Installed version: reading...", Plain);
             Task.Run(() => ReleaseGate.Launcher.InstalledVersion(dest)).ContinueWith(t =>
             {
@@ -631,7 +634,7 @@ namespace ReleaseGate
             else if (_officialIndex != null) ids = OfficialMods.Preferred(_officialIndex, Installer.Remote != null ? Installer.Remote.Version : null, null, null, null);
             else
             {
-                _officialNote.Text = _modsOfficialNote.Text = "All official mods (the default). Applied when you install or update.";
+                _officialNote.Text = _modsOfficialNote.Text = "All official mods selected. Install or update UCU to apply this choice.";
                 return;
             }
             var names = ids.Select(id =>
@@ -746,7 +749,7 @@ namespace ReleaseGate
             var scroll = new ScrollViewer { Content = list, Height = 250, BorderThickness = new Thickness(1), BorderBrush = Brushes.Gray };
             var root = new DockPanel { Margin = new Thickness(16, 12, 16, 12) };
             var intro = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10),
-                Text = "Optional mods that UCU checks with every release. Each stays its author's mod. All are installed by default; untick one to leave it out or remove it. Your choice is remembered." };
+                Text = "UCU checks these optional community mods with each release. All are selected by default. Clear a checkbox to leave a mod out or remove it. UCU remembers your choices." };
             DockPanel.SetDock(intro, Dock.Top);
             DockPanel.SetDock(buttons, Dock.Bottom);
             DockPanel.SetDock(status, Dock.Bottom);

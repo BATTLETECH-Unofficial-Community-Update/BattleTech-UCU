@@ -4,7 +4,7 @@ The latest release is [3.2.9-3B](https://github.com/BATTLETECH-Unofficial-Commun
 
 ## 3.2.9-3B (BTUCU 3.2.9 Beta 3)
 
-This update brings back the forests beyond the map edge and lights the DropShip on the mission loading screen as in the original game. It also fixes some mod 'Mechs that stood with their upper body turned backwards, and blank slots in BTA's Mech Lab. Everyone in a co-op session needs this version.
+This update brings back the forests beyond the map edge and lights the DropShip on the mission loading screen as in the original game. It also fixes some mod 'Mechs that stood with their upper body turned backwards, and blank slots in BTA's Mech Lab.
 
 - [UCU Bugfix] **The forests beyond the edge of the map are back.** The hills around a map were bare in UCU. They are wooded again, as in the original game. ([issue #180](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/180))
 - [UCU Bugfix] **The DropShip on the mission loading screen is lit as in the original game.** The spotlights no longer glare where they are close to the hull, the shadows are back, and the Leopard's blue trim no longer turns teal. ([issue #179](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/179))
@@ -28,7 +28,7 @@ This update fixes ground that visibly changed as you moved the camera, cut-off l
 
 ## 3.2.7-3B (BTUCU 3.2.7 Beta 3)
 
-This update fixes rivers and lakes that turned white in the rain, wrecks that lost their burnt look after a load, and a BTA solo duel that couldn't be saved. The rest is for mods, mostly infantry platoons. Everyone in a co-op session needs this version.
+This update fixes rivers and lakes that turned white in the rain, wrecks that lost their burnt look after a load, and a BTA solo duel that couldn't be saved. The rest is for mods, mostly infantry platoons.
 
 - [UCU Bugfix] **Rivers and lakes no longer turn white in the rain.** They are dark blue again, as in the original game. On sunny days the water is also a little closer to the original, but still paler.
 - [Retail Bugfix] **Destroyed vehicles and turrets stay burnt after you load a battle.** Before, their wrecks got their clean paint back.
@@ -39,7 +39,7 @@ This update fixes rivers and lakes that turned white in the rain, wrecks that lo
 
 ## 3.2.6-3B (BTUCU 3.2.6 Beta 3)
 
-A small update. It fixes battles hanging on a Death From Above attack in BTA, and adds a desktop shortcut offer and a *Release notes* button to the launcher. Everyone in a co-op session needs this version.
+A small update. It fixes battles hanging on a Death From Above attack in BTA, and adds a desktop shortcut offer and a *Release notes* button to the launcher.
 
 - [Mod Adapter] **In BTA, a Death From Above attack no longer hangs the battle.** The attack never started, and the battle stopped taking orders. It could happen in any modpack with CBTBehaviorsEnhanced. ([issue #174](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/174))
 - [Launcher] **The launcher offers to put a shortcut on your desktop after your first install.** It asks once. Updates and repairs don't ask.
@@ -48,7 +48,7 @@ A small update. It fixes battles hanging on a Death From Above attack in BTA, an
 
 ## 3.2.5-3B (BTUCU 3.2.5 Beta 3)
 
-Mostly new hooks for mods and co-op fixes for BTA. It also fixes a crash when you switch FSR off and back on, and careers that wouldn't load after a mod update removed a star system. Everyone in a co-op session needs this version.
+Mostly new hooks for mods and co-op fixes for BTA. It also fixes a crash when you switch FSR off and back on, and careers that wouldn't load after a mod update removed a star system.
 
 - [UCU Bugfix] **Switching FSR off and back on during a battle no longer crashes the game.** We reproduced the crash and tested the fix on Windows.
 - [Mod Support] **A career loads again when a mod update has removed one of its star systems.** If your company was in that system, it moves to another one nearby. 
@@ -68,7 +68,7 @@ Mostly new hooks for mods and co-op fixes for BTA. It also fixes a crash when yo
 
 ## 3.2.4-3B (BTUCU 3.2.4 Beta 3) - Merry Christmas!
 
-Fixes the mouse cursor blinking while a controller is plugged in, allied vehicles repeating their moves in BTA night battles, and finished battles staying in memory in modded games. Also fixes several co-op faults, so everyone in a session needs this version.
+Fixes the mouse cursor blinking while a controller is plugged in, allied vehicles repeating their moves in BTA night battles, and finished battles staying in memory in modded games. Also fixes several co-op faults.
 
 - [UCU Bugfix] **The mouse cursor no longer blinks while a controller is plugged in.**  Now only a button or a firm push of a stick switches to the controller.
 - [New Feature] **Controller support can be turned off.** Untick *Controller* under *Settings > Gameplay*, and the game ignores every controller. 
@@ -698,7 +698,7 @@ BTUCU 2.3.11 Beta 4 adds NVIDIA DLAA anti-aliasing on Windows, fixes a melee cli
 
 ## 2.3.10-4B (BTUCU 2.3.10 Beta 4)
 
-BTUCU 2.3.10 Beta 4 is a launcher update: the game itself is the same as in 2.3.9-4B. Update both computers before playing co-op: 2.3.9-4B and 2.3.10-4B don't join each other.
+BTUCU 2.3.10 Beta 4 is a launcher update: the game itself is the same as in 2.3.9-4B.
 
 - [Launcher] **The launcher checks a linked mod pack before it starts the game.** If the pack was moved or uninstalled, added or removed mods, or changed its ModTek version since it was linked, or a UCU update left old mod-loader files in place, Play says what changed and offers to link the pack again.
 - [Launcher] **Browse opens the Windows folder picker.** Replaced the 'clicky on each individual folder to find the path to the directory' UI window with a proper click/type/paste navigation UI.

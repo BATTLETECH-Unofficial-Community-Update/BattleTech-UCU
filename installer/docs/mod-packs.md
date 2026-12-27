@@ -90,7 +90,8 @@ launcher leaves the file alone.
   player presses Play. Nothing is linked before that.
 - The launcher asks the player before it first links a registered pack, or a listed pack whose folder a registration changed. It
   shows the pack's name and folder and says that another program added it. `ucu switch <id>` doesn't ask, because it names the pack.
-- Registering a pack doesn't mean UCU has checked it. Mods are programs and run with everything the player's account can do.
+- Registering a pack doesn't mean UCU has checked it. Mods are programs and run with everything the player's account can do. Only a
+  [signed pack](#signed-packs) isn't asked about.
 - The file's name is free but must end in `.json`; use the pack's id. Create the folder if it isn't there. Write to another
   extension first and rename, so the launcher never reads half a file.
 - Write it last, after the pack's files are complete.
@@ -118,6 +119,20 @@ A pack's folder may lie inside the UCU install, but not in its `Mods` or `.ucu-p
 Outside the pack's own folder, don't write anything into the UCU install, and never change `launcher.ini` or `.mod-link.json`. An installer that wants to know where UCU is
 may read the `Install=` line of `launcher.ini` in the settings folder above; it is empty or missing until UCU is installed.
 The launcher itself is `BattleTech UCU Launcher.exe` (`.app` on macOS) in that folder.
+
+## Signed packs
+
+A pack the project signed is linked without that question. The pack holds `ucu-pack.sig` at its top: the line `ucu-pack-signature 1`,
+a line with the base64 RSA signature (SHA-256, PKCS#1) of everything after it, then one line per file: the hash, two spaces, and the
+path from the pack's folder with `/`. The hash is SHA-256, or git's blob id for a file pinned that way. Lines end in LF.
+
+The list has to name, with these contents, every file of the pack that is a program or says which programs to load: each `mod.json`,
+each Windows, .NET, ELF or Mach-O file, everything in `Mods/ModTek/Injectors`, and the `updater`. Files in the list may be missing
+(a player can leave mods out) and data files may differ. A link or junction inside `Mods`, `Mods_sfx` or `Music` makes the pack
+unsigned. `Mods/.modtek`, `Mods/.port` and the rest of `Mods/ModTek` aren't linked, so they aren't looked at.
+
+The launcher reads the files when the player presses Play for the first time. A pack that fails the check is asked about like any
+other. The public key is in `src/PackSignature.cs`; only its private half can sign, so a pack can't sign itself.
 
 ## Inside the launcher (not part of the contract)
 

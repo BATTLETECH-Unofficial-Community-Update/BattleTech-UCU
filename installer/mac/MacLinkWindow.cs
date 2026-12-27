@@ -394,7 +394,7 @@ namespace ReleaseGate
             string dest = CurrentInstall();
             if (pack != null && pack.Unconfirmed)
             {
-                if (!await Ask(ModPacks.ConfirmTitle + "\n\n" + ModPacks.ConfirmText(pack))) return LinkDeclined;
+                if (await Task.Run(() => ModPacks.MustAsk(pack)) && !await Ask(ModPacks.ConfirmTitle + "\n\n" + ModPacks.ConfirmText(pack))) return LinkDeclined;
                 pack.Unconfirmed = false;
                 SaveSettings();
             }

@@ -31,7 +31,7 @@
          on start, so each CPU stays one downloadable file. -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <UseAppHost>true</UseAppHost>
-    <Version>1.0.22.0</Version>
+    <Version>1.0.23.0</Version>
     <AssemblyVersion>1.0.22.0</AssemblyVersion>
     <FileVersion>1.0.22.0</FileVersion>
     <InformationalVersion>1.0.22.0</InformationalVersion>
@@ -50,6 +50,7 @@
     <Compile Include="../src/Launcher.cs" />
     <Compile Include="../src/BugReport.cs" />
     <Compile Include="../src/ModPacks.cs" />
+    <Compile Include="../src/PackSignature.cs" />
     <Compile Include="../src/PackUpdater.cs" />
     <Compile Include="../src/OfficialMods.cs" />
     <Compile Include="../src/ModOptionsCore.cs" />

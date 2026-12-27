@@ -27,6 +27,11 @@ foreach ($s in 'Launcher.cs', 'Unlock.cs') {
 $f = "$Root\src\src\Remote.cs"; $t = [IO.File]::ReadAllText($f); $n = $t -replace 'DefaultSource = "[^"]+"', 'DefaultSource = "http://127.0.0.1:9/none.json"'
 if ($n -eq $t) { throw 'DefaultSource not found' }
 [IO.File]::WriteAllText($f, $n)
+# Packs signed with a key of the test's own, in place of the project's.
+$signer = New-Object Security.Cryptography.RSACng 2048
+$f = "$Root\src\src\PackSignature.cs"; $t = [IO.File]::ReadAllText($f); $n = $t -replace 'const string Key = "[^"]+"', ('const string Key = "' + $signer.ToXmlString($false) + '"')
+if ($n -eq $t) { throw 'the built-in key was not found' }
+[IO.File]::WriteAllText($f, $n)
 $built = & powershell -NoProfile -ExecutionPolicy Bypass -File "$Root\src\build.ps1"
 if ($LASTEXITCODE -ne 0) { $built; throw 'build failed' }
 $exe = "$Root\src\bin\BattleTechUCUSetup.exe"
@@ -73,12 +78,19 @@ Put "$beta\ucu-pack.json" '{ "schema": 1, "id": "beta", "name": "Beta Pack", "ve
 Put "$beta\Mods\ModB\mod.json" '{}'; Put "$beta\Mods\Shared\mod.json" '{"b":1}'
 Put "$gamma\Mods\ModC\mod.json" '{}'; Put "$gamma\Mods\ModC\data\big.bin" ('c' * 100000)
 foreach ($i in 1..1200) { $null = [IO.Directory]::CreateDirectory("$many\Mods\M$i") }
+# Delta: signed (docs/mod-packs.md, "Signed packs").
+$delta = "$Root\packs\Delta"
+Put "$delta\ucu-pack.json" '{ "schema": 1, "id": "delta", "name": "Signed Pack" }'; Put "$delta\Mods\ModD\mod.json" '{}'
+$list = "$((Get-FileHash "$delta\Mods\ModD\mod.json").Hash.ToLowerInvariant())  Mods/ModD/mod.json`n"
+$sig = $signer.SignData([Text.Encoding]::UTF8.GetBytes($list), [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+[IO.File]::WriteAllText("$delta\ucu-pack.sig", "ucu-pack-signature 1`n$([Convert]::ToBase64String($sig))`n$list")
+$signer.Dispose()
 
 if ($Only -ne 'core') {
     . (Join-Path $PSScriptRoot 'hidden-desktop.ps1')
     $w = "$Root\UCU window"; New-Install $w; Copy-Item $exe "$w\BattleTech UCU Launcher.exe"
     New-Item -ItemType Directory -Force "$Root\profile\BattleTechUCU-U7" | Out-Null
-    $exit = Invoke-HiddenDesktop "powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\window-packs.ps1`" -Root `"$Root`" -Install `"$w`" -Alpha `"$alpha`" -Beta `"$beta`" -Log `"$Root\window.log`"" 420
+    $exit = Invoke-HiddenDesktop "powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\window-packs.ps1`" -Root `"$Root`" -Install `"$w`" -Alpha `"$alpha`" -Beta `"$beta`" -Signed `"$delta`" -Log `"$Root\window.log`"" 420
     Get-Content "$Root\window.log"
     Check "the window legs (exit $exit)" ($exit -eq 0)
     Remove-Item "$Root\profile\*" -Recurse -Force

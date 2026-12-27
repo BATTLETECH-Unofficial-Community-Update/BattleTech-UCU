@@ -303,7 +303,7 @@ namespace ReleaseGate
             }
             if (pack != null && pack.Unconfirmed)
             {
-                if (MessageBox.Show(this, ModPacks.ConfirmText(pack), ModPacks.ConfirmTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                if (ModPacks.MustAsk(pack) && MessageBox.Show(this, ModPacks.ConfirmText(pack), ModPacks.ConfirmTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 {
                     if (done != null) done(LinkDeclined);
                     return;

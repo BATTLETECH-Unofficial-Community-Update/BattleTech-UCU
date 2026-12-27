@@ -277,6 +277,12 @@ namespace ReleaseGate
             return null;
         }
 
+        /// <summary>
+        /// True when the player has to agree before this pack is linked: another program added it, and it isn't one the project
+        /// signed (PackSignature.cs). Reads the pack's files.
+        /// </summary>
+        public static bool MustAsk(ModPack pack) { return pack.Unconfirmed && !PackSignature.Covers(pack.Folder); }
+
         public const string ConfirmTitle = "Link this mod pack?";
 
         /// <summary>What the player is asked before a pack that another program put on the list is linked. The pack chose its name, so line breaks and direction marks in it are dropped.</summary>

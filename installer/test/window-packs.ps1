@@ -1,7 +1,7 @@
 # The Windows launcher's mod pack controls (src/PackTab.cs), driven by messages on a hidden desktop by mod-packs.ps1: the list and the
 # choice beside Play on an install that never had a pack, adding one, Play that links first and then starts the game, Play that starts at
-# once, a pack an installer registered while the window was open, and back to none. Pictures go to <Root>\shots.
-param([string]$Root, [string]$Install, [string]$Alpha, [string]$Beta, [string]$Log)
+# once, a pack an installer registered while the window was open, back to none, and a signed pack that isn't asked about. Pictures go to <Root>\shots.
+param([string]$Root, [string]$Install, [string]$Alpha, [string]$Beta, [string]$Signed, [string]$Log)
 $ErrorActionPreference = 'Stop'
 $script:fail = 0
 function Say([string]$s) { Add-Content -LiteralPath $Log $s }
@@ -207,5 +207,11 @@ Check 'none: Play puts it aside, then starts the game' ((Play $false) -and -not 
 Check 'back to Alpha: no notice the second time' ((Play $false) -and (Linked).source -eq $Alpha)
 [Combo]::Choose((Choice), 2)
 Check 'back to Beta: not asked again' ((Play $false) -and (Linked).source -eq $Beta)
+
+# An installer registers a signed pack: Play goes to the support notice of a first link, with no question before it.
+[IO.File]::WriteAllText("$settings\add-packs\delta.json", ('{ "schema": 1, "path": "' + $Signed.Replace('\', '\\') + '", "select": true }'))
+[Combo]::Front($top)
+Check 'signed pack: it appears and is chosen' (WaitFor { [Combo]::Count((Choice)) -eq 4 -and [Combo]::Item((Choice), [Combo]::Selected((Choice))) -eq 'Signed Pack' } 10)
+Check 'signed pack: Play links it without asking, then starts the game' ((Play $true) -and (Linked).source -eq $Signed)
 Stop-Process -Id $wp -Force
 if ($script:fail) { exit 1 } else { exit 0 }

@@ -1,10 +1,19 @@
 # Changelog
 
-The latest release is [3.2.8-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.8-3B).
+The latest release is [3.2.9-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.9-3B).
 
-## (Unreleased) Next release
+## 3.2.9-3B (BTUCU 3.2.9 Beta 3)
 
+This update brings back the forests beyond the map edge and lights the DropShip on the mission loading screen as in the original game. It also fixes some mod 'Mechs that stood with their upper body turned backwards, and blank slots in BTA's Mech Lab. Everyone in a co-op session needs this version.
+
+- [UCU Bugfix] **The forests beyond the edge of the map are back.** The hills around a map were bare in UCU. They are wooded again, as in the original game. ([issue #180](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/180))
+- [UCU Bugfix] **The DropShip on the mission loading screen is lit as in the original game.** The spotlights no longer glare where they are close to the hull, the shadows are back, and the Leopard's blue trim no longer turns teal. ([issue #179](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/179))
 - [Mod Support] **Some mod 'Mechs should no longer stand with their upper body turned backwards or sideways on macOS and Linux.** Their legs faced the right way, but the torso, arms and head didn't. It affected BTA's Wasp, Stinger and HBK-6S Hunchback, among others. ([issue #181](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/181))
+- [Mod Adapter] **In BTA, reserved Endo-Steel and Ferro-Fibrous slots no longer turn blank in the Mech Lab.** This happened after you viewed a unit with fewer slots, such as a quad. ([issue #186](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/186))
+- [Multiplayer] **In co-op with the MechAffinity mod, pilots should no longer gain the same bonus again each time a battle loads.** The two players' games then disagreed about a pilot's skills, and every resync brought the mismatch back. ([issue #184](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/184))
+- [Mod Support] **A safeguard for a battle that freezes after you select a unit.** One BTA co-op player's log shows the melee row of the weapon list refreshing itself over and over. UCU now stops that and logs what caused it. We couldn't reproduce the freeze, so please send us your log if it still happens. ([issue #188](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/188))
+- [Retail Bugfix] **Texts over a unit no longer get lost behind the turn banner.** A text that comes up while the banner is showing, or while you aim, now waits until you can see it.
+- [Launcher] **The launcher links a mod pack signed by the UCU project without asking first.** It still asks about every other pack that another program added.
 
 ## 3.2.8-3B (BTUCU 3.2.8 Beta 3)
 

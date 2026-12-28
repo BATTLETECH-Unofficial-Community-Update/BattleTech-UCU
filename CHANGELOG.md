@@ -1,6 +1,14 @@
 # Changelog
 
-The latest release is [3.2.9-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.9-3B).
+The latest release is [3.2.10-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.10-3B).
+
+## 3.2.10-3B (BTUCU 3.2.10 Beta 3)
+
+This update fixes a false alarm that made co-op battles resync for no reason, and updates ModTek, which loads your mods.
+
+- [Multiplayer] **Co-op battles should no longer resync just because an attack's targets are listed in a different order.** With Custom Ammo Categories, the two games could agree on every hit but list the targets in a different order. UCU mistook that for a mismatch. ([issue #193](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/193))
+- [Multiplayer] **The log now shows what differs when the two games disagree about a unit.** This doesn't fix the mismatch in [issue #194](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/194), but adds logging to help diagnose the problem.
+- [Mod Support] **UCU now comes with ModTek 5.0.23.** This is the first version of ModTek based on BattleHinge 0.6.0, a significant refactor made by @CptMoore. For mod authors: the file name of an injector must now end in `Injector.dll`, and ModTek no longer reads `Mods/ModTek/AssembliesOverride`.
 
 ## 3.2.9-3B (BTUCU 3.2.9 Beta 3)
 

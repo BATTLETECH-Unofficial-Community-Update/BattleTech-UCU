@@ -1,6 +1,15 @@
 # Changelog
 
-The latest release is [3.2.11-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.11-3B).
+The latest release is [3.2.12-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.12-3B).
+
+## 3.2.12-3B (BTUCU 3.2.12 Beta 3)
+
+This update thins out distant trees to match the original game, stops ground that flickered as the camera turned, and fixes the light in some BTA missions.
+
+- [UCU Bugfix] **Distant trees are no longer fuller than in the original game.** UCU thickened their leaves with distance, which is probably why they looked blocky. You will see more trunks and ground between the leaves, and that is intended. ([issue #180](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/180), [issue #197](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/197))
+- [UCU Bugfix] **The ground no longer flickers between light and dark as you turn the camera.** Where two ground patches overlap, UCU could swap which one was on top. ([issue #197](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/197))
+- [Mod Support] **BTA missions with the mod's own weather or time of day should no longer look greenish and harsh.** UCU found no light data for them. If a mod's weather keeps the sun and sky of one from the original game, it now gets the same light. ([issue #197](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/197))
+- [Launcher] **The launcher now has the UCU icon on Linux and macOS.** On Linux, a shortcut you already have gets the icon when you create it again in the launcher.
 
 ## 3.2.11-3B (BTUCU 3.2.11 Beta 3)
 

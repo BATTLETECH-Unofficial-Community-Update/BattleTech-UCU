@@ -40,7 +40,8 @@ for row in "${ROWS[@]}"; do
     read -r rid arch label <<< "$row"
     echo "== $label"
     dir="$OUT/$rid"; app="$dir/app/$NAME"; zip="$dir/ucu-setup-macos-$label.zip"
-    mkdir -p "$app/Contents/MacOS"
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+    cp "$HERE/app/ucu.icns" "$app/Contents/Resources/ucu.icns"   # Info.plist's CFBundleIconFile; sealed with the app
     cp "$BUILD/$rid/ucu" "$dir/ucu"
     chmod 755 "$dir/ucu"
     sign --identifier org.btucu.ucu --entitlements "$HERE/app/ucu.entitlements" "$dir/ucu"

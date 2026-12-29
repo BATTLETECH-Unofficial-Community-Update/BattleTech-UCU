@@ -10,6 +10,8 @@
 	<string>BattleTech UCU Launcher</string>
 	<key>CFBundleDisplayName</key>
 	<string>BattleTech UCU Launcher</string>
+	<key>CFBundleIconFile</key>
+	<string>ucu</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

@@ -72,7 +72,19 @@ namespace ReleaseGate
                 + "\t<key>CFBundleInfoDictionaryVersion</key>\n\t<string>6.0</string>\n"
                 + "\t<key>LSMinimumSystemVersion</key>\n\t<string>14.0</string>\n"
                 + "\t<key>NSHighResolutionCapable</key>\n\t<true/>\n"
+                + "\t<key>CFBundleIconFile</key>\n\t<string>ucu</string>\n"
                 + "</dict>\n</plist>\n";
+        }
+
+        /// <summary>A file the build embeds: the launcher's icon for this platform (make-icons.py).</summary>
+        static byte[] Resource(string name)
+        {
+            using (Stream from = typeof(MacLauncher).Assembly.GetManifestResourceStream(name))
+            using (var to = new MemoryStream())
+            {
+                from.CopyTo(to);
+                return to.ToArray();
+            }
         }
 
         /// <summary>
@@ -113,6 +125,9 @@ namespace ReleaseGate
                 if (Sealed(app)) { Console.Error.WriteLine("The launcher in the install was kept: this tool's own notarized app couldn't be had (" + why + ")."); return null; }
                 if (OperatingSystem.IsMacOS()) Console.Error.WriteLine("The launcher was written without Apple's notarization (" + why + "). If macOS calls it damaged, run install or update from BattleTech UCU Setup.");
                 Directory.CreateDirectory(macos);
+                string resources = Path.Combine(app, "Contents", "Resources");
+                Directory.CreateDirectory(resources);
+                Replace(Path.Combine(resources, "ucu.icns"), Resource("ucu.icns"), false);
                 byte[] info = new UTF8Encoding(false).GetBytes(Plist());
                 if (!File.Exists(plist) || !File.ReadAllBytes(plist).SequenceEqual(info)) Replace(plist, info, false);
                 if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(exe), StringComparison.Ordinal) && !(File.Exists(exe) && SameFile(self, exe)))
@@ -353,7 +368,11 @@ namespace ReleaseGate
             try
             {
                 Directory.CreateDirectory(folder);
-                File.WriteAllText(file, "[Desktop Entry]\nType=Application\nName=" + ShortcutName + "\nExec=" + quote(Self) + " launcher --dest " + quote(dest) + "\nTerminal=false\nCategories=Game;\n");
+                // A .desktop file names its icon by path: the launcher's, kept with its settings.
+                string icon = Path.Combine(LauncherSettings.Folder, "battletech-ucu.png");
+                Directory.CreateDirectory(LauncherSettings.Folder);
+                File.WriteAllBytes(icon, Resource("ucu.png"));
+                File.WriteAllText(file, "[Desktop Entry]\nType=Application\nName=" + ShortcutName + "\nExec=" + quote(Self) + " launcher --dest " + quote(dest) + "\nIcon=" + icon.Replace("\\", "\\\\") + "\nTerminal=false\nCategories=Game;\n");
                 MacPlatform.SetMode(file, true);
                 return null;
             }

@@ -1,6 +1,13 @@
 # Changelog
 
-The latest release is [3.2.10-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.10-3B).
+The latest release is [3.2.11-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.11-3B).
+
+## 3.2.11-3B (BTUCU 3.2.11 Beta 3)
+
+This update has two fixes for macOS. One of them also applies to the Linux version.
+
+- [UCU Bugfix] **On macOS, dark specks should no longer flash on the ground.** Players saw them on jungle and polar maps, even with the camera still. The likely cause is the fog effect, which could turn a single black pixel into a bad one on Macs. We couldn't test this on a Mac, so if you still see the specks, please tell us in the issue. ([issue #196](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/196))
+- [Mod Support] **On macOS and Linux, mod campaigns that play a video should now continue when it ends.** Campaigns made with WarTechIIC could stop there, because UCU told the mod the wrong file name for the video. If you edited a mod's files to look for `.mp4` as a workaround, change them back to `.bk2`. ([issue #195](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/195))
 
 ## 3.2.10-3B (BTUCU 3.2.10 Beta 3)
 

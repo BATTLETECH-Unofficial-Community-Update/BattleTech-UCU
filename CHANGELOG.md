@@ -1,6 +1,12 @@
 # Changelog
 
-The latest release is [3.2.12-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.12-3B).
+The latest release is [3.2.13-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.13-3B).
+
+## 3.2.13-3B (BTUCU 3.2.13 Beta 3)
+
+This update fixes a cause of repeated resyncs in modded co-op battles, such as BTA.
+
+- [Multiplayer] **Co-op battles with Custom Ammo Categories should no longer resync because the two games fire a unit's weapons in a different order.** The mod fires weapons in the order of your weapon panel, and that order could differ between players. With two of the same launcher, each game could then give one launcher the other's hits. Every game now uses the order of the player who controls the unit. ([issue #194](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/194))
 
 ## 3.2.12-3B (BTUCU 3.2.12 Beta 3)
 

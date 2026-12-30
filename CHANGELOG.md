@@ -1,6 +1,13 @@
 # Changelog
 
-The latest release is [3.3.1-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.1-4B).
+The latest release is [3.3.2-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.2-4B).
+
+## 3.3.2-4B (BTUCU 3.3.2 Beta 4)
+
+- [Multiplayer] **Pilot training in the Barracks now reaches the other players right away.** When the host trained or customized a MechWarrior, guests only saw it after the host changed rooms. In BTA, a guest's training never reached the host at all; now it does, with the abilities they picked. Only the host can retrain a MechWarrior in BTA. ([issue #208](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/208))
+- [UCU Bugfix] **On Macs, small black blocks should no longer flash on rocks.** One bad pixel in the reflections could be blurred into a block for a single frame, most often while zooming. If you still see it, turn Reflections off and tell us whether that stops it. ([issue #210](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/210))
+- [Mod Support] **Battle saves with Battle Armor squads in BTA should no longer get stuck loading.** If a mod had added a unit during the battle, such as a squad you called in or one the enemy brought, loading the save could wait forever. The saves themselves were fine, and ones that got stuck this way should load again. ([issue #209](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/209), [issue #211](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/211))
+- [Mod Support] **Large mod packs start faster.** ModTek 5.0.25 (included with this release) does less work at each start, most of all once a pack has been started before.
 
 ## 3.3.1-4B (BTUCU 3.3.1 Beta 4)
 

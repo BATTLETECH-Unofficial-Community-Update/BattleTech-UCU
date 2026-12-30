@@ -1,6 +1,17 @@
 # Changelog
 
-The latest release is [3.3.0-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.0-4B).
+The latest release is [3.3.1-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.1-4B).
+
+## 3.3.1-4B (BTUCU 3.3.1 Beta 4)
+
+This update makes save files much smaller, most of all with big modpacks.
+
+- [New Feature] **Save files are much smaller and multiplayer is smoother.** A BTA career save went from 10.9 MB to 0.29 MB, and one without mods from 0.39 MB to 0.045 MB. The original game writes the same star system data into a save over and over; UCU now writes it once. Old saves still load and no data is left out, but retail cannot load a UCU save anymore unless you check a box in the save popup to create a compatible save. 
+- [Multiplayer] **Co-op syncs send much less data.** Outside of battle, co-op sends game state similar to how saves work, and they now use the new save format. This should make co-op much more responsive while on the Argo.
+- [Official Mods] **A new optional mod, Retail ECM Tweak, makes the base game's ECM last longer against the AI.** In the retail game, the ECM field was heavily nerfed such that the first enemy to walk into an ECM field exposed your entire lance and the ECM carrier a round later. With UCU-RetailECMTweak, each unit can stay hidden for a round longer, and the AI is less eager to run in. Enemy units with ECM get the extra round too. It covers the Raven, the Cataphract CTF-0X and any 'Mech you fit with ECM. If another mod changes ECM (e.g. BTA), this mod is dormant.
+- [Mod Support] **Battles should no longer freeze when you select a unit with Custom Ammo Categories, as in BTA.** The mod could keep refreshing the weapon panel without end. ([issue #207](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/207))
+- [Mod Support] **BTSimpleMechAssembly follows its assembly rules again.** The mod couldn't read them on UCU 3.x, so BEX:T vehicles and 'Mechs that shouldn't share parts with other variants could do so. The fix is in ModTek 5.0.24 (included with this release). ([issue #205](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/205))
+- [Launcher] **On Windows and Proton, the launcher now finds a new version that comes out while it's open.** It doesn't have to be restarted to find an update. Update should also no longer hang if you press it while the launcher is still checking your install folder. ([issue #206](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/206))
 
 ## 3.3.0-4B (BTUCU 3.3.0 Beta 4)
 

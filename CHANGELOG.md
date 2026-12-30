@@ -1,6 +1,19 @@
 # Changelog
 
-The latest release is [3.2.13-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.13-3B).
+The latest release is [3.3.0-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.0-4B).
+
+## 3.3.0-4B (BTUCU 3.3.0 Beta 4)
+
+QoL improvements for multiplayer and additional lighting tweaks as UCU approaches a stable release.
+
+- [Multiplayer] **The host no longer has to assign 'Mechs to players again before every drop.** The lance screen now starts with the assignments from your last drop, and the host can still change them.
+- [Multiplayer] **Co-op battles with Custom Ammo Categories should no longer resync because an attack hit in one game and missed in the other.** The guest now takes the host's full result for each attack. ([issue #202](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/202))
+- [Multiplayer] **In co-op with Custom Ammo Categories, area weapons no longer cause one resync after another.** After a first resync, the two games applied the blast damage in a different order, which could set off the next one. ([issue #203](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/203))
+- [Multiplayer] **In co-op with CustomActivatableEquipment, effects such as ECM should no longer cause a resync when they differ for a moment.** UCU now corrects the difference before it compares the two games. ([issue #204](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/204))
+- [Multiplayer] **After a co-op resync with the TisButAScratch mod, a pilot's earlier injuries are no longer forgotten.** The guest's game lost track of which injuries the pilot already had, so the next one could turn out differently for each player. ([issue #201](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/201))
+- [Multiplayer] **After a co-op resync, critical hits should no longer destroy different parts for each player.** Crits pick a part by its place in the 'Mech's parts list, and the guest now uses the host's list. We couldn't reproduce the original report, so if it still happens, please send us a bug report from both players. ([issue #200](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/200))
+- [UCU Bugfix] **Rocks and cliffs look closer to the original game.** Harsh red and green streaks on them are much weaker, and desert, jungle, lowland and Martian rocks have their fine surface detail back. ([issue #197](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/197))
+- [UCU Bugfix] **On Linux and macOS, the game should now have the BATTLETECH icon.** It showed Unity's logo before.
 
 ## 3.2.13-3B (BTUCU 3.2.13 Beta 3)
 
@@ -10,7 +23,7 @@ This update fixes a cause of repeated resyncs in modded co-op battles, such as B
 
 ## 3.2.12-3B (BTUCU 3.2.12 Beta 3)
 
-This update thins out distant trees to match the original game, stops ground that flickered as the camera turned, and fixes the light in some BTA missions.
+This update thins out distant trees to match retail, stops ground flickering, and fixes the light in some BTA missions.
 
 - [UCU Bugfix] **Distant trees are no longer fuller than in the original game.** UCU thickened their leaves with distance, which is probably why they looked blocky. You will see more trunks and ground between the leaves, and that is intended. ([issue #180](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/180), [issue #197](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/197))
 - [UCU Bugfix] **The ground no longer flickers between light and dark as you turn the camera.** Where two ground patches overlap, UCU could swap which one was on top. ([issue #197](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/197))
@@ -19,7 +32,7 @@ This update thins out distant trees to match the original game, stops ground tha
 
 ## 3.2.11-3B (BTUCU 3.2.11 Beta 3)
 
-This update has two fixes for macOS. One of them also applies to the Linux version.
+This update has two fixes for macOS and Linux.
 
 - [UCU Bugfix] **On macOS, dark specks should no longer flash on the ground.** Players saw them on jungle and polar maps, even with the camera still. The likely cause is the fog effect, which could turn a single black pixel into a bad one on Macs. We couldn't test this on a Mac, so if you still see the specks, please tell us in the issue. ([issue #196](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/196))
 - [Mod Support] **On macOS and Linux, mod campaigns that play a video should now continue when it ends.** Campaigns made with WarTechIIC could stop there, because UCU told the mod the wrong file name for the video. If you edited a mod's files to look for `.mp4` as a workaround, change them back to `.bk2`. ([issue #195](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/195))

@@ -285,10 +285,23 @@ namespace ReleaseGate
             box.Text = picked;
         }
 
-        void QueueCheck()
+        /// <summary>
+        /// Drops the last check and any check or folder read still under way. One left running would end with _check already cleared and
+        /// start a waiting update without it, which stopped the update for good (issue 206).
+        /// </summary>
+        void DropCheck()
         {
             _check = null;
+            ++_checkId;
+            ++_destId;
+            _destSettle.Stop();
             _go.Enabled = false;
+            Busy(_opening);
+        }
+
+        void QueueCheck()
+        {
+            DropCheck();
             _settle.Stop();
             _settle.Start();
             ShowFooter();
@@ -518,10 +531,8 @@ namespace ReleaseGate
             _releaseFailed = false;
             _opening = true;
             _updates.Enabled = false;
-            _check = null;
-            _go.Enabled = false;
+            DropCheck();
             Show(_status, "Looking for the newest release...", SystemColors.ControlText);
-            Busy(true);
             ShowFooter();
             Task.Run(() => Remote.Open(source, CancellationToken.None)).ContinueWith(t =>
             {
@@ -545,6 +556,8 @@ namespace ReleaseGate
                     return;
                 }
                 Installer.UseRemote(p);
+                _latest = new ReleaseSummary { Version = p.Version, Installer = p.Installer };
+                _latestProblem = null;
                 ShowLock();
                 _updates.Visible = false;
                 Show(_status, "Release " + p.Version + " found online.", Good);
@@ -1037,7 +1050,14 @@ namespace ReleaseGate
             _repair = dest;
             _installed = false;
             _destEdited = true;     // the check below must not move the folder to the default one
-            if (Installer.HasPackage) QueueCheck();
+            ReadPackage();
+        }
+
+        /// <summary>Checks the folders against the package, after reading the release online when none was read or a newer one is out.</summary>
+        void ReadPackage()
+        {
+            bool stale = Installer.Remote != null && _latest != null && _latest.Version != Installer.Remote.Version;
+            if (Installer.HasPackage && !stale) QueueCheck();
             else if (!_opening) OpenRemote(_source);
         }
 

@@ -188,8 +188,7 @@ namespace ReleaseGate
             _repairMode = false;
             _noPack.Checked = true;
             ShowStep(Step.Confirm);
-            if (!Installer.HasPackage && Installer.Remote == null) { if (!_opening) OpenRemote(_source); }
-            else QueueCheck();
+            ReadPackage();
         }
 
         /// <summary>Update or repair of the install the launcher shows: straight to step 3, which runs once the release is read.</summary>

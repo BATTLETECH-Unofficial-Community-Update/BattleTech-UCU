@@ -63,7 +63,7 @@ namespace ReleaseGate
 
         readonly System.Windows.Forms.Timer _homeSettle = new System.Windows.Forms.Timer { Interval = 400 };
         LauncherSettings _settings = LauncherSettings.Load();
-        ReleaseSummary _latest;
+        ReleaseSummary _latest;     // the newest release last seen, by the update check or by reading it (OpenRemote)
         string _latestProblem;
         byte[] _newLauncher;        // a newer published launcher, downloaded and checked; null when there is none
         int _homeId;
@@ -195,7 +195,7 @@ namespace ReleaseGate
         void ShowLatest(string installed)
         {
             if (installed != null) Show(_homeVersion, "Installed version: " + installed, SystemColors.ControlText);
-            string latest = Installer.Remote != null ? Installer.Remote.Version : _latest != null ? _latest.Version : null;
+            string latest = _latest != null ? _latest.Version : null;
             _homeNotes.Enabled = latest != null;
             _updateAvailable = false;
             if (latest == null)

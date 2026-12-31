@@ -26,6 +26,14 @@
 //   ucu uninstall --dest <folder> [--dry-run]                                    removes an existing UCU 2.x install (Uninstall.cs): UCU's
 //                                                                                files go, saves and the player's own mods stay; it doesn't ask.
 //                                                                                --dry-run only says what would go and stay
+//   ucu install --replace-original [--retail <folder>]                          UCU takes the original BATTLETECH's place in its own folder,
+//                                                                                whose game files go (../src/ReplaceInstall.cs); without it the
+//                                                                                original stays. It also finishes one that stopped
+//   ucu convert   --dest <folder> [--retail <folder>]                            the same for an existing UCU install, which moves there
+//   ucu original-exe on|off --dest <folder>                                      Linux, a replaced install: on puts the original's program and
+//                                                                                mods in place for a mod pack's own installer, off puts UCU back
+//   ucu restore   --dest <folder>                                                a replaced install: removes UCU, so the store can download the
+//                                                                                original again
 // --line 2 (every command): works on an existing UCU 2.x install to update, repair, verify or uninstall it; it can't install
 // 2.x. UCU 3.x is the default (and --line 3 names it). Without --line an update/repair/verify works on the line of the install
 // in --dest.
@@ -128,7 +136,15 @@ namespace ReleaseGate
             bool copy = false, saves = true, dryRun = false, acceptModifiedRetail = false, repairFlag = false;
             bool? mods = null;
             HashSet<string> official = null;
+            string originalExe = null;
+            bool replace = false;
             int first = 1;
+            if (cmd == "original-exe")
+            {
+                if (a.Length < 2) return Fail("Usage: ucu original-exe on|off --dest <folder>", Usage);
+                originalExe = a[1];
+                first = 2;
+            }
             if (cmd == "mods")
             {
                 if (a.Length < 2 || (a[1] != "on" && a[1] != "off")) return Fail("Usage: ucu mods on|off --dest <folder>", Usage);
@@ -154,6 +170,8 @@ namespace ReleaseGate
                 else if (a[i] == "--retail" && i + 1 < a.Length) retail = a[++i];
                 else if (a[i] == "--remote") remote = i + 1 < a.Length && !a[i + 1].StartsWith("--") ? a[++i] : Remote.DefaultSource;
                 else if (a[i] == "--dry-run") dryRun = true;
+                else if (a[i] == "--replace-original" && cmd == "install") replace = true;
+                else if (a[i] == "--saved-root" && i + 1 < a.Length) ReplacedFolder.SavedRootOverride = Path.GetFullPath(a[++i]);
                 else if (a[i] == "--line" && i + 1 < a.Length && Lines.Parse(a[i + 1]) != 0) line = Lines.Parse(a[++i]);
                 else if (a[i] == "--over-2x") over2x = true;
                 else if (a[i] == "--accept-modified-retail") acceptModifiedRetail = true;
@@ -171,6 +189,12 @@ namespace ReleaseGate
                 else if (a[i] == "--no-saves" && cmd == "link") saves = false;
                 else return Fail("Unknown option " + a[i] + ".", Usage);
             }
+            if (replace)
+            {
+                if (dest != null) return Fail("--replace-original installs into the BATTLETECH folder, so it takes no --dest. Name that folder with --retail.", Usage);
+                retail = retail ?? Gate.FindRetail();
+                if (retail != null) dest = Path.GetFullPath(Installer.TidyRetail(retail));
+            }
             // An install's own line, unless the player names one; a new install's is this build's.
             if (line == 0 && dest != null && (cmd != "install" || Installer.Unfinished(Path.GetFullPath(dest)))) line = Lines.Of(Path.GetFullPath(dest));
             if (line != 0 && line != Lines.Current) Lines.Use(line);
@@ -182,18 +206,43 @@ namespace ReleaseGate
                 if (dest == null) return Fail("Usage: ucu uninstall --dest <folder> [--dry-run]", Usage);
                 return Uninstall(Path.GetFullPath(dest), dryRun);
             }
+            if (new[] { "convert", "original-exe", "restore" }.Contains(cmd))
+            {
+                if (dest == null) return Fail("Usage: ucu convert --dest <folder> [--retail <folder>], ucu original-exe on|off --dest <folder>, or ucu restore --dest <folder>", Usage);
+                dest = Path.GetFullPath(dest);
+                if (cmd == "original-exe") return (int)ReplaceCommand.OriginalExe(dest, originalExe);
+                if (cmd == "restore") return (int)ReplaceCommand.GoBack(dest);
+                return Convert(dest, retail ?? Gate.FindRetail(), remote);
+            }
             if (new[] { "link", "unlink", "switch", "packs" }.Contains(cmd))
             {
                 if (dest == null || cmd == "link" && pack == null) return Fail("Usage: ucu link --dest <folder> --pack <folder> [--copy] [--no-saves], ucu unlink --dest <folder>, ucu switch <id>|none --dest <folder>, or ucu packs --dest <folder>", Usage);
                 return Packs(cmd, Path.GetFullPath(dest), pack, copy, saves);
             }
 #if UCU_LINUX
-            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu mods on|off --dest <folder>, ucu official-mods <id,id,...>|none --dest <folder>, ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, ucu switch <id>|none --dest <folder>, ucu packs --dest <folder>, ucu uninstall --dest <folder>, ucu launcher [--dest <folder>], or ucu check-report --retail <folder> --report <file>", Usage);
+            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu install --replace-original [--retail <folder>], ucu convert --dest <folder> [--retail <folder>], ucu original-exe on|off --dest <folder>, ucu restore --dest <folder>, ucu mods on|off --dest <folder>, ucu official-mods <id,id,...>|none --dest <folder>, ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, ucu switch <id>|none --dest <folder>, ucu packs --dest <folder>, ucu uninstall --dest <folder>, ucu launcher [--dest <folder>], or ucu check-report --retail <folder> --report <file>", Usage);
 #else
-            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu mods on|off --dest <folder>, ucu official-mods <id,id,...>|none --dest <folder>, ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, ucu switch <id>|none --dest <folder>, ucu packs --dest <folder>, or ucu uninstall --dest <folder>", Usage);
+            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu install --replace-original [--retail <folder>], ucu convert --dest <folder> [--retail <folder>], ucu original-exe on|off --dest <folder>, ucu restore --dest <folder>, ucu mods on|off --dest <folder>, ucu official-mods <id,id,...>|none --dest <folder>, ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, ucu switch <id>|none --dest <folder>, ucu packs --dest <folder>, or ucu uninstall --dest <folder>", Usage);
 #endif
-            if (dest == null) return Fail("Give the folder with --dest <folder>.", Usage);
-            dest = Path.GetFullPath(dest);
+            if (dest == null && !replace) return Fail("Give the folder with --dest <folder>.", Usage);
+            if (dest != null) dest = Path.GetFullPath(dest);
+            string blocked = ReplaceInstall.Blocked(dest);
+            if (blocked != null && !(replace && ReplacedFolder.StoreRestored(dest))) return Fail(blocked, (int)InstallResult.Failed);
+            bool finishedNow = false;
+            if (blocked == null && ReplacedFolder.Is(dest))
+            {
+                retail = dest;      // UCU is the game there
+                string finished;
+                if (!ReplaceInstall.Finish(dest, Progress, out finished)) return Fail(finished, (int)InstallResult.Failed);
+                if (finished != null)
+                {
+                    Console.Out.WriteLine(finished);
+                    ReplaceCommand.Followed(dest, null);
+                    finishedNow = replace;
+                }
+                if (replace) cmd = "update";
+                replace = false;
+            }
             switch (cmd)
             {
                 case "mods":
@@ -228,14 +277,15 @@ namespace ReleaseGate
                     if (!Installer.HasRecord(dest)) return Fail(dest + (Installer.Unfinished(dest) ? " holds an install that stopped before it wrote anything down: run install again." : " holds no install made by this tool: run install."), (int)InstallResult.Failed);
                     break;
                 case "install":
-                    if (Installer.HasRecord(dest) && !Installer.Unfinished(dest) && Lines.Fits(dest)) return Fail(dest + " already holds an install: run update, or repair.", (int)InstallResult.Failed);
+                    if (!replace && Installer.HasRecord(dest) && !Installer.Unfinished(dest) && Lines.Fits(dest)) return Fail(dest + " already holds an install: run update, or repair.", (int)InstallResult.Failed);
                     break;
             }
             if (Gate.U7 && Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
-            bool replacing = Lines.Replacing(dest, out _);       // also true for one that stopped halfway
-            int r = Install(dest, retail, remote, dryRun, acceptModifiedRetail, cmd == "repair" || repairFlag);
+            bool replacing = !replace && Lines.Replacing(dest, out _);       // also true for one that stopped halfway
+            int r = finishedNow ? 0 : Install(ref dest, retail, remote, dryRun, acceptModifiedRetail, cmd == "repair" || repairFlag, replace);
             if (r == 0 && !dryRun)
             {
+                if (ReplacedFolder.Is(dest)) ReplaceInstall.PlaceStoreLauncher(dest);
                 if (replacing) LauncherSettings.Forget(Lines.Two, dest);
                 if (Gate.U7 && Unlock.LastRoute == "code" && !string.IsNullOrEmpty(Unlock.Code)) Unlock.Save(Unlock.Code);
                 string m = MacMods.Apply(dest, mods ?? Installer.ModsWanted(dest));
@@ -404,7 +454,21 @@ namespace ReleaseGate
             return done ? 0 : (int)InstallResult.Failed;
         }
 
-        static int Install(string dest, string retail, string remote, bool dryRun, bool acceptModifiedRetail, bool repair)
+        /// <summary>Brings the install up to date, then moves it into the original's folder.</summary>
+        static int Convert(string dest, string retail, string remote)
+        {
+            if (!ReplacedFolder.Is(retail) || ReplacedFolder.StoreRestored(retail))
+            {
+                if (!Installer.HasRecord(dest)) return Fail(dest + " holds no install made by this tool.", (int)InstallResult.Failed);
+                if (Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
+                int r = Install(ref dest, retail, remote, false, false, false, false);
+                if (r != 0) return r;
+            }
+            return (int)ReplaceCommand.Convert(retail, dest, remote, Progress, Stop);
+        }
+
+        /// <summary>dest is where UCU is afterwards: with replace it is null or the original's folder, and becomes that folder.</summary>
+        static int Install(ref string dest, string retail, string remote, bool dryRun, bool acceptModifiedRetail, bool repair, bool replace)
         {
             string notHere = MacLines.NotHere(Lines.Current);
             if (notHere != null) return Fail(notHere, (int)InstallResult.Failed);
@@ -421,7 +485,8 @@ namespace ReleaseGate
             if (retail == null) return Fail("BATTLETECH wasn't found in your Steam libraries or in Applications (GOG). Pass --retail <the folder that holds BattleTech.app>.", (int)InstallResult.NoRetail);
 #endif
             // Before any server is asked. BATTLETECH itself looks like 2.x, so its own refusals come before the line's.
-            string inside = Installer.InsideRetail(dest, retail) ?? Installer.DestRefusal(dest, new Entry[0]) ?? Lines.Refusal(dest);
+            if (replace) dest = ReplaceInstall.StagingFor(Installer.TidyRetail(retail));
+            string inside = (ReplacedFolder.Is(dest) ? null : Installer.InsideRetail(dest, retail)) ?? Installer.DestRefusal(dest, new Entry[0]) ?? Lines.Refusal(dest);
             if (inside != null) return Fail(inside, (int)InstallResult.Failed);
             // The window runs retries in this process. A previous remote release makes HasPackage
             // true and would skip Fetch on the next attempt. Keep resumable downloads on disk.
@@ -439,8 +504,10 @@ namespace ReleaseGate
             }
             RetailCheck c = Installer.Check(retail);
             if (c.Problem != null) return Fail(c.Problem, (int)InstallResult.RetailRefused);
+            string problem = replace ? ReplaceInstall.Refusal(c) : null;
+            if (problem != null) return Fail(problem, (int)InstallResult.Failed);
             Installer.Plan checkedPlan;
-            string problem = Installer.CheckDest(dest, c, out checkedPlan, null, false, repair);
+            problem = Installer.CheckDest(dest, c, out checkedPlan, null, false, repair);
             if (problem != null) return Fail(problem, (int)InstallResult.Failed);
             string note = Installer.LinkNote(c, dest);
             if (note.Length > 0) Console.Out.WriteLine(note);
@@ -465,12 +532,19 @@ namespace ReleaseGate
                 if (f != InstallResult.Installed) return Fail(message, (int)f);
             }
             Console.Out.WriteLine("Installing...");
-            RetailConflictPrompt onConflict = acceptModifiedRetail
+            RetailConflictPrompt onConflict = replace ? null        // UCU keeps nothing of a modified original
+                : acceptModifiedRetail
                 ? (RetailConflictPrompt)((string rel, int index, int total, out bool applyAll) => { applyAll = true; return RetailConflictAction.Copy; })
                 : ConflictPrompt;
             InstallResult r = Installer.Install(c, dest, Progress, Stop, out message, onConflict, repair);
             (r == InstallResult.Installed ? Console.Out : Console.Error).WriteLine(message);
-            return (int)r;
+            if (r != InstallResult.Installed || !replace) return (int)r;
+            bool done = ReplaceInstall.Run(c, Progress, Stop, out message);
+            (done ? Console.Out : Console.Error).WriteLine(message);
+            if (!done) return (int)InstallResult.Failed;
+            dest = c.Folder;
+            ReplaceCommand.Followed(dest, null);
+            return 0;
         }
     }
 }

@@ -46,7 +46,7 @@ press() { eval "$(xdotool getwindowgeometry --shell "$MAIN")"; xdotool mousemove
 install() {
     "$W/tool/ucu" launcher --unlock-url http://127.0.0.1:18812 --steam-root "$W/nosteam" --official-mods-source "$W/list" > "$W/gui.txt" 2>&1 & G=$!
     await '[ "$(count)" = 1 ]' 60; MAIN=$(wins | head -1); sleep 3
-    eval "$(xdotool getwindowgeometry --shell "$MAIN")"; xdotool mousemove $((X + 500)) $((Y + 164)) click 1; sleep 0.5; xdotool type --delay 20 "$RETAIL"; sleep 3; shot "$1-1"; press; shot "$1-2"; press
+    eval "$(xdotool getwindowgeometry --shell "$MAIN")"; xdotool mousemove $((X + 500)) $((Y + 197)) click 1; sleep 0.5; xdotool type --delay 20 "$RETAIL"; sleep 3; shot "$1-1"; press; shot "$1-2"; press
 }
 shut() { kill $G 2>/dev/null; wait $G 2>/dev/null; chk "  nothing thrown" '! grep -qiE "exception|unhandled" "$W/gui.txt"'; }
 answer() { xdotool windowfocus "$(wins | grep -vx "$MAIN" | head -1)"; sleep 0.5; xdotool key "$@"; sleep 2; }

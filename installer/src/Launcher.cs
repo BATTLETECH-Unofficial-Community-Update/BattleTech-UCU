@@ -256,6 +256,8 @@ namespace ReleaseGate
         public const string LinkScript = "link-mods.ps1";
         public const string PackBta = "bta", PackRogueTech = "roguetech", PackBex = "bex", PackHyades = "hyadesrim";
         public const string IssuesPage = "https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/new/choose";
+        /// <summary>Steam's own check of BATTLETECH's files, which downloads what is missing.</summary>
+        public const string SteamRestore = "steam://validate/637090";
         public const string ReleasesPage = "https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases";
 
         /// <summary>True for an install of the line this launcher shows: a folder this installer filled that isn't the other line's.</summary>
@@ -750,7 +752,7 @@ namespace ReleaseGate
             return problem;
         }
 
-        static string PlaceCopy(string dest, string target)
+        internal static string PlaceCopy(string dest, string target)
         {
             string self = Assembly.GetExecutingAssembly().Location;
             try

@@ -142,6 +142,7 @@ namespace ReleaseGate
             Content = root;
             _go.Click += async (s, e) =>
             {
+                if (_replace.IsChecked == true) { await Replace(); return; }
                 if (_destCurrent) { ContinueCurrent(); return; }
                 if (Replacing(CurrentInstall()) && !await AskReplace(CurrentInstall())) return;
                 _maintaining = false;
@@ -355,7 +356,7 @@ namespace ReleaseGate
             BuildPackOffer();
             _homeSound.IsVisible = false;   // Linux only, and only when the install would start silent
             return Page(Heading("Your install"), _homeInstall, _homeVersion, _homeMods, _homeSound, Heading("Newest release"), _homeLatest,
-                _playWith = Row(new TextBlock { Text = "Play with", VerticalAlignment = VerticalAlignment.Center }, _playPack), _homePack, Row(_play, _homeUpdate, _homeNotes, _homeLauncher, _homePackUpdate), _homeStatus, _homeOther);
+                _playWith = Row(new TextBlock { Text = "Play with", VerticalAlignment = VerticalAlignment.Center }, _playPack), _homePack, BuildHomeReplaced(), Row(_play, _homeUpdate, _homeNotes, _homeLauncher, _homePackUpdate), _homeStatus, _homeOther);
         }
 
         string NotesPage()
@@ -372,6 +373,7 @@ namespace ReleaseGate
             _playWith.IsVisible = Gate.U7;
             if (!_busy) RefreshPacks();
             _play.IsEnabled = installed && !_busy && MacLines.NotHere(Lines.Current) == null;
+            ShowReplaced(dest);
             if (!installed)
             {
                 if (Lines.IntelMac) Show(_homeInstall, Lines.NotHere(Lines.Three), Plain);
@@ -588,6 +590,7 @@ namespace ReleaseGate
 
         void RefreshInstallButtons()
         {
+            if (ShowChoice()) return;
             string dest = CurrentInstall();
             bool record = dest != null && Installer.HasRecord(dest) && !Installer.Unfinished(dest);
             string installed = record ? ReleaseGate.Launcher.InstalledVersion(dest) : null;
@@ -819,7 +822,7 @@ namespace ReleaseGate
         }
 
         /// <summary>Runs one ucu command on a worker thread, its output in the log box and its progress on the bar.</summary>
-        void RunCommand(string what, string[] args)
+        void RunCommand(string what, string[] args, Action<int> then = null)
         {
             if (_busy) return;
             string dest = CurrentInstall();
@@ -857,18 +860,27 @@ namespace ReleaseGate
                     LauncherSettings saved = LauncherSettings.Load();
                     _settings.OfficialKnown = saved.OfficialKnown;
                     _settings.OfficialChosen = saved.OfficialChosen;
-                    Show(_status, last.Length > 0 ? last : "Done.", Good); Remember(dest); RememberRetail(args); _mods.IsChecked = dest != null && ReleaseGate.Launcher.IsInstall(dest) ? Installer.ModsWanted(dest) : _mods.IsChecked;
+                    Show(_status, last.Length > 0 ? last : "Done.", Good); if (then == null) { Remember(dest); RememberRetail(args); } _mods.IsChecked = dest != null && ReleaseGate.Launcher.IsInstall(dest) ? Installer.ModsWanted(dest) : _mods.IsChecked;
                 }
                 else Show(_status, code == (int)InstallResult.Cancelled ? "Cancelled. Run it again to pick up where it stopped." : (last.Length > 0 ? last : "It stopped (exit " + code + ")."), Bad);
                 _failed = code != 0;
                 Lines.Over2x = false;
+                // Applied: the install's record holds the choice from here on. A failure keeps it pending for the next try.
+                if (code == 0 && (args.Contains("--official-mods") || args[0] == "official-mods")) _officialChosen = null;
+                if (then != null)
+                {
+                    ShowFooter();
+                    then(code);
+                    ShowOfficial();
+                    RefreshInstallButtons();
+                    QueueHome();
+                    return;
+                }
                 // From the tabs (official mods), the result shows there; an install, update or repair that worked ends on Home.
                 if (args[0] == "official-mods") Show(_modsOfficialState, code == 0 ? (last.Length > 0 ? last : "Done.") : _status.Text, code == 0 ? Good : Bad);
                 else if (code == 0 && (args[0] == "install" || args[0] == "update" || args[0] == "repair"))
                     FinishToHome(args[0] == "install" ? "UCU is installed." : "UCU is updated" + (_latest != null ? " to " + MacTag(_latest.Version) : "") + ".");
                 ShowFooter();
-                // Applied: the install's record holds the choice from here on. A failure keeps it pending for the next try.
-                if (code == 0 && (args.Contains("--official-mods") || args[0] == "official-mods")) _officialChosen = null;
                 ShowOfficial();
                 RefreshInstallButtons();
                 QueueHome();
@@ -890,7 +902,7 @@ namespace ReleaseGate
             _cancel.IsEnabled = on;
             _bar.IsIndeterminate = false;
             if (on) _bar.Value = 0;
-            foreach (Control c in new Control[] { _go, _retail, _dest, _mods, _official, _modsOfficial, _modsOn, _combatSaves, _homeUpdate }) c.IsEnabled = !on;
+            foreach (Control c in new Control[] { _preserve, _replace, _homeFinish, _homeAgain, _homeBack, _packPrepare, _go, _retail, _dest, _mods, _official, _modsOfficial, _modsOn, _combatSaves, _homeUpdate }) c.IsEnabled = !on;
             ShowFooter();
             foreach (Button b in _toolButtons) b.IsEnabled = !on;
             ShowLine();
@@ -958,7 +970,7 @@ namespace ReleaseGate
             official.IsVisible = _official.IsVisible;
             _modsOfficialState.IsVisible = false;
             // Two columns, so that adding a pack needs no scrolling.
-            StackPanel left = Page(Heading("Mod support"), _modsOn, _modsNote, Heading("Official mods"), official, _modsOfficialState, Heading("Mod packs"), packs);
+            StackPanel left = Page(Heading("Mod support"), _modsOn, _modsNote, Heading("Official mods"), official, _modsOfficialState, Heading("Mod packs"), packs, BuildPackPrepare());
             StackPanel right = Page(_packsAdd, Heading("In-mission saves"), _combatSaves, _combatSavesAbout, _combatSavesNote);
             Grid.SetColumn(right, 1);
             return new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Children = { left, right } };
@@ -1112,7 +1124,7 @@ namespace ReleaseGate
             return Page(Heading("Check and repair"), Row(verify, repair, again),
                 new TextBlock { Text = "Install again runs the install steps from the start: into another folder, or with other options.", TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, Margin = new Thickness(0, 0, 0, 4) },
                 Heading("Folders"), Row(folder, logs, backups, mods),
-                Heading("Shortcuts to this launcher"), Row(desktop, apps), BuildRemove(B("Uninstall UCU 2.x...")), Heading("Help"), Row(collect, report, releases), _toolsStatus);
+                Heading("Shortcuts to this launcher"), Row(desktop, apps), BuildToolsOriginal(B("Replace my original BATTLETECH..."), B("Go back to the original...")), BuildRemove(B("Uninstall UCU 2.x...")), Heading("Help"), Row(collect, report, releases), _toolsStatus);
         }
 
         void OpenFolder(string dir)

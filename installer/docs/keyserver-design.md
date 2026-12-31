@@ -233,6 +233,14 @@ Agents write and test the Worker locally. They don't create the account, log in 
 - The ticket is valid only while Steam's API is up, so the installer keeps it up until the server has answered, then
   cancels the ticket and shuts the API down.
 
+**An install that replaced the original** (`replace-original-install`, 2026-12-31) has no retail files to prove, so on Steam it uses this route on macOS
+and Linux too (`mac/UnixSteamTicket.cs`), through the Steam library UCU's own player ships. The request then carries `"platform": "mac"` or
+`"linux"`, and the Worker answers with that platform's share (`STEAM_SHARES`); without the field it answers the Windows share, as before. A
+preserved original on macOS and Linux keeps its file proof. A Worker from before the field ignores it and answers a share that opens nothing there:
+deploy the current one before the first release with a replace section.
+
+On Windows the library is loaded from a copy under `%APPDATA%\BattleTechUCU\steam`, because a loaded one can't be removed from the game's folder.
+
 **How the server confirms it:**
 - The Worker calls `api.steampowered.com/ISteamUserAuth/AuthenticateUserTicket/v1` with the regular Web API key
   `STEAM_WEBAPI_KEY`, `appid=637090` and the identity. It accepts only `result: "OK"`.

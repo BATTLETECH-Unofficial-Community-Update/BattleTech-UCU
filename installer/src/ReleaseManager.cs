@@ -856,7 +856,7 @@ namespace ReleaseGate
             {
                 if (_blobCountFor != package || !_busy && _blobCountStale)
                 {
-                    _blobCount = Directory.Exists(Path.Combine(package, "data")) ? Directory.EnumerateFiles(Path.Combine(package, "data"), "*.pak").Count() : 0;
+                    _blobCount = Directory.Exists(Path.Combine(package, "data")) ? Volumes.PackageBlobs(package).Count() : 0;
                     _blobCountFor = package;
                     _blobCountStale = false;
                 }
@@ -1441,7 +1441,7 @@ namespace ReleaseGate
                     return;
                 foreach (string f in ours) File.Delete(f);
             }
-            long total = Directory.EnumerateFiles(Path.Combine(package, "data"), "*.pak").Sum(f => new FileInfo(f).Length), done = 0;
+            long total = Volumes.PackageBlobs(package).Sum(f => new FileInfo(f).Length), done = 0;
             bool u7 = Gate.IsU7Package(package);
             string setupName = Remote.InstallerName;
             string vaultName = Gate.VaultNameFor(u7);
@@ -1468,7 +1468,7 @@ namespace ReleaseGate
                 List<string> parts = Volumes.WriteParts(package, outDir, label, partBytes, n => Interlocked.Add(ref done, n), token);
                 // Check that the installer will find every blob, at its size.
                 var index = Volumes.Index(outDir);
-                foreach (string blob in Directory.EnumerateFiles(Path.Combine(package, "data"), "*.pak"))
+                foreach (string blob in Volumes.PackageBlobs(package))
                 {
                     PartBlob b;
                     if (!index.TryGetValue("data/" + Path.GetFileName(blob), out b) || b.Length != new FileInfo(blob).Length)

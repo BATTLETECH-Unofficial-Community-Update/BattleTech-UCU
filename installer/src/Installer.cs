@@ -27,6 +27,8 @@ namespace ReleaseGate
         public string Store;        // Gate.Steam or Gate.Gog (Gate.StoreOf the folder)
         public byte[] Key;          // null when refused
         public List<Entry> Entries;
+        public ReplaceMarker Replaced;  // the folder is UCU in place of the original (ReplacedFolder.cs); null for an original
+        public List<RetailFile> Originals;  // the original's files, for replacing it; null from a release that can't
         public string Problem;      // what to show the user; null when accepted
         public bool CodeProblem;    // Problem came from unlocking a locked package: the access code may need changing
         public byte[] ManifestBytes;    // the public manifest (PublicManifest.cs); null for a package packed before it existed
@@ -187,7 +189,13 @@ namespace ReleaseGate
 
         static bool HasLocalBlob(string blob)
         {
-            return File.Exists(Path.Combine(PackageFolder, blob)) || Parts.ContainsKey(blob);
+            return LooseBlob(blob) != null || Parts.ContainsKey(blob);
+        }
+
+        // Beside the installer: under data/, or a supplement under replace/data/.
+        static string LooseBlob(string blob)
+        {
+            return new[] { Path.Combine(PackageFolder, blob), Path.Combine(PackageFolder, ReplaceSection.Folder, blob) }.FirstOrDefault(File.Exists);
         }
 
         static bool HasBlob(string blob)
@@ -197,8 +205,8 @@ namespace ReleaseGate
 
         static Stream OpenBlob(string blob)
         {
-            string loose = Path.Combine(PackageFolder, blob);
-            if (File.Exists(loose)) return new FileStream(loose, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan);
+            string loose = LooseBlob(blob);
+            if (loose != null) return new FileStream(loose, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan);
             PartBlob p;
             if (Parts.TryGetValue(blob, out p)) return Volumes.OpenBlob(p);
             string fetched = _downloads == null ? null : Path.Combine(_downloads, blob);
@@ -248,18 +256,23 @@ namespace ReleaseGate
                 }
 #endif
                 byte[] fingerprint;
-                try { fingerprint = Gate.Fingerprint(c.Folder); }
+                c.Replaced = ReplacedFolder.StoreRestored(c.Folder) ? null : ReplacedFolder.Read(c.Folder);      // the store's files back: an original again
+                if (c.Replaced != null && c.Replaced.State == ReplacedFolder.Swapping) { c.Problem = "Replacing the original in that folder isn't finished. Finish it first."; return c; }
+                if (c.Replaced != null && c.Replaced.State == ReplacedFolder.PackUpdate) { c.Problem = ReplacedFolder.UpdatingPack; return c; }
+                try { fingerprint = c.Replaced != null ? ReplacedFolder.Fingerprint(c.Replaced.Id) : Gate.Fingerprint(c.Folder); }
                 catch (FileNotFoundException e)
                 {
                     c.Problem = "That isn't a complete BATTLETECH install: " + e.FileName + " is missing.";
                     return c;
                 }
+                if (fingerprint == null) { c.Problem = ReplacedFolder.LostFingerprint; return c; }
                 if (_remote != null && _remote.NeedsNewerInstaller)
                 {
                     c.Problem = "Release " + _remote.Version + " needs a newer installer.";
                     return c;
                 }
                 List<Entry> entries;
+                ReplaceSection section;
                 using (Stream vault = OpenVault())
                 {
 #if UCU_LINUX
@@ -270,8 +283,10 @@ namespace ReleaseGate
                     if (vault == null) { c.Problem = "The game package wasn't found. Keep the downloaded zip or " + Gate.VaultName + " and its data folder beside this installer."; return c; }
 #endif
                     Unlock.Retail = c.Folder;
-                    c.Store = Gate.StoreOf(c.Folder);
-                    try { c.Key = Gate.ReadVault(vault, fingerprint, Unlock.Get, c.Store, out entries); }
+                    c.Store = c.Replaced != null ? c.Replaced.Store : Gate.StoreOf(c.Folder);
+                    Unlock.SavedStore = c.Replaced != null ? c.Store : null;
+                    Unlock.SavedFingerprint = c.Replaced != null ? fingerprint : null;
+                    try { c.Key = Gate.ReadVault(vault, fingerprint, Unlock.Get, c.Store, out entries, out section); }
                     catch (UnlockException e)
                     {
                         c.Problem = e.Message;
@@ -330,9 +345,16 @@ namespace ReleaseGate
 #endif
                     else
                         CheckManifest(c);
+                    if (section != null) section.Files.TryGetValue(c.Store, out c.Originals);
+                    if (c.Problem == null && c.Replaced != null)
+                    {
+                        ReplacedFolder.UseSupplements(c, section);
+                        missing = c.Entries.SelectMany(Blobs).Distinct(StringComparer.OrdinalIgnoreCase).Count(b => !HasBlob(b));
+                        if (missing > 0) c.Problem = missing + " package file(s) for an install that replaced the original are missing. Download the whole release.";
+                    }
                 }
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException || e is InvalidDataException)
             {
                 c.Problem = "That folder can't be read: " + e.Message;
             }
@@ -511,13 +533,14 @@ namespace ReleaseGate
 #else
             string r = Path.GetFullPath(c.Folder).TrimEnd('\\') + "\\";
 #endif
-            if (full.StartsWith(r, StringComparison.OrdinalIgnoreCase))
+            bool replaced = c.Replaced != null && string.Equals(full, r, StringComparison.OrdinalIgnoreCase);     // UCU is the game there
+            if (!replaced && full.StartsWith(r, StringComparison.OrdinalIgnoreCase))
                 return "Install somewhere outside your BATTLETECH folder. The original game stays as it is.";
 #if !UCU_MAC
             // The same line on the real paths (links, junctions, 8.3 names, case). Only the comparisons use them: the drive, the plan
             // and the free space stay on the typed path, so a mapped drive or a subst letter is judged as it always was.
             string real = RealPath(dest).TrimEnd('\\') + "\\";
-            if (real.StartsWith(RealPath(c.Folder).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
+            if (!replaced && real.StartsWith(RealPath(c.Folder).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
                 return "Install somewhere outside your BATTLETECH folder. The original game stays as it is.";
 #endif
 #if UCU_MAC
@@ -538,7 +561,7 @@ namespace ReleaseGate
             if (holdsPackage && real.StartsWith(RealPath(PackageFolder).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
                 return "Install somewhere outside this package folder.";
 #endif
-            try { plan = PlanInstall(c, full, progress, repair); space = plan.Space; }
+            try { plan = PlanInstall(c, full, progress, repair); space = plan.Space; if (plan.OnlyOriginal > 0) return ReplacedFolder.NeedOriginal(c.Store, plan.OnlyOriginal, plan.FirstOnlyOriginal); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 return "That folder can't be read: " + e.Message;
@@ -621,7 +644,7 @@ namespace ReleaseGate
         /// <summary>Our record (a finished install), our unfinished marker (written before an install's first file), or a UCU player's exe.</summary>
         static bool IsOurInstall(string folder)
         {
-            return File.Exists(Path.Combine(folder, RecordName)) || File.Exists(Path.Combine(folder, PendingName)) || IsUcuPlayer(folder);
+            return File.Exists(Path.Combine(folder, RecordName)) || File.Exists(Path.Combine(folder, PendingName)) || ReplacedFolder.Is(folder) || IsUcuPlayer(folder);
         }
 
         /// <summary>
@@ -837,6 +860,13 @@ namespace ReleaseGate
                 if (c.Length == 4 && c[0].IndexOfAny(Path.GetInvalidPathChars()) < 0) r[c[0]] = new[] { c[1], c[2], c[3] };
             }
             return r;
+        }
+
+        /// <summary>The recorded files that are still as this installer wrote them, with their sizes.</summary>
+        internal static Dictionary<string, long> UnchangedFiles(string dest)
+        {
+            return ReadRecord(dest).Where(r => { var f = new FileInfo(Path.Combine(dest, r.Key)); return f.Exists && f.Length.ToString() == r.Value[0] && f.LastWriteTimeUtc.Ticks.ToString() == r.Value[2]; })
+                .ToDictionary(r => r.Key, r => long.Parse(r.Value[0]), StringComparer.OrdinalIgnoreCase);
         }
 
         /// <summary>The paths the install record lists, relative to the folder.</summary>
@@ -1062,6 +1092,8 @@ namespace ReleaseGate
             public long FetchBytes;     // bytes still to download (blobs a stopped run already saved don't count)
             public long Space;          // more disk space the install needs than dest already holds for it
             public readonly List<string> Gone = new List<string>();     // the files Remove counts
+            public int OnlyOriginal;    // files to write that only the original this install replaced has
+            public string FirstOnlyOriginal;
             public long Reclaim;        // of 3.x over 2.x: what removing Gone gives back (files that may be links to BATTLETECH's count nothing)
         }
 
@@ -1358,23 +1390,35 @@ namespace ReleaseGate
                 if ((IsCurrent(dest, old, e) && (IsModifiedRetail(old, e) || !NeedsRelink(c.Folder, dest, e, link, linked)))
                     || IsPreservedDebugSettings(dest, old, e, repair)) { plan.Same++; continue; }
                 plan.Files++;
+                if (e.OnlyOriginal && plan.OnlyOriginal++ == 0) plan.FirstOnlyOriginal = e.Path;
                 plan.WriteBytes += e.Size;
                 string target = Path.Combine(dest, e.Path);
                 if (linked) { plan.Link++; continue; }
                 bool frees = !replacing || (retailOwned != null && !retailOwned.Contains(e.Path));
                 plan.Space += Math.Max(0, e.Size - (frees ? Length(target) : 0) - Length(target + ".part"));
-                if (_remote == null || e.RetailPath.Length > 0 || HasLocalBlob(e.Blob) || !fetch.Add(e.Blob)) continue;
-                plan.Fetch.Add(e.Blob);
-                RemoteBlob b = _remote.Blobs[e.Blob];
-                if (Length(Path.Combine(downloads, e.Blob)) == b.Size) continue;   // saved by a stopped run; Download skips it
-                plan.FetchBytes += b.Length;
-                plan.Space += b.Size;
+                if (_remote == null) continue;
+                foreach (string blob in Blobs(e))
+                {
+                    if (HasLocalBlob(blob) || !fetch.Add(blob)) continue;
+                    plan.Fetch.Add(blob);
+                    RemoteBlob b = _remote.Blobs[blob];
+                    if (Length(Path.Combine(downloads, blob)) == b.Size) continue;   // saved by a stopped run; Download skips it
+                    plan.FetchBytes += b.Length;
+                    plan.Space += b.Size;
+                }
             }
             var keep = new HashSet<string>(c.Entries.Select(e => e.Path), StringComparer.OrdinalIgnoreCase);
             plan.Gone.AddRange(old.Keys.Where(p => !keep.Contains(p)));
             plan.Remove = plan.Gone.Count;
             if (retailOwned != null) plan.Reclaim = plan.Gone.Where(p => !retailOwned.Contains(p)).Sum(p => Length(Path.Combine(dest, p)));
             return plan;
+        }
+
+        /// <summary>The package files that hold this file's bytes; none for one copied from BATTLETECH.</summary>
+        static IEnumerable<string> Blobs(Entry e)
+        {
+            if (e.Blob.Length > 0) yield return e.Blob;
+            if (e.Supplement != null) yield return e.Supplement.Blob;
         }
 
         /// <summary>Downloads the blobs the plan names into dest's download folder; Install then reads them from there.</summary>
@@ -2224,7 +2268,7 @@ namespace ReleaseGate
             WriteCodebookPath(file, book);
         }
 
-        static void WriteCodebookPath(string file, string book)
+        internal static void WriteCodebookPath(string file, string book)
         {
             string json = "{\"codebook\": \"" + book.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}\n";
             if (File.Exists(file) && File.ReadAllText(file) == json) return;
@@ -2363,10 +2407,12 @@ namespace ReleaseGate
                         {
                             if (pieces == null || pieces.Count == 0)
                                 Pump(z, h, progress, stop);
-                            else if (!Ranged(z, h, e, pieces, retail, progress, stop))
-                                return false;
                             else
+                            {
+                                using (Stream ranges = e.Supplement == null ? null : OpenPlain(key, e.Supplement))
+                                    if (!Ranged(z, h, pieces, retail, ranges, progress, stop)) return false;
                                 Drain(z, stop);
+                            }
                             // Read the rest, so the blob's hash covers the whole file.
                             var rest = new byte[1 << 16];
                             while (dec.Read(rest, 0, rest.Length) > 0) { }
@@ -2382,13 +2428,26 @@ namespace ReleaseGate
             }
         }
 
-        /// <summary>Rebuilds a ranged file: residual bytes from the blob, retail ranges from the retail install.</summary>
-        static bool Ranged(Stream residual, Stream output, Entry e, List<RangePiece> pieces, string retail, InstallProgress progress, CancellationToken stop)
+        // What a blob holds. The file it goes into is checked whole (Open), so the blob's own hashes aren't.
+        static Stream OpenPlain(byte[] key, Entry e)
+        {
+            Stream i = OpenBlob(e.Blob);
+            var iv = new byte[16];
+            if (i.Read(iv, 0, 16) != 16) { i.Dispose(); throw new InvalidDataException("Package file too short: " + e.Blob); }
+            return new DeflateStream(new CryptoStream(i, Gate.NewAes(Gate.BlobKey(key, e), iv).CreateDecryptor(), CryptoStreamMode.Read), CompressionMode.Decompress);
+        }
+
+        /// <summary>Rebuilds a ranged file: residual bytes from the blob, retail ranges from the retail install, or from the supplement that holds them in piece order.</summary>
+        static bool Ranged(Stream residual, Stream output, List<RangePiece> pieces, string retail, Stream ranges, InstallProgress progress, CancellationToken stop)
         {
             var buf = new byte[1 << 20];
             foreach (RangePiece p in pieces)
             {
-                if (p.FromRetail)
+                if (p.FromRetail && ranges != null)
+                {
+                    if (!CopyExactly(ranges, output, p.Length, buf, progress, stop)) return false;
+                }
+                else if (p.FromRetail)
                 {
                     string src = Path.Combine(retail, p.Path);
                     if (!File.Exists(src)) return false;

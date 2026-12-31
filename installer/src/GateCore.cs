@@ -27,6 +27,8 @@ namespace ReleaseGate
         public string Sha256;      // hex, of the plaintext
         public string Pieces;      // ranged entry: B:<len> and R:<offset>:<len>:<retail path> joined by |, else empty
         public string BlobPlain;   // hex SHA-256 of the bytes the blob holds (a ranged entry's residual, else the file), which keys it; null in a v2 or v3 vault
+        public Entry Supplement;   // an install that replaced the original: the blob with this file's retail ranges
+        public bool OnlyOriginal;  // such an install: only the original has this file's bytes
     }
 
     /// <summary>One piece of a ranged file: copy length bytes from the residual blob (Path empty) or from retail.</summary>
@@ -508,7 +510,7 @@ namespace ReleaseGate
         /// the main manifest stays what a Steam install gets.
         /// </summary>
         public static void WriteVault(string path, byte[] packageKey, IEnumerable<byte[]> fingerprints, List<Entry> entries, VaultLock lk, byte[] share,
-            IDictionary<string, List<Entry>> stores)
+            IDictionary<string, List<Entry>> stores, ReplaceSection replace = null)
         {
             using (var f = new FileStream(path, FileMode.Create, FileAccess.Write))
             using (var w = new BinaryWriter(f))
@@ -548,7 +550,9 @@ namespace ReleaseGate
                 byte[] m = Seal(Encoding.UTF8.GetBytes(WriteManifest(entries)), manifestKey, "manifest4");
                 w.Write(m.Length);
                 w.Write(m);
-                if (stores == null || stores.Count == 0) return;
+                if ((stores == null || stores.Count == 0) && replace == null) return;
+                // An installer from before the replace section accepts nothing but a stores section here, and stops after it.
+                stores = stores ?? new Dictionary<string, List<Entry>>();
                 w.Write(StoresMark);
                 w.Write(stores.Count);
                 foreach (var s in stores)
@@ -558,10 +562,16 @@ namespace ReleaseGate
                     w.Write(b.Length);
                     w.Write(b);
                 }
+                if (replace == null) return;
+                byte[] x = Seal(replace.Write(), manifestKey, "replace4");
+                w.Write(ReplaceMark);
+                w.Write(x.Length);
+                w.Write(x);
             }
         }
 
         const int StoresMark = 0x53545231; // "STR1"
+        const int ReplaceMark = 0x52504C31; // "RPL1"
 
         /// <summary>The manifest with a store's section applied: same-path entries replaced, the others added.</summary>
         internal static List<Entry> ApplyStore(List<Entry> entries, List<Entry> section)
@@ -604,7 +614,15 @@ namespace ReleaseGate
         /// <summary>As above; store (StoreOf the retail install) picks the vault's section for that store, if it has one.</summary>
         public static byte[] ReadVault(Stream f, byte[] fingerprint, Func<VaultLock, byte[]> share, string store, out List<Entry> entries)
         {
+            ReplaceSection replace;
+            return ReadVault(f, fingerprint, share, store, out entries, out replace);
+        }
+
+        /// <summary>As above, with what an install that replaced the original needs; null when the package has none, or store is null.</summary>
+        public static byte[] ReadVault(Stream f, byte[] fingerprint, Func<VaultLock, byte[]> share, string store, out List<Entry> entries, out ReplaceSection replace)
+        {
             entries = null;
+            replace = null;
             using (var r = new BinaryReader(f, Encoding.UTF8, true))
             {
                 byte[] magic = r.ReadBytes(Magic.Length);
@@ -669,6 +687,12 @@ namespace ReleaseGate
                     if (s == null) throw new InvalidDataException("Package store section failed its check");
                     entries = ApplyStore(entries, ReadManifest(Encoding.UTF8.GetString(s), v4));
                 }
+                try { mark = r.ReadInt32(); }
+                catch (EndOfStreamException) { return key; }
+                if (mark != ReplaceMark) return key;    // a later packer's section, which this build has no use for
+                byte[] x = Open(r.ReadBytes(r.ReadInt32()), manifestKey, "replace" + any);
+                if (x == null) throw new InvalidDataException("Package replace section failed its check");
+                replace = ReplaceSection.Read(x);
                 return key;
             }
         }

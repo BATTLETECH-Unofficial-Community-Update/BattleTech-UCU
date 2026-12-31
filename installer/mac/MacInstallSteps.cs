@@ -52,15 +52,15 @@ namespace ReleaseGate
             var browseDest = new Button { Content = "Browse..." };
 #if UCU_LINUX
             browseRetail.Click += async (s, e) => { string p = await PickFolder("Choose the folder that holds BattleTech and BattleTech_Data (Steam's or GOG's Linux BATTLETECH)", _retail.Text); if (p != null) _retail.Text = p; };
-            string intro = "UCU uses files from your original BATTLETECH game to create a separate installation. You can still play the original game. After setup, use the Mods tab to add an existing mod pack and copy its saves.\n\nIf the folder below is missing or incorrect, select the folder containing BattleTech and BattleTech_Data.";
+            string intro = "UCU uses files from your original BATTLETECH game. Next, choose where UCU goes. After setup, use the Mods tab to add an existing mod pack and copy its saves.\n\nIf the folder below is missing or incorrect, select the folder containing BattleTech and BattleTech_Data.";
 #else
             browseRetail.Click += async (s, e) => { string p = await PickFolder("Choose the folder that holds BattleTech.app (Steam's or GOG's BATTLETECH)", _retail.Text); if (p != null) _retail.Text = p; };
-            string intro = "UCU uses files from your original BATTLETECH game to create a separate installation. You can still play the original game. After setup, use the Mods tab to add an existing mod pack and copy its saves.\n\nIf the folder below is missing or incorrect, select the folder containing BattleTech.app.";
+            string intro = "UCU uses files from your original BATTLETECH game. Next, choose where UCU goes. After setup, use the Mods tab to add an existing mod pack and copy its saves.\n\nIf the folder below is missing or incorrect, select the folder containing BattleTech.app.";
 #endif
             browseDest.Click += async (s, e) => { string p = await PickFolder("Choose a separate folder for UCU", _dest.Text); if (p != null) _dest.Text = p; };
             _pages[0] = StepPage(StepHeading("Find your original BATTLETECH game"), new TextBlock { Text = intro, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) },
                 Heading("BATTLETECH folder"), PathRow(_retail, browseRetail), _retailNote);
-            _pages[1] = StepPage(StepHeading("Choose a separate folder for UCU"), Heading("UCU folder"), PathRow(_dest, browseDest), _destNote, _mods, OfficialRow());
+            _pages[1] = StepPage(StepHeading("Choose where UCU goes"), BuildChoice(browseDest), _mods, OfficialRow());
             _log.Height = 140;
             _pages[2] = StepPage(_workTitle, _workNote, _bar, _status, _log);
 
@@ -161,8 +161,11 @@ namespace ReleaseGate
                 _retailOk = problem == null;
                 if (_retailOk)
                 {
-                    _store = Gate.StoreOf(Installer.TidyRetail(typed));
-                    Show(_retailNote, "BATTLETECH found (" + (_store == Gate.Gog ? "GOG" : "Steam") + ").", Good);
+                    string folder = Installer.TidyRetail(typed);
+                    bool replaced = ReplacedFolder.Is(folder) && !ReplacedFolder.StoreRestored(folder);
+                    _store = replaced && ReplacedFolder.State(folder) != ReplacedFolder.Damaged ? ReplacedFolder.Read(folder).Store : Gate.StoreOf(folder);
+                    if (replaced) _dest.Text = folder;
+                    Show(_retailNote, replaced ? "UCU is here in place of the original BATTLETECH." : "BATTLETECH found (" + (_store == Gate.Gog ? "GOG" : "Steam") + ").", Good);
                     // A folder typed or browsed to after the window opened: offer the place beside it, never over a typed one.
                     if (string.IsNullOrWhiteSpace(_dest.Text))
                     {
@@ -171,7 +174,8 @@ namespace ReleaseGate
                         if (install != null) _mods.IsChecked = Installer.ModsWanted(install);
                     }
                 }
-                else Show(_retailNote, problem, Bad);
+                else { Show(_retailNote, problem, Bad); OfferFinish(Installer.TidyRetail(typed)); }
+                RefreshInstallButtons();
                 ShowFooter();
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
@@ -180,6 +184,7 @@ namespace ReleaseGate
         {
             string folder = Installer.TidyRetail(typed);
             if (!Directory.Exists(folder)) return "That folder doesn't exist.";
+            if (ReplacedFolder.Is(folder)) return Stopped(folder) ? "Replacing the original in that folder isn't finished." : ReplacedFolder.State(folder) == ReplacedFolder.Damaged ? ReplacedFolder.DamagedText : null;
 #if UCU_LINUX
             if (Gate.IsWindowsCopy(folder)) return Gate.WindowsCopyRefusal;
             if (Layout.Of(folder) != Layout.Linux)
@@ -200,6 +205,7 @@ namespace ReleaseGate
             string notHere = MacLines.NotHere(Lines.Current);
             if (notHere != null) { Show(_toolsStatus, notHere, Bad); return; }
             if (!ReleaseGate.Launcher.IsInstall(dest)) { ShowStepsFresh(); return; }
+            if (Blocked(dest)) return;
             _maintaining = true;
             _workTitle.Text = repair ? "Repairing UCU" : "Updating UCU";
             Show(_workNote, "In " + dest + ". Only the files that changed are downloaded; your saves and settings stay.", Plain);
@@ -210,6 +216,7 @@ namespace ReleaseGate
         void StartVerify()
         {
             string dest = CurrentInstall();
+            if (Blocked(dest)) return;
             _maintaining = true;
             _workTitle.Text = "Checking your install";
             Show(_workNote, "Checking " + dest + " for missing or damaged UCU files. This check does not replace files.", Plain);

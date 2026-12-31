@@ -321,7 +321,7 @@ namespace ReleaseGate
         }
     }
 
-    /// <summary>The residual bytes of a ranged file: the parts no retail range covers, concatenated in order.</summary>
+    /// <summary>The residual bytes of a ranged file: the parts no retail range covers, concatenated in order. Or, with fromRetail, the parts they do cover.</summary>
     public sealed class ResidualStream : Stream
     {
         readonly FileStream _src;
@@ -330,13 +330,13 @@ namespace ReleaseGate
         int _at = -1;
         long _left;
 
-        public ResidualStream(string path, IEnumerable<RangePiece> pieces)
+        public ResidualStream(string path, IEnumerable<RangePiece> pieces, bool fromRetail = false)
         {
             _src = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan);
             long total = 0, at = 0;
             foreach (RangePiece p in pieces)
             {
-                if (!p.FromRetail)
+                if (p.FromRetail == fromRetail)
                 {
                     // Offset in the file, not in the residual: the stream reads the gaps where they sit.
                     _gaps.Add(new RangePiece { Offset = at, Length = p.Length });
@@ -384,10 +384,10 @@ namespace ReleaseGate
     public static class RetailRanges
     {
         /// <summary>The SHA-256 of a ranged file's residual bytes.</summary>
-        public static string ResidualSha256(string path, List<RangePiece> pieces)
+        public static string ResidualSha256(string path, List<RangePiece> pieces, bool fromRetail = false)
         {
             using (var h = Gate.NewSha())
-            using (var r = new ResidualStream(path, pieces))
+            using (var r = new ResidualStream(path, pieces, fromRetail))
                 return Gate.Hex(h.ComputeHash(r));
         }
 

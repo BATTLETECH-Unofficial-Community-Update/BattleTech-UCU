@@ -47,6 +47,7 @@ namespace ReleaseGate
         public string Version;              // the release's tag
         public byte[] Vault;
         public bool NeedsNewerInstaller;    // the vault is in a format this installer can't read
+        public bool CanReplace;             // it can take the original BATTLETECH's place
         public RemoteAsset Installer;       // the release's BattleTechUCUSetup.exe, or null
         public byte[] Manifest;             // the release's public manifest (PublicManifest.cs), or null for an older release
         public byte[] GogManifest;          // its manifest for GOG installs, or null when the release doesn't take them
@@ -59,6 +60,7 @@ namespace ReleaseGate
         public string Version;          // the release's tag
         public string Page;             // its html_url, or null
         public string Published;        // published_at, or null
+        public bool CanReplace;         // it can take the original BATTLETECH's place
         public RemoteAsset Installer;   // the release's BattleTechUCUSetup.exe, or null
     }
 
@@ -127,7 +129,7 @@ namespace ReleaseGate
                 else if (string.Equals(a.Name, InstallerName, StringComparison.OrdinalIgnoreCase)) p.Installer = a;
                 else if (string.Equals(a.Name, PublicManifest.FileName, StringComparison.OrdinalIgnoreCase)) manifest = a;
                 else if (string.Equals(a.Name, PublicManifest.GogFileName, StringComparison.OrdinalIgnoreCase)) gogManifest = a;
-                else if (PartName.IsMatch(a.Name)) parts.Add(a);
+                else if (PartName.IsMatch(a.Name)) { parts.Add(a); p.CanReplace |= Volumes.IsReplacePart(a.Name); }
             }
             if (vault == null) throw new RemoteRefusedException("Release " + p.Version + " has no " + Gate.VaultName + ".");
             p.Vault = Whole(p, vault, stop);
@@ -162,6 +164,7 @@ namespace ReleaseGate
             {
                 var d = o as Dictionary<string, object>;
                 object size;
+                if (d != null) s.CanReplace |= Volumes.IsReplacePart(Text(d, "name"));
                 if (d == null || !string.Equals(Text(d, "name"), InstallerName, StringComparison.OrdinalIgnoreCase)) continue;
                 if (!d.TryGetValue("size", out size) || Text(d, "browser_download_url").Length == 0) continue;
                 string digest = Text(d, "digest");

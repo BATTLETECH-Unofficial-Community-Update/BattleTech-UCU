@@ -136,6 +136,7 @@ namespace ReleaseGate
             Span(t, Row(new Label { Text = "Play with", AutoSize = true, Margin = new Padding(3, 7, 3, 3) }, _playPack));
             Span(t, Row(_play, _homeUpdate, _homeNotes, _homeLauncher, _homePackUpdate));
             Span(t, _homeStatus);
+            BuildHomeReplaced(t);
             Span(t, _homeOther);
             _play.Click += (s, e) => Play();
             _homeUpdate.Click += (s, e) => HomeUpdate();
@@ -180,6 +181,7 @@ namespace ReleaseGate
                 Show(_homeInstall, dest, SystemColors.ControlText);
                 Show(_homeVersion, "Installed version: reading...", SystemColors.ControlText);
             }
+            ShowReplaced(dest);
             RefreshPacks();
             ShowLatest(null);
             if (!installed) return;
@@ -302,6 +304,7 @@ namespace ReleaseGate
             try
             {
                 Launcher.ReplaceSelf(_newLauncher);
+                ReplaceInstall.SameLaunchers(_newLauncher);
                 Setup.Restart();
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception)
@@ -332,6 +335,8 @@ namespace ReleaseGate
                 Show(_homeStatus, "UCU isn't installed in that folder.", Bad);
                 return;
             }
+            string blocked = ReplaceInstall.Blocked(dest);
+            if (blocked != null) { Show(_homeStatus, blocked, Bad); return; }
             if (Launcher.GameRunning(dest))
             {
                 Show(_homeStatus, "BattleTech UCU is already running.", Bad);
@@ -615,6 +620,7 @@ namespace ReleaseGate
             Label removeTitle = Heading("Remove"), removeNote = new Label { Text = "Deletes UCU 2.x from its folder. Your saves, BATTLETECH itself and UCU 3.x stay. It asks first and lists what stays.", AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 0, 3, 6) };
             Control removeRow = Row(uninstall);
             _removeTitle = removeTitle; _removeRow = removeRow; _removeNote = removeNote;
+            BuildToolsOriginal(t);
             Span(t, Heading("Folders"));
             var folder = new UcuButton { Name = "OpenInstall", Text = "Install folder" };
             var logs = new UcuButton { Name = "OpenLogs", Text = "Game logs" };
@@ -634,7 +640,7 @@ namespace ReleaseGate
             var releases = new UcuButton { Name = "AllReleases", Text = "All releases" };
             Span(t, Row(collect, report, releases));
             Span(t, _toolsStatus);
-            _toolButtons = new[] { verify, repair, elsewhere, uninstall, folder, mods, desktop, start };
+            _toolButtons = new[] { verify, repair, elsewhere, uninstall, folder, mods, desktop, start, _toolsReplace, _toolsBack, _homeFinish, _homeAgain, _homeBack, _packPrepare };
             uninstall.Click += (s, e) => Uninstall();
 
             verify.Click += (s, e) =>
@@ -742,6 +748,7 @@ namespace ReleaseGate
             Shown += (s, e) =>
             {
                 RefreshHome();
+                if (!OfferFinish(_home)) OfferFinish(_settings.RetailFolder);
                 // Step 1 can't check BATTLETECH without a release: a launcher copy in a UCU 2.x folder has no package and was given no
                 // release to read, so Next stayed disabled (a player's report, 2026-12-24).
                 if (_wizard.Visible && !Installer.HasPackage && !_opening) OpenRemote(_source);
@@ -778,7 +785,7 @@ namespace ReleaseGate
         {
             foreach (Button b in _toolButtons) b.Enabled = on;
             _homeUpdate.Enabled = on;
-            _play.Enabled = on && Launcher.IsInstall(CurrentInstall());
+            _play.Enabled = on && Launcher.IsInstall(CurrentInstall()) && ReplaceInstall.Blocked(CurrentInstall()) == null;
             if (on) RefreshModsButtons();
             else { _modsOn.Enabled = false; RefreshPackButtons(); }
         }

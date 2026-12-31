@@ -203,7 +203,7 @@ namespace ReleaseGate
             for (int i = 0; i < tools.Length; i++) File.Copy(tools[i], Path.Combine(outDir, kit.Tools[i]));
             List<string> parts = Volumes.WriteParts(package, outDir, label, partBytes, written ?? (n => { }), token);
             var index = Volumes.Index(outDir);
-            foreach (string blob in Directory.EnumerateFiles(Path.Combine(package, "data"), "*.pak"))
+            foreach (string blob in Volumes.PackageBlobs(package))
             {
                 PartBlob b;
                 if (!index.TryGetValue("data/" + Path.GetFileName(blob), out b) || b.Length != new FileInfo(blob).Length)
@@ -295,7 +295,7 @@ namespace ReleaseGate
             File.Copy(verify, Path.Combine(outDir, ManagerForm.VerifyScript));
             List<string> parts = Volumes.WriteParts(package, outDir, label, partBytes, n => { }, CancellationToken.None);
             var index = Volumes.Index(outDir);
-            foreach (string blob in Directory.EnumerateFiles(Path.Combine(package, "data"), "*.pak"))
+            foreach (string blob in Volumes.PackageBlobs(package))
             {
                 PartBlob b;
                 if (!index.TryGetValue("data/" + Path.GetFileName(blob), out b) || b.Length != new FileInfo(blob).Length)

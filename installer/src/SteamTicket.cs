@@ -34,6 +34,7 @@ namespace ReleaseGate
         [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
         [DllImport("kernel32", CharSet = CharSet.Ansi)] static extern IntPtr GetProcAddress(IntPtr module, string name);
         [DllImport("steam_api64")] static extern bool SteamAPI_Init();
+        [DllImport("steam_api64")] static extern int SteamAPI_InitFlat(byte[] message);
         [DllImport("steam_api64")] static extern void SteamAPI_Shutdown();
         [DllImport("steam_api64")] static extern int SteamAPI_GetHSteamUser();
         [DllImport("steam_api64")] static extern int SteamAPI_GetHSteamPipe();
@@ -60,7 +61,7 @@ namespace ReleaseGate
             lock (Lock)
             {
                 Load(retail);
-                if (!SteamAPI_Init())
+                if (!Start())
                 {
                     if (Process.GetProcessesByName("steam").Length == 0)
                         throw new UnlockException("Steam isn't running. Start Steam, sign in to the account that owns BATTLETECH, and try again.");
@@ -147,6 +148,12 @@ namespace ReleaseGate
             }
         }
 
+        // The original's library has SteamAPI_Init; UCU's, from a current SDK, only the flat one.
+        static bool Start()
+        {
+            return GetProcAddress(GetModuleHandle("steam_api64.dll"), "SteamAPI_Init") != IntPtr.Zero ? SteamAPI_Init() : SteamAPI_InitFlat(new byte[1024]) == 0;
+        }
+
         // steam_api64 reads the app id from SteamAppId when it starts; the C runtime copies the environment when the DLL
         // loads, so it is set first. One DLL per process: the first BATTLETECH folder checked supplies it.
         static void Load(string retail)
@@ -155,8 +162,16 @@ namespace ReleaseGate
             Environment.SetEnvironmentVariable("SteamGameId", AppId.ToString());
             if (_loadedFrom != null) return;
             string dll = Path.Combine(retail ?? "", "BattleTech_Data", "Plugins", "steam_api64.dll");
+            if (!File.Exists(dll)) dll = Path.Combine(retail ?? "", "BattleTech_Data", "Plugins", "x86_64", "steam_api64.dll");    // UCU's, in an install that replaced the original
             if (!File.Exists(dll)) throw new UnlockException("Steam's library wasn't found in your BATTLETECH folder. Verify the game's files in Steam and try again.");
-            if (LoadLibrary(dll) == IntPtr.Zero) throw new UnlockException("Steam's library in your BATTLETECH folder couldn't be loaded (error " + Marshal.GetLastWin32Error() + ").");
+            // From a copy: a loaded DLL can't be removed, and this folder's own goes when UCU replaces the original or updates itself there.
+            string copy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BattleTechUCU", "steam", Gate.HashFile(dll).Substring(0, 16), "steam_api64.dll");
+            if (!File.Exists(copy) || Gate.HashFile(copy) != Gate.HashFile(dll))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(copy));
+                File.Copy(dll, copy, true);
+            }
+            if (LoadLibrary(copy) == IntPtr.Zero) throw new UnlockException("Steam's library in your BATTLETECH folder couldn't be loaded (error " + Marshal.GetLastWin32Error() + ").");
             _loadedFrom = dll;
         }
 

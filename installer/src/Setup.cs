@@ -26,6 +26,17 @@
 //   --accept-modified-retail                                 copies whole retail-sourced files whose hash differs instead
 //                                                            of failing; fingerprint, ranged, missing and packed files still fail
 //   --repair                                                 with --dest: restores modified data/debug/settings.json to shipped defaults
+//   --replace-original                                       without --dest: UCU takes the place of the original BATTLETECH in its own
+//                                                            folder (ReplaceInstall.cs), whose game files go; the default keeps it.
+//                                                            A run that stopped partway is finished by running any install there again
+//                                                            The original's mods go to "Original mods" there, a pack the launcher can link
+//   --convert-to-replace                                     with --dest: that UCU 3.x install moves into the original's folder and takes
+//                                                            its place, with the player's mods and settings. It has to be up to date
+//   --original-exe on|off                                    with --dest, a replaced install: on puts the original's exe and mod pack in
+//                                                            place for the pack's own installer; off puts UCU back afterwards
+//   --restore-original                                       with --dest, a replaced install: removes UCU, so the store can download
+//                                                            the original again (its own Verify or Repair)
+//   --saved-root <folder>                                    tests: where the original's saved proof is kept
 //   BattleTechUCUSetup --verify <install folder>             checks every installed file against the install's copy of
 //                                                            the public manifest (ucu-manifest.tsv); no window, no network
 //   --line 2                                                only manages, updates or uninstalls an existing UCU 2.x install; it can't
@@ -99,6 +110,8 @@ namespace ReleaseGate
             bool? mods = null;
             bool officialOnly = false;
             HashSet<string> official = null;
+            bool replace = false, convert = false, goBack = false;
+            string originalExe = null;
             for (int i = 0; i < a.Length; i++)
             {
                 if (a[i] == "--backup-saves") backupOnly = true;
@@ -110,6 +123,11 @@ namespace ReleaseGate
                 else if (a[i] == "--over-2x") Lines.Over2x = true;
                 else if (a[i] == "--accept-modified-retail") acceptModifiedRetail = true;
                 else if (a[i] == "--repair") repair = true;
+                else if (a[i] == "--replace-original") replace = true;
+                else if (a[i] == "--convert-to-replace") convert = true;
+                else if (a[i] == "--restore-original") goBack = true;
+                else if (a[i] == "--original-exe" && i + 1 < a.Length) originalExe = a[++i];
+                else if (a[i] == "--saved-root" && i + 1 < a.Length) ReplacedFolder.SavedRootOverride = Path.GetFullPath(a[++i]);
                 else if (a[i] == "--mods") mods = true;
                 else if (a[i] == "--no-mods") mods = false;
                 else if (a[i] == HandedFlag) Handed = true;
@@ -148,7 +166,7 @@ namespace ReleaseGate
                 Console.Out.WriteLine(o ?? "Official mods: nothing to change.");
                 return o != null && o.Contains("couldn't") ? (int)InstallResult.Failed : 0;
             }
-            if (dest == null && retail == null)
+            if (dest == null && retail == null && !replace)
             {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
@@ -168,7 +186,19 @@ namespace ReleaseGate
             }
             AttachConsole(-1);
             if (Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
-            return (int)Headless(retail ?? Gate.FindRetail(), dest, remote, dryRun, mods, official, acceptModifiedRetail, repair);
+            if (convert || goBack || originalExe != null)
+            {
+                if (dest == null) { Console.Error.WriteLine("This needs --dest with the UCU folder."); return (int)InstallResult.Failed; }
+                dest = Path.GetFullPath(dest);
+                return (int)(originalExe != null ? ReplaceCommand.OriginalExe(dest, originalExe) : goBack ? ReplaceCommand.GoBack(dest)
+                    : ReplaceCommand.Convert(retail ?? Gate.FindRetail(), dest, remote, new InstallProgress(), CancellationToken.None));
+            }
+            if (replace && dest != null)
+            {
+                Console.Error.WriteLine("--replace-original installs into the BATTLETECH folder, so it takes no --dest. Name that folder with --retail.");
+                return (int)InstallResult.Failed;
+            }
+            return (int)Headless(retail ?? Gate.FindRetail(), dest, remote, dryRun, mods, official, acceptModifiedRetail, repair, replace);
         }
 
         /// <summary>A command about an install works on that install's line, whichever line this build starts on.</summary>
@@ -286,8 +316,27 @@ namespace ReleaseGate
             return b.Append('\\', slashes * 2).Append('"').ToString();
         }
 
-        static InstallResult Headless(string retail, string dest, string remote, bool dryRun, bool? mods, HashSet<string> official, bool acceptModifiedRetail, bool repair)
+        static InstallResult Headless(string retail, string dest, string remote, bool dryRun, bool? mods, HashSet<string> official, bool acceptModifiedRetail, bool repair, bool replace)
         {
+            string message;
+            // UCU in place of the original: that folder is both what is checked and what is updated.
+            string there = ReplacedFolder.Is(dest) ? dest : dest == null && ReplacedFolder.Is(retail) ? Installer.TidyRetail(retail) : null;
+            if (there != null && ReplacedFolder.StoreRestored(there))
+            {
+                if (!replace) { Console.Error.WriteLine(ReplaceCommand.StoreRestoredText + " Use --replace-original to replace it again, or --restore-original to remove what is left of UCU."); return InstallResult.Failed; }
+                there = null;
+            }
+            if (there != null)
+            {
+                retail = dest = Path.GetFullPath(there);
+                if (!ReplaceInstall.Finish(dest, new InstallProgress(), out message)) { Console.Error.WriteLine(message); return InstallResult.Failed; }
+                if (message != null)
+                {
+                    Console.Out.WriteLine(message);
+                    AfterInstall(dest, mods, official);
+                    return InstallResult.Installed;
+                }
+            }
             // A destination that holds another BATTLETECH game is refused before anything is read online or any server is asked.
             string foreign = dest == null ? null : Installer.ForeignGame(dest) ?? Lines.Refusal(Path.GetFullPath(dest));
             if (foreign != null)
@@ -341,9 +390,16 @@ namespace ReleaseGate
                 Console.Error.WriteLine(c.Problem);
                 return InstallResult.RetailRefused;
             }
-            dest = Path.GetFullPath(dest ?? SetupForm.DefaultDest(c.Folder));
+            replace &= c.Replaced == null;      // already done: this is an update
+            string problem = replace ? ReplaceInstall.Refusal(c) : null;
+            if (problem != null)
+            {
+                Console.Error.WriteLine(problem);
+                return InstallResult.Failed;
+            }
+            dest = Path.GetFullPath(dest ?? (replace ? ReplaceInstall.StagingFor(c.Folder) : SetupForm.DefaultDest(c.Folder)));
             Installer.Plan checkedPlan;
-            string problem = Installer.CheckDest(dest, c, out checkedPlan, null, false, repair);
+            problem = Installer.CheckDest(dest, c, out checkedPlan, null, false, repair);
             if (problem != null)
             {
                 Console.Error.WriteLine(problem);
@@ -351,7 +407,6 @@ namespace ReleaseGate
             }
             string twos;
             bool replacing = Lines.Replacing(dest, out twos);       // also true for one that stopped halfway
-            string message;
             string linkNote = Installer.LinkNote(c, dest);
             if (linkNote.Length > 0) Console.Out.WriteLine(linkNote);
             if (remote != null)
@@ -387,21 +442,25 @@ namespace ReleaseGate
                     return InstallResult.Failed;
                 }
             }
-            RetailConflictPrompt onConflict = acceptModifiedRetail
+            RetailConflictPrompt onConflict = acceptModifiedRetail && !replace      // UCU keeps nothing of a modified original
                 ? (RetailConflictPrompt)((string rel, int index, int total, out bool applyAll) => { applyAll = true; return RetailConflictAction.Copy; })
                 : null;
             InstallResult r = Installer.Install(c, dest, new InstallProgress(), CancellationToken.None, out message, onConflict, repair);
             (r == InstallResult.Installed ? Console.Out : Console.Error).WriteLine(message);
+            if (r == InstallResult.Installed && replace)
+            {
+                string b = SaveBackup.Run();        // before the original goes
+                if (b != null) Console.Out.WriteLine(b);
+                bool done = ReplaceInstall.Run(c, new InstallProgress(), CancellationToken.None, out message);
+                (done ? Console.Out : Console.Error).WriteLine(message);
+                if (!done) return InstallResult.Failed;
+                dest = c.Folder;
+                ReplaceCommand.Followed(dest, null);
+            }
             if (r == InstallResult.Installed)
             {
-                string m = Installer.ApplyMods(dest, mods ?? Installer.ModsWanted(dest));
-                if (m != null) Console.Out.WriteLine(m);
-                string c2 = Launcher.DefaultCombatSaves(dest);
-                if (c2 != null) Console.Error.WriteLine("In-mission saves couldn't be turned on: " + c2);
-                string o = OfficialMods.Apply(dest, official, null, Installer.Remote != null ? Installer.Remote.Version : null, CancellationToken.None);
-                if (o != null) Console.Out.WriteLine(o);
-                string b = SaveBackup.Run();
-                if (b != null) Console.Out.WriteLine(b);
+                AfterInstall(dest, mods, official);
+                if (c.Replaced != null) ReplaceInstall.PlaceStoreLauncher(dest);
                 if (replacing)
                 {
                     // The 2.x launcher there would offer 2.x again; it becomes this one, as the window does.
@@ -411,6 +470,19 @@ namespace ReleaseGate
                 }
             }
             return r;
+        }
+
+        /// <summary>What follows an install's files: mod support, the settings a first install sets, the official mods and the save backup.</summary>
+        static void AfterInstall(string dest, bool? mods, HashSet<string> official)
+        {
+            string m = Installer.ApplyMods(dest, mods ?? Installer.ModsWanted(dest));
+            if (m != null) Console.Out.WriteLine(m);
+            string c2 = Launcher.DefaultCombatSaves(dest);
+            if (c2 != null) Console.Error.WriteLine("In-mission saves couldn't be turned on: " + c2);
+            string o = OfficialMods.Apply(dest, official, null, Installer.Remote != null ? Installer.Remote.Version : null, CancellationToken.None);
+            if (o != null) Console.Out.WriteLine(o);
+            string b = SaveBackup.Run();
+            if (b != null) Console.Out.WriteLine(b);
         }
     }
 }

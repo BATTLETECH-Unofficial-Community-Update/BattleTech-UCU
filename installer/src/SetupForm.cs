@@ -334,6 +334,7 @@ namespace ReleaseGate
                 if (id != _checkId || IsDisposed) return;
                 // A check that threw something Installer.Check doesn't catch (a Steam library that won't load, ...) is a refusal with its
                 // cause, not a note stuck on "Checking..." with Next disabled.
+                if (!t.IsFaulted && OfferFinish(t.Result.Folder)) { Show(_retailNote, t.Result.Problem, Bad); ShowFooter(); return; }
                 _check = t.IsFaulted
                     ? new RetailCheck { Folder = Installer.TidyRetail(typed), Problem = "That folder couldn't be checked (" + t.Exception.GetBaseException().GetType().Name + "): " + Unlock.Detail(t.Exception.GetBaseException()) + "." }
                     : t.Result;
@@ -366,6 +367,7 @@ namespace ReleaseGate
                         Unlock.Save(_code.Text);
                     }
                     else Show(_codeNote, "", Good);
+                    if (_check.Replaced != null) AimAt(_check.Folder);
                     if (!_destEdited)
                     {
                         _settingDest = true;
@@ -380,6 +382,7 @@ namespace ReleaseGate
                     Show(_manifestNote, _check.ManifestSha256 == null ? "This package has no public manifest."
                         : "Compare this SHA-256 checksum with the public manifest checksum in the release notes.\n" + _check.ManifestSha256, SystemColors.ControlText);
                 }
+                ShowChoice();
                 ShowDest();
                 ShowFooter();
             }, TaskScheduler.FromCurrentSynchronizationContext());
@@ -446,13 +449,15 @@ namespace ReleaseGate
             if (_check == null || _check.Problem != null) return;
             int id = _destId;
             RetailCheck check = _check;
-            string typed = _dest.Text;
+            bool replace = Replacing;
+            string typed = replace ? ReplaceInstall.StagingFor(check.Folder) : _dest.Text;
             var progress = new InstallProgress();
             Reading(progress);
             Task.Run(() =>
             {
                 Installer.Plan plan;
                 string p = Installer.CheckDest(typed, check, out plan, progress, true, _repairMode);
+                if (p == null && replace) p = ReplaceInstall.Refusal(check);
                 return Tuple.Create(p, plan);
             }).ContinueWith(t =>
             {
@@ -474,7 +479,7 @@ namespace ReleaseGate
                     DestFailed();
                     return;
                 }
-                string dest = _dest.Text.Trim().Trim('"');
+                string dest = typed.Trim().Trim('"');
                 string link = Installer.LinkNote(check, dest);
                 bool offerTwo = Gate.U7 && Lines.ExistingTwo(dest) && Lines.CanOfferReplace(false, Lines.Current, Lines.Of(dest));
                 string replaceNote = offerTwo ? " UCU 2.x is here and will be replaced by UCU 3.x. Files both versions share aren't downloaded again." : "";
@@ -502,8 +507,8 @@ namespace ReleaseGate
                     Show(_destNote, (link.Length > 0 ? used + " " + link : used) + replaceNote, Good);
                 }
                 // A folder that already holds this release has nothing to install: Continue goes to Home (GoPressed).
-                _destCurrent = !offerTwo && plan.Files == 0 && plan.Remove == 0 && plan.Same > 0;
-                if (!_installed) _go.Text = _destCurrent ? "Continue" : offerTwo ? "Update to UCU 3.x" : plan.Same > 0 ? "Update" : "Install";
+                _destCurrent = !offerTwo && !replace && plan.Files == 0 && plan.Remove == 0 && plan.Same > 0;
+                if (!_installed) _go.Text = _destCurrent ? "Continue" : replace ? "Replace..." : offerTwo ? "Update to UCU 3.x" : plan.Same > 0 ? "Update" : "Install";
                 RepairIfAsked();
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
@@ -556,7 +561,7 @@ namespace ReleaseGate
                     return;
                 }
                 Installer.UseRemote(p);
-                _latest = new ReleaseSummary { Version = p.Version, Installer = p.Installer };
+                _latest = new ReleaseSummary { Version = p.Version, Installer = p.Installer, CanReplace = p.CanReplace };
                 _latestProblem = null;
                 ShowLock();
                 _updates.Visible = false;
@@ -615,10 +620,12 @@ namespace ReleaseGate
                 // Nothing to install. A changed mod support tick still applies, as the Mods tab's does.
                 string mods = _mods.Checked != Installer.ModsWanted(dest) ? Installer.ApplyMods(dest, _mods.Checked) : null;
                 Remember(dest);
+                if (_convert) { AskConvert(); return; }
                 string release = Installer.Remote != null ? " with release " + Installer.Remote.Version : "";
                 FinishToHome("UCU is up to date" + release + "." + (mods != null ? " " + mods : ""));
                 return;
             }
+            bool takePlace = Replacing;
             string foreign = Installer.ForeignGame(dest);
             if (foreign != null)
             {
@@ -636,7 +643,7 @@ namespace ReleaseGate
                 return;
             }
             // A folder this installer filled before is updated in place, without asking.
-            if (!replace && Directory.Exists(dest) && Directory.GetFileSystemEntries(dest).Length > 0 && !File.Exists(Path.Combine(dest, Installer.RecordName)) &&
+            if (!replace && !takePlace && Directory.Exists(dest) && Directory.GetFileSystemEntries(dest).Length > 0 && !File.Exists(Path.Combine(dest, Installer.RecordName)) &&
                 MessageBox.Show(this, "That folder isn't empty. Files with the same names will be replaced. Continue?", Title,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             {
@@ -650,6 +657,7 @@ namespace ReleaseGate
                 _repairMode = false;
                 return;
             }
+            if (takePlace && !ConfirmReplace(_check.Folder, "")) return;
             string problem = Installer.ProbeWrite(dest);
             if (problem != null)
             {
@@ -658,12 +666,12 @@ namespace ReleaseGate
                 return;
             }
             if (replace) Lines.Over2x = true;
-            StartInstall(dest);
+            StartInstall(dest, takePlace);
         }
 
-        string DestFull() { return Path.GetFullPath(_dest.Text.Trim().Trim('"')); }
+        string DestFull() { return Replacing ? ReplaceInstall.StagingFor(_check.Folder) : Path.GetFullPath(_dest.Text.Trim().Trim('"')); }
 
-        void StartInstall(string dest)
+        void StartInstall(string dest, bool takePlace)
         {
             string twos;
             bool replacing = Lines.Replacing(dest, out twos);       // also true for one that stopped halfway
@@ -681,7 +689,8 @@ namespace ReleaseGate
             if (!_maintaining)
             {
                 _workTitle.Text = Installer.Remote != null ? "Installing UCU " + Installer.Remote.Version : "Installing UCU";
-                Show(_workNote, "Into " + dest + ". Your copy of BATTLETECH isn't changed. Cancel stops the install; running this again later finishes it.", SystemColors.ControlText);
+                Show(_workNote, takePlace ? "UCU is built beside your original BATTLETECH first and then takes its place. Until then Cancel leaves the original as it was."
+                    : "Into " + dest + ". Your copy of BATTLETECH isn't changed. Cancel stops the install; running this again later finishes it.", SystemColors.ControlText);
             }
             ShowStep(Step.Install);
             _progress = new InstallProgress { Total = _check.Need };
@@ -733,6 +742,11 @@ namespace ReleaseGate
                     return choice;
                 };
                 InstallResult r = Installer.Install(check, dest, progress, token, out message, onConflict, repair);
+                if (r == InstallResult.Installed && takePlace)
+                {
+                    r = TakePlace(check, progress, token, ref message);
+                    if (r == InstallResult.Installed) dest = check.Folder;
+                }
                 if (r == InstallResult.Installed)
                 {
                     string m = Installer.ApplyMods(dest, mods);
@@ -742,6 +756,7 @@ namespace ReleaseGate
                     if (o != null) message += " " + o;
                     string l = Launcher.PlaceCopy(dest);
                     if (l != null) message += " " + l;
+                    if (ReplacedFolder.Is(dest)) ReplaceInstall.PlaceStoreLauncher(dest);
                     _phase = "Backing up saves";
                     string b = SaveBackup.Run();
                     if (b != null) message += " " + b;
@@ -750,7 +765,7 @@ namespace ReleaseGate
             }).ContinueWith(t =>
             {
                 _tick.Stop();
-                _installing = false;
+                _installing = _countsFiles = false;
                 Lines.Over2x = false;
                 InstallResult r = t.IsFaulted ? InstallResult.Failed : t.Result;
                 string text = t.IsFaulted ? "Install failed: " + t.Exception.GetBaseException().Message : message;
@@ -765,6 +780,7 @@ namespace ReleaseGate
                     if (officialRead != null) _officialIndex = officialRead;
                     SaveOfficialPref(officialSave);
                     ShowOfficial();
+                    if (takePlace) FollowReplaced(dest, null);
                     if (replacing) LauncherSettings.Forget(Lines.Two, dest);
                     ShowLine();
                     Installed(dest);
@@ -781,6 +797,7 @@ namespace ReleaseGate
                     SetLauncherInputs(true);
                     ShowDest();
                     ShowFooter();
+                    if (takePlace) OfferFinish(check.Folder);
                 }
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
@@ -1002,7 +1019,8 @@ namespace ReleaseGate
         /// <summary>Checks every installed file against the install's copy of the public manifest (Installer.Verify), on step 3.</summary>
         void StartVerify()
         {
-            string dest = DestFull();
+            string dest = DestFull(), blocked = ReplaceInstall.Blocked(dest);
+            if (blocked != null) { Show(_toolsStatus, blocked, Bad); return; }
             _maintaining = true;
             _workTitle.Text = "Checking your install";
             Show(_workNote, "Checking " + dest + " for missing or damaged UCU files. This check does not replace files.", SystemColors.ControlText);
@@ -1074,7 +1092,7 @@ namespace ReleaseGate
             long done = Interlocked.Read(ref _progress.Done), total = Math.Max(1, _progress.Total);
             _bar.Style = ProgressBarStyle.Continuous;   // a folder read may have left it animating
             _bar.Value = (int)Math.Min(_bar.Maximum, done * _bar.Maximum / total);
-            Show(_status, string.Format("{0}... {1} of {2}", _phase, Amount(done), Amount(total)), SystemColors.ControlText);
+            Show(_status, _countsFiles ? _phase + "..." : string.Format("{0}... {1} of {2}", _phase, Amount(done), Amount(total)), SystemColors.ControlText);
         }
 
         void OnClosing(object sender, FormClosingEventArgs e)

@@ -31,7 +31,27 @@ namespace ReleaseGate
         /// <summary>Writes every data/ blob of the package into parts of at most partBytes. Returns the part paths.</summary>
         public static List<string> WriteParts(string package, string outDir, string label, long partBytes, Action<long> done, CancellationToken stop)
         {
-            string data = Path.Combine(package, "data");
+            List<string> paths = WriteParts(Path.Combine(package, "data"), outDir, label, "data", partBytes, done, stop);
+            // An install that replaced the original needs more than one beside it: that goes in parts of its own.
+            string replace = Path.Combine(package, ReplaceSection.Folder, "data");
+            if (Directory.Exists(replace)) paths.AddRange(WriteParts(replace, outDir, label, ReplaceKind, partBytes, done, stop));
+            return paths;
+        }
+
+        const string ReplaceKind = "replace-data";
+
+        public static bool IsReplacePart(string name) { return name.StartsWith(PartPrefix, StringComparison.OrdinalIgnoreCase) && name.IndexOf("-" + ReplaceKind + "-", StringComparison.OrdinalIgnoreCase) > 0; }
+
+        /// <summary>Every blob file of a package folder, the replaced installs' supplements included.</summary>
+        public static IEnumerable<string> PackageBlobs(string package)
+        {
+            string replace = Path.Combine(package, ReplaceSection.Folder, "data");
+            IEnumerable<string> l = Directory.EnumerateFiles(Path.Combine(package, "data"), "*.pak");
+            return Directory.Exists(replace) ? l.Concat(Directory.EnumerateFiles(replace, "*.pak")) : l;
+        }
+
+        static List<string> WriteParts(string data, string outDir, string label, string kind, long partBytes, Action<long> done, CancellationToken stop)
+        {
             var blobs = Directory.EnumerateFiles(data, "*.pak").Select(f => new FileInfo(f)).OrderBy(f => f.Name, StringComparer.Ordinal).ToList();
             var groups = new List<List<FileInfo>>();
             List<FileInfo> cur = null;
@@ -52,7 +72,7 @@ namespace ReleaseGate
             var paths = new List<string>();
             for (int i = 0; i < groups.Count; i++)
             {
-                string p = Path.Combine(outDir, string.Format("{0}-{1}-data-{2:D2}.zip", PartPrefix, label, i + 1));
+                string p = Path.Combine(outDir, string.Format("{0}-{1}-{2}-{3:D2}.zip", PartPrefix, label, kind, i + 1));
                 WriteZip(p, groups[i].Select(f => new KeyValuePair<string, string>("data/" + f.Name, f.FullName)), done, stop);
                 paths.Add(p);
             }

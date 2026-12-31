@@ -376,7 +376,12 @@ namespace ReleaseGate
             foreach (string common in Gate.SteamLibraries().Select(l => Path.Combine(l, "steamapps", "common")).Where(Directory.Exists))
                 foreach (string game in Directory.GetDirectories(common))
                 {
-                    if (Launcher.HasInstall(game)) continue;
+                    if (Launcher.HasInstall(game))
+                    {
+                        string kept = Path.Combine(game, ReplaceInstall.PackFolder);      // the pack the original had
+                        if (Launcher.IsModTekPack(kept)) found.Add(kept);
+                        continue;
+                    }
                     try { found.AddRange(new[] { game }.Concat(Directory.GetDirectories(game, "Mods?*")).Where(Launcher.IsModTekPack)); }
                     catch (UnauthorizedAccessException) { }
                 }
@@ -434,7 +439,7 @@ namespace ReleaseGate
         }
 
         // A link is moved as a link. Elsewhere than on Windows .NET can't rename one whose target is a folder or gone, so it is made again.
-        static void Rename(string from, string to)
+        internal static void Rename(string from, string to)
         {
 #if UCU_MAC
             string target = new FileInfo(from).LinkTarget;
@@ -449,7 +454,7 @@ namespace ReleaseGate
             else Directory.Move(from, to);
         }
 
-        static bool Exists(string path) { return File.Exists(path) || Directory.Exists(path) || Uninstaller.IsLink(path); }
+        internal static bool Exists(string path) { return File.Exists(path) || Directory.Exists(path) || Uninstaller.IsLink(path); }
 
         /// <summary>
         /// Moves one file, folder or link of a pack's setup. What is already there gives way when it can be made again: a link, a file or
@@ -514,7 +519,7 @@ namespace ReleaseGate
         }
 
         // Edited as text: link-mods.sh reads the record with awk, a value a line.
-        static void MarkIncomplete(string dest)
+        internal static void MarkIncomplete(string dest)
         {
             string marker = Path.Combine(dest, Launcher.LinkMarker), legacy = Path.Combine(dest, Launcher.LegacyLinkMarker);
             if (!File.Exists(marker)) File.Move(legacy, marker);
@@ -566,6 +571,7 @@ namespace ReleaseGate
             {
                 line(LinkProgress.Line("check", 0, 0, pack == null ? "Checking the install" : "Checking both installs"));
                 if (GameRunning(dest)) throw new IOException("BattleTech UCU is running. Close it and try again.");
+                if (ReplaceInstall.UpdatingPack(dest)) throw new IOException(ReplacedFolder.UpdatingPack);
                 PackLink now = Launcher.ReadLink(dest);
                 ModPack before = Linked(s, dest);
                 string refusal = Refusal(dest, pack, now != null);

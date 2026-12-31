@@ -52,6 +52,7 @@ namespace ReleaseGate
         public bool Blobs;                          // its blobs are the ones this packer seals: vault v4, same content key
         public Dictionary<string, Entry> Steam;     // the vault's main manifest, by path
         public Dictionary<string, Entry> Gog;       // the manifest a GOG install gets; null when the old package took no GOG install
+        public ReplaceSection Replace;              // null when it came before installs could replace the original
         public int Linked, Copied;
         readonly ConcurrentDictionary<string, long> _lengths = new ConcurrentDictionary<string, long>(StringComparer.OrdinalIgnoreCase);
 
@@ -88,7 +89,7 @@ namespace ReleaseGate
             };
             var p = new PreviousPack { Dir = dir };
             List<Entry> main;
-            byte[] k = Read(vault, steamFingerprint, share, null, out main);
+            byte[] k = Read(vault, steamFingerprint, share, Gate.Steam, out main, out p.Replace);
             if (k == null) throw new ArgumentException("The previous package doesn't accept this retail install.");
             bool sameKey = k.SequenceEqual(key);
             if (!sameKey && !newKey) throw new ArgumentException("The previous package was packed under a different content key, so its blobs can't be reused. Check the key file. If this release moves to another key, add --new-key (ReleasePack), or pack without --previous.");
@@ -98,18 +99,19 @@ namespace ReleaseGate
             if (gogFingerprint != null)
             {
                 List<Entry> merged;
-                byte[] k2 = Read(vault, gogFingerprint, share, Gate.Gog, out merged);
+                ReplaceSection same;
+                byte[] k2 = Read(vault, gogFingerprint, share, Gate.Gog, out merged, out same);
                 if (k2 != null && k2.SequenceEqual(k)) p.Gog = ByPath(merged);
             }
             return p;
         }
 
-        static byte[] Read(string vault, byte[] fingerprint, Func<VaultLock, byte[]> share, string store, out List<Entry> entries)
+        static byte[] Read(string vault, byte[] fingerprint, Func<VaultLock, byte[]> share, string store, out List<Entry> entries, out ReplaceSection replace)
         {
             try
             {
                 using (var f = new FileStream(vault, FileMode.Open, FileAccess.Read, FileShare.Read))
-                    return Gate.ReadVault(f, fingerprint, share, store, out entries);
+                    return Gate.ReadVault(f, fingerprint, share, store, out entries, out replace);
             }
             catch (UnlockException e) { throw new ArgumentException(e.Message); }
         }
@@ -145,9 +147,9 @@ namespace ReleaseGate
         /// Puts the old package's blob at dst when it is there and its SHA-256 is what the old vault recorded: a hard link, or a
         /// copy where links aren't possible (another volume). Returns that SHA-256, or null when the blob has to be sealed anew.
         /// </summary>
-        public string Reuse(string blob, string expectSha, string dst)
+        public string Reuse(string blob, string expectSha, string dst, string folder = "")
         {
-            string old = Path.Combine(Dir, blob.Replace('/', '\\'));
+            string old = Path.Combine(Dir, folder, blob.Replace('/', '\\'));
             if (!Blobs || !File.Exists(old) || !string.Equals(Gate.HashFile(old), expectSha, StringComparison.OrdinalIgnoreCase)) return null;
             if (CreateHardLink(dst, old, IntPtr.Zero)) Interlocked.Increment(ref Linked);
             else { File.Copy(old, dst); Interlocked.Increment(ref Copied); }
@@ -637,8 +639,10 @@ namespace ReleaseGate
             string setupName = u7 ? "BattleTechUCUSetup-u7.exe" : "BattleTechUCUSetup.exe";   // the build beside this tool; a package holds either as BattleTechUCUSetup.exe
             string vault = Path.Combine(output, vaultName);
             byte[] share = lk == null ? null : Gate.Share(masterSecret, lk.ReleaseId);
-            Gate.WriteVault(vault, key, slots, entries.ToList(), lk, share, stores);
-            CheckVault(vault, key, slots, entries, lk, share, stores);
+            string replaceSummary;
+            ReplaceSection replace = ReplacePack.Build(retail, gog, player, output, key, entries.ToList(), stores, previous, stop, out replaceSummary);
+            Gate.WriteVault(vault, key, slots, entries.ToList(), lk, share, stores, replace);
+            CheckVault(vault, key, slots, entries, lk, share, stores, replace);
 #if UCU_MAC
             string setup = lay.Platform != null ? null : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, setupName);
             if (setup != null && !File.Exists(setup)) throw new FileNotFoundException("Keep " + setupName + " beside ReleasePack.exe", setup);
@@ -693,6 +697,7 @@ namespace ReleaseGate
                     ranged, steamRange / 1073741824.0, gogRange / 1073741824.0, residualBytes / 1073741824.0)
                 + (previous == null ? "" : string.Format("; reused from {0}: {1} files kept their scan, {2} of {3} blobs ({4:F2} GiB; {5} hard-linked, {6} copied), {7} sealed anew",
                     previous.Dir, reusedFiles, reusedBlobs, blobs.Count, reusedBytes / 1073741824.0, previous.Linked, previous.Copied, blobs.Count - reusedBlobs))
+                + "; " + replaceSummary
                 + (lk == null ? "; no unlock server" : "; unlock server release " + lk.Id)
                 + "; public manifest " + origins + (unity == null ? " (the player's Unity Editor wasn't found and no --unity was given: stock Unity files count as built or data)" : " (Unity files from " + unity + ")")
                 + ", SHA-256 " + result.ManifestSha256
@@ -705,22 +710,25 @@ namespace ReleaseGate
         /// row, and the key its blob opens with, with what was packed. A difference fails the pack and takes the vault away, so
         /// a package some install can't read is never uploaded.
         /// </summary>
-        static void CheckVault(string vault, byte[] key, List<byte[]> slots, Entry[] entries, VaultLock lk, byte[] share, IDictionary<string, List<Entry>> stores)
+        static void CheckVault(string vault, byte[] key, List<byte[]> slots, Entry[] entries, VaultLock lk, byte[] share, IDictionary<string, List<Entry>> stores, ReplaceSection replace)
         {
+            byte[] section = replace.Write();
             for (int i = 0; i < slots.Count; i++)
                 foreach (string store in new[] { Gate.Steam, Gate.Gog })
                 {
-                    List<Entry> want = entries.ToList(), section, got;
-                    if (stores != null && stores.TryGetValue(store, out section)) want = Gate.ApplyStore(want, section);
+                    List<Entry> want = entries.ToList(), own, got;
+                    if (stores != null && stores.TryGetValue(store, out own)) want = Gate.ApplyStore(want, own);
                     string problem;
                     try
                     {
                         byte[] k;
+                        ReplaceSection back;
                         using (var f = new FileStream(vault, FileMode.Open, FileAccess.Read, FileShare.Read))
-                            k = Gate.ReadVault(f, slots[i], l => lk != null && l.Id == lk.Id && l.Url == lk.Url ? share : new byte[32], store, out got);
+                            k = Gate.ReadVault(f, slots[i], l => lk != null && l.Id == lk.Id && l.Url == lk.Url ? share : new byte[32], store, out got, out back);
                         problem = k == null ? "no slot opens" : !k.SequenceEqual(key) ? "another content key" : got.Count != want.Count ? got.Count + " rows, not " + want.Count : null;
                         for (int r = 0; problem == null && r < want.Count; r++)
                             if (!SameRow(key, want[r], got[r])) problem = "a different row for " + want[r].Path;
+                        if (problem == null && (back == null || !back.Write().SequenceEqual(section))) problem = "a different replace section";
                     }
                     catch (Exception e) { problem = e.Message; }
                     if (problem == null) continue;
@@ -860,7 +868,7 @@ namespace ReleaseGate
         }
 
         /// <summary>Seals a stream: a whole file, or a ranged file's residual gaps.</summary>
-        static string Seal(Stream src, string dst, byte[] key, string plainSha)
+        internal static string Seal(Stream src, string dst, byte[] key, string plainSha)
         {
             byte[] iv = Gate.BlobIv(key, plainSha);
             using (var hash = Gate.NewSha())

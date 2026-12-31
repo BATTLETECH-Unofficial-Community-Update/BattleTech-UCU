@@ -48,6 +48,9 @@ namespace ReleaseGate
             Span(t, _packList);
             Span(t, Row(_packApply, _packRename, _packMove, _packRemove));
             Span(t, _packState);
+            Span(t, Row(_packPrepare));
+            Span(t, _packPrepareNote);
+            _packPrepare.Click += (s, e) => SwapPack(!ReplaceInstall.UpdatingPack(CurrentInstall()));
             Span(add, Heading("Add a mod pack"));
             _packPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             _packPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));

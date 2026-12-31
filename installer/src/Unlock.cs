@@ -25,6 +25,9 @@ namespace ReleaseGate
         public static string UrlOverride;
         /// <summary>The BATTLETECH folder being checked: its steam_api64.dll gets the Steam ticket.</summary>
         public static string Retail;
+        /// <summary>For an install that replaced the original (ReplacedFolder.cs): the original's store and saved fingerprint; else null.</summary>
+        public static string SavedStore;
+        public static byte[] SavedFingerprint;
         /// <summary>How the last share was obtained: "steam", "gog", "mac", "code" or "share".</summary>
         public static string LastRoute;
 
@@ -74,13 +77,14 @@ namespace ReleaseGate
 #if UCU_LINUX
             // A Linux install unlocks on its own game files, like the Mac and GOG routes: an HMAC of the Linux depot's fingerprint
             // bound to the release, checked by the server against the Linux fingerprints it holds. Nothing is written to disk.
+            if (SavedStore == Gate.Steam) return BySteam(lk, "linux");
             string linuxKey = lk.Id + "|linux";
             lock (Cache)
             {
                 byte[] hit;
                 if (Cache.TryGetValue(linuxKey, out hit)) { LastRoute = "linux"; return hit; }
             }
-            byte[] linuxShare = Ask((UrlOverride ?? lk.Url).TrimEnd('/') + "/v1/unlock", LinuxRequest(lk.Id, Gate.Fingerprint(Retail)));
+            byte[] linuxShare = Ask((UrlOverride ?? lk.Url).TrimEnd('/') + "/v1/unlock", LinuxRequest(lk.Id, SavedFingerprint ?? Gate.Fingerprint(Retail)));
             lock (Cache) Cache[linuxKey] = linuxShare;
             LastRoute = "linux";
             return linuxShare;
@@ -104,13 +108,14 @@ namespace ReleaseGate
             // A Mac install unlocks on its own game files, as a GOG install does: the proof is an HMAC of the install's
             // fingerprint bound to the release, and the server checks it against the Mac fingerprints it was given. The fingerprint
             // and the share stay in memory: nothing is written, and nothing secret is a command-line argument.
+            if (SavedStore == Gate.Steam) return BySteam(lk, "mac");
             string macKey = lk.Id + "|mac";
             lock (Cache)
             {
                 byte[] hit;
                 if (Cache.TryGetValue(macKey, out hit)) { LastRoute = "mac"; return hit; }
             }
-            byte[] macShare = Ask((UrlOverride ?? lk.Url).TrimEnd('/') + "/v1/unlock", MacRequest(lk.Id, Gate.Fingerprint(Retail)));
+            byte[] macShare = Ask((UrlOverride ?? lk.Url).TrimEnd('/') + "/v1/unlock", MacRequest(lk.Id, SavedFingerprint ?? Gate.Fingerprint(Retail)));
             lock (Cache) Cache[macKey] = macShare;
             LastRoute = "mac";
             return macShare;
@@ -118,7 +123,7 @@ namespace ReleaseGate
             if (ShareOverride != null) { LastRoute = "share"; return ShareOverride; }
             string code = Normalize(Code);
             if (code.Length > 0 && code.Length != CodeLength) throw new UnlockException("An access code has " + CodeLength + " letters and digits (dashes don't count).");
-            bool gog = code.Length == 0 && Retail != null && Gate.StoreOf(Retail) == Gate.Gog;
+            bool gog = code.Length == 0 && Retail != null && (SavedStore ?? Gate.StoreOf(Retail)) == Gate.Gog;
             string route = code.Length > 0 ? "code" : gog ? "gog" : "steam";
             string cacheKey = lk.Id + "|" + (code.Length > 0 ? code : route);
             lock (Cache)
@@ -129,13 +134,31 @@ namespace ReleaseGate
             string url = (UrlOverride ?? lk.Url).TrimEnd('/') + "/v1/unlock";
             byte[] share = code.Length > 0
                 ? Ask(url, new Dictionary<string, object> { { "release", lk.Id }, { "code", code }, { "installer", Version } })
-                : gog ? Ask(url, GogRequest(lk.Id, Gate.Fingerprint(Retail)))
+                : gog ? Ask(url, GogRequest(lk.Id, SavedFingerprint ?? Gate.Fingerprint(Retail)))
                 : SteamTicket.With(Retail, t => Ask(url, new Dictionary<string, object> { { "release", lk.Id }, { "steam", t.Hex }, { "steamKind", t.Kind }, { "installer", Version } }));
             lock (Cache) Cache[cacheKey] = share;
             LastRoute = route;
             return share;
 #endif
         }
+
+#if UCU_MAC
+        // An install that replaced the original from Steam has no files to prove, so the signed-in account does, on every update.
+        static byte[] BySteam(VaultLock lk, string platform)
+        {
+            string key = lk.Id + "|steam";
+            lock (Cache)
+            {
+                byte[] hit;
+                if (Cache.TryGetValue(key, out hit)) { LastRoute = "steam"; return hit; }
+            }
+            byte[] share = SteamTicket.With(Retail, t => Ask((UrlOverride ?? lk.Url).TrimEnd('/') + "/v1/unlock",
+                new Dictionary<string, object> { { "release", lk.Id }, { "steam", t.Hex }, { "steamKind", t.Kind }, { "platform", platform }, { "installer", Version } }));
+            lock (Cache) Cache[key] = share;
+            LastRoute = "steam";
+            return share;
+        }
+#endif
 
         /// <summary>
         /// An exception's message followed by its inner exceptions' messages. On .NET 10 a failed TLS handshake says only "The SSL

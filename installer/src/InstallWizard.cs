@@ -76,14 +76,14 @@ namespace ReleaseGate
             // 1: confirm the copy of BATTLETECH (and the access code, for a locked package).
             TableLayoutPanel p = _pages[0] = StepPage();
             Span(p, StepHeading("Find your original BATTLETECH game"));
-            Span(p, Wrapping(new Label { Text = "UCU uses files from your original BATTLETECH game to create a separate installation. You can still play the original game. Next, choose where to install UCU. If you enable mod support, you can add an existing pack and copy its saves.\n\nIf the folder below is missing or incorrect, select the folder containing BattleTech.exe.", AutoSize = true, Margin = new Padding(3, 0, 3, 12) }));
+            Span(p, Wrapping(new Label { Text = "UCU is made with files from your original BATTLETECH game. Next, choose where UCU goes. If you enable mod support, you can add an existing pack and copy its saves.\n\nIf the folder below is missing or incorrect, select the folder containing BattleTech.exe.", AutoSize = true, Margin = new Padding(3, 0, 3, 12) }));
             AddRow(p, "BATTLETECH folder", _retail, _browseRetail, _retailNote);
             foreach (Control c in new Control[] { _codeCaption, _code, _codeNote }) Span(p, c);
 
             // 2: where to install, and with which options.
             p = _pages[1] = StepPage();
-            Span(p, StepHeading("Choose a separate folder for UCU"));
-            AddRow(p, "UCU folder", _dest, _browseDest, _destNote);
+            Span(p, StepHeading("Choose how to install UCU"));
+            BuildChoice(p);
             Span(p, _mods);
             if (Installer.SmartAppControl) Span(p, Wrapping(new Label { Name = "SmartAppControlNote", Text = Installer.SmartAppControlNote, ForeColor = Bad, AutoSize = true, Margin = new Padding(3, 0, 3, 8) }));
             var official = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 8), WrapContents = true };
@@ -186,7 +186,8 @@ namespace ReleaseGate
             _installed = false;
             _repair = null;
             _repairMode = false;
-            _noPack.Checked = true;
+            _noPack.Checked = _preserve.Checked = true;
+            _again = _convert = false;
             ShowStep(Step.Confirm);
             ReadPackage();
         }
@@ -196,6 +197,10 @@ namespace ReleaseGate
         {
             string dest = CurrentInstall();
             if (!Launcher.IsInstall(dest)) { ShowWizardFresh(); return; }
+            _convert = false;
+            string blocked = ReplaceInstall.Blocked(dest);
+            if (blocked != null) { ShowLauncher(_homeTab); Show(_homeStatus, blocked, Bad); return; }
+            if (ReplacedFolder.Is(dest)) _retail.Text = dest;       // UCU is the game there
             _maintaining = true;
             _repairMode = repair;
             _workTitle.Text = repair ? "Repairing UCU" : "Updating UCU";
@@ -265,7 +270,7 @@ namespace ReleaseGate
         {
             switch (_step)
             {
-                case Step.Confirm: ShowStep(Step.Options); break;
+                case Step.Confirm: ShowStep(Step.Options); ShowChoice(); if (_again) _replace.Checked = true; break;
                 case Step.ModPack:
                     if (!_wantPack.Checked)
                     {
@@ -302,6 +307,7 @@ namespace ReleaseGate
         /// <summary>After a successful install: a new install with mod support goes on to the mod pack, anything else to Home.</summary>
         void InstallFinished(string dest, string version)
         {
+            if (_convert) { AskConvert(); return; }
             bool offerPack = !_maintaining && _mods.Checked && Launcher.CanLink(dest) && Launcher.ReadLink(dest) == null;
             if (offerPack) ShowStep(Step.ModPack);
             else FinishToHome(_maintaining ? (version != null ? "UCU is updated to " + version + "." : "UCU is updated.") : "UCU is installed.");
@@ -312,6 +318,7 @@ namespace ReleaseGate
             _repair = null;
             _repairMode = false;
             _installed = true;
+            if (_convert) { AskConvert(); return; }
             FinishToHome("UCU is up to date: release " + version + " is installed, so there was nothing to download.");
         }
 

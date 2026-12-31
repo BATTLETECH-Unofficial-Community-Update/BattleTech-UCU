@@ -1,4 +1,4 @@
-// Uninstall of a UCU 2.x install, from the launcher's Tools tab or the command line. It removes what UCU put in the folder: the files
+// Uninstall of a UCU 2.x install, or of a UCU install that replaced the original BATTLETECH (ReplaceInstall.cs), from the launcher's Tools tab or the command line. It removes what UCU put in the folder: the files
 // in the install record, what the launcher and mod support added beside them, and a linked or copied mod pack. It leaves what is the
 // player's: saves, mods they added themselves and any file it doesn't know. A link is removed as a link, never through it, so a mod
 // pack's own install and BATTLETECH itself aren't touched, and nothing outside the folder is, apart from shortcuts to its launcher.
@@ -17,6 +17,8 @@ namespace ReleaseGate
         public sealed class Plan
         {
             public string Dest;
+            public int Line;
+            public bool Replaced;                                           // UCU sits in BATTLETECH's own folder: the original can come back after
             public readonly List<string> Files = new List<string>();
             public readonly List<string> Links = new List<string>();        // removed as links
             public readonly List<string> Trees = new List<string>();        // folders that are all UCU's, or the pack's copy
@@ -39,6 +41,12 @@ namespace ReleaseGate
             if (IsLink(full.TrimEnd(Path.DirectorySeparatorChar))) return "The install folder is a link. Open the launcher on the real folder.";
             if (!File.Exists(Path.Combine(full, Installer.RecordName))) return full + " holds no UCU install made by this installer.";
             int line = Lines.Of(full);
+            if (ReplacedFolder.Is(full))
+            {
+                string state = ReplacedFolder.State(full);
+                return state == ReplacedFolder.Damaged ? ReplacedFolder.DamagedText : state == ReplacedFolder.PackUpdate ? ReplacedFolder.UpdatingPack : state == ReplacedFolder.Swapping ? "Replacing the original there isn't finished. Finish it first."
+                    : Running(full) ? "The game is running. Close it, then try again." : null;
+            }
             if (line == Lines.Three) return full + " holds " + Lines.Name(Lines.Three) + ". Only " + Lines.Name(Lines.Two) + " can be uninstalled here.";
             if (line != Lines.Two) return "It can't be told which version of UCU " + full + " holds, so nothing was removed.";
             if (Retail(full)) return full + " is BATTLETECH itself, not a UCU install, so nothing was removed.";
@@ -79,7 +87,7 @@ namespace ReleaseGate
 
         // Besides the plain forms: .NET Framework reads "..." and ".. " as the parent folder and drops a trailing dot or space, so
         // a row counts only when the system resolves it to the very path it spells.
-        static bool SafeRelative(string dest, string p)
+        internal static bool SafeRelative(string dest, string p)
         {
             return IsPlain(p) && string.Equals(Path.GetFullPath(Join(dest, p)), Join(dest, p), StringComparison.Ordinal);
         }
@@ -90,7 +98,7 @@ namespace ReleaseGate
         }
 
         /// <summary>A folder between dest and this path is a link: what is behind it isn't the install's.</summary>
-        static bool ThroughLink(string dest, string rel)
+        internal static bool ThroughLink(string dest, string rel)
         {
             string cur = dest;
             string[] parts = rel.Split('/', '\\');
@@ -112,20 +120,22 @@ namespace ReleaseGate
         /// <summary>Reads the folder and says what would go and what would stay. Changes nothing.</summary>
         public static Plan Read(string dest)
         {
-            var p = new Plan { Dest = Path.GetFullPath(dest).TrimEnd(Path.DirectorySeparatorChar) };
+            var p = new Plan { Dest = Path.GetFullPath(dest).TrimEnd(Path.DirectorySeparatorChar), Line = Lines.Of(dest), Replaced = ReplacedFolder.Is(dest) };
             dest = p.Dest;
+            // What UCU took unchanged from the original stays, so the store has less to download, and so does what the store has put back.
+            Dictionary<string, long> unchanged = p.Replaced ? Installer.UnchangedFiles(dest) : null;
             string mods = OfficialMods.ModsDir(dest), root = Path.GetDirectoryName(mods);
 
             // The install itself. Files that are BATTLETECH's own may be links to it, so they count for no space given back.
             var retail = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            string[] manifests = { PublicManifest.U6FileName, PublicManifest.U6GogFileName, PublicManifest.U6MacFileName, PublicManifest.U6MacGogFileName };
+            string[] manifests = { PublicManifest.U6FileName, PublicManifest.U6GogFileName, PublicManifest.U6MacFileName, PublicManifest.U6MacGogFileName, PublicManifest.U7FileName, PublicManifest.U7GogFileName, PublicManifest.U7MacFileName, PublicManifest.U7MacGogFileName, PublicManifest.LinuxFileName, PublicManifest.LinuxGogFileName };
             foreach (string m in manifests.Select(m => Path.Combine(dest, m)).Where(File.Exists))
                 try { retail.UnionWith(PublicManifest.ReadLegacy(File.ReadAllBytes(m)).Values.Where(r => r.Origin == PublicManifest.Retail).Select(r => r.Path)); }
                 catch (InvalidDataException) { }
             string exe = null;
             foreach (string rel in Installer.RecordedFiles(dest))
             {
-                if (!SafeRelative(dest, rel) || ThroughLink(dest, rel)) continue;
+                if (!SafeRelative(dest, rel) || ThroughLink(dest, rel) || (p.Replaced && (!unchanged.ContainsKey(rel) || (retail.Contains(rel) && !string.Equals(rel, ReplacedFolder.Exe, StringComparison.OrdinalIgnoreCase))))) continue;
                 string f = Join(dest, rel);
                 if (string.Equals(f, Path.Combine(dest, "BattleTech.exe"), StringComparison.OrdinalIgnoreCase))
                 {
@@ -145,18 +155,27 @@ namespace ReleaseGate
                 "BattleTechPortBootstrap.log", "battlehinge.log", "UcuCoreClrBootstrap.log", "HarmonyFileLog.log" })
                 AddFile(p, Path.Combine(dest, name));
             p.Files.AddRange(Installer.LoaderFilesPlaced(dest));
-            foreach (string f in Directory.GetFiles(dest, "goggame-*.info")) if (Installer.IsGogMarker(f)) AddFile(p, f);
+            foreach (string f in Directory.GetFiles(dest, "goggame-*.info")) if (Installer.IsGogMarker(f) && !p.Replaced) AddFile(p, f);
 #if UCU_MAC
             AddFile(p, Path.Combine(dest, Installer.WwiseConfigName));
-#if UCU_LINUX
-            AddFile(p, Path.Combine(dest, Installer.WwiseCodebookName));
-#endif
+            AddFile(p, Path.Combine(dest, ReplaceInstall.Codebook));
             string link = Path.Combine(root, "BattleTech_Data"), bundle = MacLauncher.BundlePath(dest);
             if (IsLink(link) && new FileInfo(link).LinkTarget == "Data") p.Links.Add(link);
             if (Directory.Exists(bundle) && !IsLink(bundle)) p.Launcher.Add(bundle);
 #endif
             foreach (string f in new[] { "", ".old", ".new" }.SelectMany(x => new[] { Launcher.FileName, Launcher.LegacyU7FileName }.Select(n => Path.Combine(dest, n + x))).Where(File.Exists)) p.Launcher.Add(f);
             AddTree(p, Path.Combine(dest, Installer.DownloadName));
+            if (p.Replaced)
+            {
+                string play = Path.Combine(dest, ReplaceInstall.StoreLauncher), copy = Path.Combine(dest, Launcher.FileName);
+                if (File.Exists(play) && (!ReplacedFolder.StoreRestored(dest) || (File.Exists(copy) && Launcher.Same(play, copy)))) p.Launcher.AddRange(new[] { play, play + ".old" }.Where(File.Exists));
+#if UCU_MAC
+                string start = Path.Combine(dest, ReplacedFolder.Play);
+                if (File.Exists(start) && new FileInfo(start).Length < 4096 && File.ReadAllText(start) == ReplaceInstall.StoreScript) p.Files.Add(start);
+#endif
+                if (ReplacedFolder.Exe != null) AddFile(p, Path.Combine(dest, ReplacedFolder.KeepName, ReplacedFolder.Exe));
+                AddTree(p, Path.Combine(dest, ModPacks.StoreName));
+            }
             foreach (string name in new[] { "target-map.json", "geometry-cache.json.gz" }) AddFile(p, Path.Combine(root, "MechPainter", name));
 
             // Mods: links, UCU's own folders, and a copied pack's. Whatever else is there is the player's.
@@ -185,7 +204,7 @@ namespace ReleaseGate
                 else if (pack != null && !pack.Junction && packRoot != null && Directory.Exists(side) && Directory.Exists(Path.Combine(packRoot, d))) AddTree(p, side);
             }
 
-            foreach (string name in manifests.Concat(new[] { Installer.RecordName + ".part", exe == null ? null : "BattleTech.exe", Installer.RecordName, Installer.PendingName }))
+            foreach (string name in manifests.Concat(new[] { Installer.RecordName + ".part", exe == null ? null : "BattleTech.exe", Installer.RecordName, ReplacedFolder.MarkerName, Installer.PendingName }))
                 if (name != null && File.Exists(Path.Combine(dest, name))) p.Last.Add(Path.Combine(dest, name));
 
             var going = new HashSet<string>(p.Files.Concat(p.Links).Concat(p.Trees).Concat(p.Last).Concat(p.Launcher), StringComparer.OrdinalIgnoreCase);
@@ -228,7 +247,11 @@ namespace ReleaseGate
         /// <summary>The question before an uninstall: what goes, what stays.</summary>
         public static string Describe(Plan p)
         {
-            return "Uninstall " + Lines.Name(Lines.Two) + " from " + p.Dest + "?\n\n" +
+            if (p.Replaced)
+                return "Remove UCU from " + p.Dest + " and go back to the original BATTLETECH?\n\n" +
+                    "This deletes UCU's files there (about " + Size(p.Bytes) + ") and can't be undone. The store then has to download the original game again. Your saves, mods and other files stay." +
+                    (p.PackCopy ? "\n\nUCU's copy of your mod pack goes too, with any settings you changed in it; the pack itself stays." : "");
+            return "Uninstall " + Lines.Name(p.Line) + " from " + p.Dest + "?\n\n" +
                 "This deletes UCU's files there (about " + Size(p.Bytes) + ") and can't be undone." +
                 (p.PackCopy ? " The mod pack's copy there goes too, with any settings you changed in it; the pack's own install stays." : p.PackLinked ? " The link to your mod pack goes; the pack itself stays." : "") +
                 "\n\nYour BATTLETECH" + " and any " + Lines.Name(Lines.Three) + " install aren't touched, and neither are the saves in your user folder or Steam Cloud." +
@@ -245,8 +268,9 @@ namespace ReleaseGate
             if (refusal != null) { message = refusal; return false; }
             var failed = new List<string>();
             var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string id = p.Replaced ? ReplacedFolder.Read(p.Dest).Id : null;
             progress.Total = p.Files.Count + p.Links.Count + p.Trees.Count + p.Last.Count + p.Launcher.Count;
-            try { File.WriteAllText(Path.Combine(p.Dest, Installer.PendingName), "An uninstall of this folder started and hasn't finished. Run it again.\r\nline=2\r\n"); }
+            try { File.WriteAllText(Path.Combine(p.Dest, Installer.PendingName), "An uninstall of this folder started and hasn't finished. Run it again.\r\nline=" + p.Line + "\r\n"); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { message = "Nothing was removed: " + e.Message; return false; }
             foreach (string l in p.Links) Try(l, RemoveLink, failed, folders, p.Dest, progress);
             foreach (string t in p.Trees) Try(t, RemoveTree, failed, folders, p.Dest, progress);
@@ -257,6 +281,13 @@ namespace ReleaseGate
                 message = failed.Count + " item(s) couldn't be removed, first " + failed[0] + ". Close the game and any program using that folder, then uninstall again.";
                 return false;
             }
+            if (p.Replaced)
+                try
+                {
+                    foreach (string d in folders.OrderByDescending(d => d.Length)) RemoveEmpty(d);
+                    ReplaceInstall.PutBack(p.Dest);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { message = "Your mods couldn't be put back: " + e.Message + " Close any program using that folder, then try again."; return false; }
             // In order, and no further than the first that fails: the record goes last, so another run still finds the install.
             foreach (string f in p.Last.Where(f => Path.GetFileName(f) != Installer.PendingName))
                 if (failed.Count == 0) Try(f, File.Delete, failed, folders, p.Dest, progress);
@@ -268,11 +299,12 @@ namespace ReleaseGate
                 if (!string.Equals(f, own, StringComparison.OrdinalIgnoreCase)) Try(f, RemoveAny, left, folders, p.Dest, progress);
             foreach (string d in folders.OrderByDescending(d => d.Length)) RemoveEmpty(d);
             RemoveShortcuts(p.Dest);
-            LauncherSettings.Forget(Lines.Two, p.Dest);
+            LauncherSettings.Forget(p.Line, p.Dest);
+            if (id != null) File.Delete(ReplacedFolder.SavedFile(id));
             bool self = SelfInside(p);
             if (!self) RemoveEmpty(p.Dest);
             List<string> stayed = Directory.Exists(p.Dest) ? p.Kept : new List<string>();
-            message = Lines.Name(Lines.Two) + " was uninstalled." + (stayed.Count > 0 ? " Kept in " + p.Dest + ": " + Some(stayed) + "." : "") + (left.Count > 0 ? " A launcher couldn't be deleted: " + left[0] + ". Close it and delete it by hand." : "");
+            message = p.Replaced ? "UCU was removed from " + p.Dest + ". Your BATTLETECH isn't complete until the store has put its files back." : Lines.Name(p.Line) + " was uninstalled." + (stayed.Count > 0 ? " Kept in " + p.Dest + ": " + Some(stayed) + "." : "") + (left.Count > 0 ? " A launcher couldn't be deleted: " + left[0] + ". Close it and delete it by hand." : "");
             return true;
         }
 
@@ -333,7 +365,7 @@ namespace ReleaseGate
             File.Delete(f);
         }
 
-        static void RemoveEmpty(string dir)
+        internal static void RemoveEmpty(string dir)
         {
             try { if (Directory.Exists(dir) && !IsLink(dir) && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir, false); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
@@ -360,6 +392,28 @@ namespace ReleaseGate
         static bool Inside(string target, string dest)
         {
             return target != null && target.StartsWith(dest + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Shortcuts to the launcher in a folder UCU has left open the one in its new folder.</summary>
+        internal static void MoveShortcuts(string from, string to)
+        {
+#if UCU_MAC
+            // The Linux menu entry names its folder in a file of its own, which MacLauncher writes again.
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            foreach (string l in new[] { Path.Combine(home, "Desktop", Launcher.ShortcutName), Path.Combine(home, "Applications", Launcher.ShortcutName + ".app") })
+            {
+                string target = IsLink(l) ? new FileInfo(l).LinkTarget : null;
+                if (!Inside(target, from.TrimEnd('/'))) continue;
+                File.Delete(l);
+                File.CreateSymbolicLink(l, Path.Combine(to, target.Substring(from.TrimEnd('/').Length + 1)));
+            }
+#else
+            foreach (Environment.SpecialFolder s in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs })
+            {
+                string l = Path.Combine(Environment.GetFolderPath(s), Launcher.ShortcutName + ".lnk");
+                if (File.Exists(l) && Inside(Launcher.ShortcutTarget(l), from.TrimEnd('\\'))) Launcher.Shortcut(l, Launcher.CopyPath(to), "", to, "BattleTech: Unofficial Community Update (UCU) launcher");
+            }
+#endif
         }
 
         static void RemoveShortcuts(string dest)
@@ -415,7 +469,7 @@ namespace ReleaseGate
             catch (ArgumentException) { }      // already closed
             dest = Path.GetFullPath(dest).TrimEnd('\\');
             if (File.Exists(Path.Combine(dest, Installer.RecordName))) return 1;
-            foreach (string name in new[] { Launcher.FileName, Launcher.LegacyU7FileName })
+            foreach (string name in new[] { Launcher.FileName, Launcher.LegacyU7FileName, ReplaceInstall.StoreLauncher })
                 foreach (string x in new[] { "", ".old", ".new" })
                     for (int i = 0; i < 20; i++)
                     {
@@ -425,7 +479,8 @@ namespace ReleaseGate
                         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { System.Threading.Thread.Sleep(250); }
                     }
             RemoveEmpty(dest);
-            if (open != null && File.Exists(open)) Process.Start(new ProcessStartInfo(open) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(open) }).Dispose();
+            if (open == Launcher.SteamRestore) Launcher.Open(open);
+            else if (open != null && File.Exists(open)) Process.Start(new ProcessStartInfo(open) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(open) }).Dispose();
             return 0;
         }
 #endif

@@ -148,6 +148,9 @@ namespace ReleaseGate
         static void InstallModTek(string srcDir, string dstDir)
         {
             if (Directory.Exists(dstDir) && new DirectoryInfo(dstDir).LinkTarget != null) Directory.Delete(dstDir);
+            string pending = Path.Combine(dstDir, Installer.ModTekPendingName);
+            Directory.CreateDirectory(dstDir);
+            File.WriteAllText(pending, "");
             foreach (string file in Directory.EnumerateFiles(srcDir, "*", SearchOption.AllDirectories))
             {
                 string rel = Path.GetRelativePath(srcDir, file), dst = Path.Combine(dstDir, rel);
@@ -159,6 +162,17 @@ namespace ReleaseGate
             if (Directory.Exists(lib))
                 foreach (string f in Directory.EnumerateFiles(lib, "*", SearchOption.AllDirectories).ToList())
                     if (!File.Exists(Path.Combine(srcDir, "lib", Path.GetRelativePath(lib, f)))) File.Delete(f);
+            File.Delete(pending);
+        }
+
+        /// <summary>Installer.FinishModTek for this system's Mods folder.</summary>
+        public static string FinishModTek(string dest)
+        {
+            string modTek = Path.Combine(MacLauncher.ModsFolder(dest), "ModTek");
+            if (!File.Exists(Path.Combine(modTek, Installer.ModTekPendingName)) || !Installer.ModsWanted(dest)) return null;
+            try { InstallModTek(Path.Combine(dest, "ModSupport", "ModTek"), modTek); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return e.Message; }
+            return null;
         }
 
         public const string BundledMarker = ".ucu-bundled";

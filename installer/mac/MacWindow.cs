@@ -520,6 +520,8 @@ namespace ReleaseGate
             if (!MacMods.Native(dest)) { Show(_homeStatus, "This is the Windows version. Start it with its own launcher, under Proton.", Bad); return; }
 #endif
             if (!await PreparePack(dest)) return;
+            string modTek = MacMods.FinishModTek(dest);
+            if (modTek != null) { Show(_homeStatus, "The game wasn't started, because the last update of ModTek stopped halfway and couldn't be finished: " + modTek, Bad); return; }
 #if UCU_LINUX
             await PlayLinux(dest);
             return;

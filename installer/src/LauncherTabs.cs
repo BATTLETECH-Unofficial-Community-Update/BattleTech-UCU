@@ -354,6 +354,12 @@ namespace ReleaseGate
 
         void StartGame(string dest)
         {
+            string modTek = Installer.FinishModTek(dest);
+            if (modTek != null)
+            {
+                Show(_homeStatus, "The game wasn't started, because the last update of ModTek stopped halfway and couldn't be finished: " + modTek, Bad);
+                return;
+            }
             string loader = Gate.U7 || _settings.GraphicsApi != LauncherSettings.D3D11 ? Installer.CheckD3D12Loader(dest) : null;
             try { Launcher.StartGame(dest, _settings); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException)

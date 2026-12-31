@@ -1686,8 +1686,28 @@ namespace ReleaseGate
                 .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToList();
         }
 
+        // In Mods\ModTek from the first file of a copy until its last. A copy that stopped halfway mixes two ModTek versions, and
+        // mods then fail to load (public issue 212): Play finishes the copy first (FinishModTek).
+        public const string ModTekPendingName = ".ucu-modtek-updating";
+
+        /// <summary>
+        /// Before the game starts: finishes a copy of UCU's ModTek that stopped halfway. Null when none did, mod support is off or
+        /// it is finished now, otherwise why it couldn't be.
+        /// </summary>
+        public static string FinishModTek(string dest)
+        {
+            string modTek = Path.Combine(dest, "Mods", "ModTek");
+            if (!File.Exists(Path.Combine(modTek, ModTekPendingName)) || !ModsWanted(dest)) return null;
+            try { InstallBundledModTekFiles(Path.Combine(dest, "ModSupport", "ModTek"), modTek); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return e.Message; }
+            return null;
+        }
+
         static void InstallBundledModTekFiles(string srcDir, string dstDir)
         {
+            string pending = Path.Combine(dstDir, ModTekPendingName);
+            Directory.CreateDirectory(dstDir);
+            File.WriteAllText(pending, "");
             string root = Path.GetFullPath(srcDir).TrimEnd('\\') + "\\";
             foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
             {
@@ -1704,6 +1724,7 @@ namespace ReleaseGate
             if (Directory.Exists(lib))
                 foreach (string f in Directory.EnumerateFiles(lib, "*", SearchOption.AllDirectories).ToList())
                     if (!File.Exists(Path.Combine(root, "lib", f.Substring(lib.Length + 1)))) File.Delete(f);
+            File.Delete(pending);
         }
 
         public const string LauncherLogName = "ucu-launcher.log";

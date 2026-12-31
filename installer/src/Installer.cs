@@ -1531,7 +1531,7 @@ namespace ReleaseGate
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                return "Mod support couldn't be changed: " + e.Message;
+                return "Mod support couldn't be changed: " + e.Message + BlockedHint(dest, e);
             }
         }
 
@@ -1699,8 +1699,18 @@ namespace ReleaseGate
             string modTek = Path.Combine(dest, "Mods", "ModTek");
             if (!File.Exists(Path.Combine(modTek, ModTekPendingName)) || !ModsWanted(dest)) return null;
             try { InstallBundledModTekFiles(Path.Combine(dest, "ModSupport", "ModTek"), modTek); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return e.Message; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return e.Message + BlockedHint(dest, e); }
             return null;
+        }
+
+        // UCU's own copy of a ModTek file can't be read: usually an antivirus holds it (ModTekPatchGuardInjector.dll, public issue
+        // 213). 225 and 226 are Windows' "contains a virus" errors.
+        static string BlockedHint(string dest, Exception e)
+        {
+            int code = e.HResult & 0xFFFF;
+            bool ours = e.Message.IndexOf(Path.Combine(dest, "ModSupport") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) >= 0;
+            if (code != 225 && code != 226 && !(e is UnauthorizedAccessException && ours)) return "";
+            return "\n\nAn antivirus is probably blocking this file. Add the install folder to its exclusions, restore the file if it was quarantined, then choose Repair / update on the Tools tab and press Play.";
         }
 
         static void InstallBundledModTekFiles(string srcDir, string dstDir)

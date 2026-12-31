@@ -1,6 +1,17 @@
 # Changelog
 
-The latest release is [3.3.2-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.2-4B).
+The latest release is [3.3.3-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.3-4B).
+
+## 3.3.3-4B (BTUCU 3.3.3 Beta 4)
+
+- [Multiplayer] **Guests can now save 'Mech paint.** The Save button was greyed out for everyone but the host. Guests the host allows into the Mech Bay can now paint 'Mechs, one at a time or all at once, and the other players see the new paint too.
+- [Multiplayer] **Players on your local network can find your game before you load a campaign.** When you host a party from the main menu, it now shows in their list of games as "Waiting for the host to load". They can pick it right away and will join once you load.
+- [Multiplayer] **In co-op with Concrete Jungle, ambushes no longer bring different units for each player.** The host could be fighting a Commando while the guest saw an UrbanMech, and the battle then had to resync. If a battle resyncs for another reason after an ambush, it can still need to resync again. ([issue #215](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/215))
+- [UCU Bugfix] **With mods such as Mission Control, reinforcements no longer face the wrong way after you load a save made during a battle.** In co-op this could also happen to one player after a resync, which then caused another resync. ([issue #216](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/216))
+- [Multiplayer] **In BTA co-op, a weapon should no longer jam for one player but not the other.** We found one way this could happen: playing a single-player battle and then a co-op battle without restarting the game. ([issue #217](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/217))
+- [Multiplayer] The "Waiting for" text on the button in co-op conversations now fits, even with a long player name.
+- [UCU Bugfix] **Multi-Target's A, B and C are no longer hidden behind the target panel.** This happened when the target was high on the screen.
+- [Launcher] **If a ModTek update stops halfway, the launcher now finishes it when you press Play.** If you start the game without the launcher, it stops and tells you what to do. A half-finished update could leave two versions of ModTek mixed together, and mods then failed to load. ([issue #212](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/212))
 
 ## 3.3.2-4B (BTUCU 3.3.2 Beta 4)
 

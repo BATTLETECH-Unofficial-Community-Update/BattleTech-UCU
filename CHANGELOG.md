@@ -1,6 +1,18 @@
 # Changelog
 
-The latest release is [3.3.3-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.3-4B).
+The latest release is [3.3.4-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.4-4B).
+
+## 3.3.4-4B (BTUCU 3.3.4 Beta 4)
+
+- [Multiplayer] **In co-op with Concrete Jungle, a resync after an ambush no longer ends the session.** In 3.3.3-4B the players could go out of sync again after every reload, until the guest lost the connection. ([issue #215](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/215))
+- [Multiplayer] **Co-op battles should no longer stop during a Concrete Jungle ambush.** The next turn could start while the ambush was still running, and then nobody could go on. Turns and orders now wait until the ambush is over. One case is left, which we plan to fix next: with Custom Ammo Categories, if the guest's game reloads while the fire from an explosive ambush is burning and one of their 'Mechs then ends its turn in that fire, the battle can still stop. ([issue #215](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/215))
+- [Multiplayer] **A resync during an ambush no longer causes a second one.** After a resync or when a player rejoins, the battle may now take up to one turn longer to reload.
+- [Multiplayer] **In co-op battles, sensor contact now ends at normal sensor range.** The original game lets you keep a contact for another 50 m, but the two players' games could then disagree about who still had it. Single player keeps the extra 50 m.
+- [Retail Bugfix] **A battle goes back to free movement once nobody can see an enemy any more.** The enemy side could keep an old sensor contact after a unit changed teams, or with mods that add units during a battle, even when those units were already destroyed. ([issue #215](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/215))
+- [Multiplayer] **More of the random rolls that mods make should now match for all players.** This adds to the weapon jam fix in 3.3.3-4B, which covers playing a single-player battle and then a co-op battle without restarting the game. ([issue #217](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/217))
+- [Retail Bugfix] **The game no longer freezes when it picks a reward and none of the possible items are installed.** You now get an empty rewards window and can continue. This could happen with mods whose reward lists name items from another mod. ([issue #218](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/218))
+- [Mod Support] **The game no longer crashes when PanicSystem, which BTA includes, runs into an error during a battle.** This could happen when an enemy panicked and ejected just after you loaded a save made during a battle. It may be the crash in [issue #219](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/219).
+- [Launcher] **On Windows, the launcher now tells you when an antivirus is probably blocking a ModTek file, and how to fix it.** It used to show only the error. The antivirus may still block the file. ([issue #213](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/213))
 
 ## 3.3.3-4B (BTUCU 3.3.3 Beta 4)
 

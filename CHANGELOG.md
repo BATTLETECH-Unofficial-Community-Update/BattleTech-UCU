@@ -1,6 +1,12 @@
 # Changelog
 
-The latest release is [3.3.4-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.4-4B).
+The latest release is [3.3.5-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.5-4B).
+
+## 3.3.5-4B (BTUCU 3.3.5 Beta 4)
+
+- [New Feature] **UCU can now take the place of the original BATTLETECH, so you only need one copy of the game on your disk.** When you install UCU, choose Replace in the launcher. If you already have UCU 3.x in its own folder, you can switch on the Tools tab. Your saves stay. Your original game's mods move to a folder called Original mods, which you can link on the Mods tab. Don't run Steam's or GOG's file check afterwards, because it puts the original files back over UCU. To go back, use the Tools tab. Steam then downloads the original files again; on GOG, use Verify / Repair in GOG Galaxy. Preserve, which leaves the original game alone, is still the default.
+- [Mod Support] **If you replaced the original game, the launcher can prepare it for a mod pack's own installer, such as BTA's.** On Windows and Linux, choose Prepare for a mod pack update on the Mods tab. This puts the original game's program and mods back in place. Run the pack's installer on that folder, then choose Finish the mod pack update in the launcher. We haven't tried this with BTA's installer yet.
+- [Multiplayer] **Co-op battles no longer stop when a 'Mech ends its turn in the fire of a Concrete Jungle explosion.** This happened with Custom Ammo Categories if the guest's game had reloaded while the fire was burning. ([issue #215](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/215))
 
 ## 3.3.4-4B (BTUCU 3.3.4 Beta 4)
 

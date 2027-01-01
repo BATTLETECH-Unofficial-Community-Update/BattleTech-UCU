@@ -47,6 +47,7 @@ Rand "$v1\ModSupport\winhttp.dll" 1300 7; [IO.File]::WriteAllText("$v1\ModSuppor
 WithRuns "$v1\own.bin" "$steam\BattleTech_Data\level10" 100123 2000777 5
 New-Item -ItemType Directory "$v1\BattleTech_Data" | Out-Null
 Copy-Item "$steam\BattleTech_Data\resources.assets", "$steam\BattleTech_Data\small.txt" "$v1\BattleTech_Data"
+New-Item -ItemType Directory "$v1\elsewhere" | Out-Null; Copy-Item "$steam\BattleTech_Data\small.txt" "$v1\elsewhere"     # the original's, at a path the store doesn't know
 Copy-Item -Recurse $v1 $v2; Remove-Item "$v2\gone.bin"; Rand "$v2\rand.bin" 1500000 13
 WithRuns "$v2\own.bin" "$steam\BattleTech_Data\level10" 300321 2300111 15
 Copy-Item "$steam\BattleTech_Data\sharedassets0.assets" "$v2\BattleTech_Data"
@@ -135,7 +136,7 @@ foreach ($s in 'steam', 'gog') {
 
     # Going back: UCU's files go, the player's and the original's mods stay for the store to complete.
     Setup "$Root\p2" (@('--dest', $u, '--restore-original') + $saved)
-    Check "$s`: going back leaves the player's files and what is still the original's ($code)" ($code -eq 0 -and -not (Test-Path "$u\own.bin") -and -not (Test-Path "$u\BattleTech.exe") -and -not (Test-Path "$u\BattleTechLauncher.exe") -and -not (Test-Path "$u\.ucu-replace.json") -and
+    Check "$s`: going back leaves the player's files and what is still the original's ($code)" ($code -eq 0 -and -not (Test-Path "$u\own.bin") -and -not (Test-Path "$u\BattleTech.exe") -and -not (Test-Path "$u\BattleTechLauncher.exe") -and -not (Test-Path "$u\.ucu-replace.json") -and -not (Test-Path "$u\elsewhere") -and -not (Test-Path "$u\.ucu-original") -and
         (Test-Path "$u\BattleTech_Data\resources.assets") -and (Test-Path "$u\Mods\NewMod\mod.json") -and (Test-Path "$u\Mods\Mine\a.json") -and (Sha "$u\notes.txt") -eq $mine['notes.txt'] -and (Sha "$u\rand.bin") -eq $mine['rand.bin'])
     "    left: $((Tree $u).Keys | Sort-Object)"
 

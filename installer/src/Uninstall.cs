@@ -132,6 +132,9 @@ namespace ReleaseGate
             foreach (string m in manifests.Select(m => Path.Combine(dest, m)).Where(File.Exists))
                 try { retail.UnionWith(PublicManifest.ReadLegacy(File.ReadAllBytes(m)).Values.Where(r => r.Origin == PublicManifest.Retail).Select(r => r.Path)); }
                 catch (InvalidDataException) { }
+            // UCU has some of the original's files under other names. The store knows nothing of those, so they go.
+            string storeFiles = Path.Combine(dest, ReplacedFolder.KeepName, ReplacedFolder.StoreFilesName);
+            if (p.Replaced && File.Exists(storeFiles)) retail.IntersectWith(File.ReadAllLines(storeFiles));
             string exe = null;
             foreach (string rel in Installer.RecordedFiles(dest))
             {
@@ -174,6 +177,7 @@ namespace ReleaseGate
                 if (File.Exists(start) && new FileInfo(start).Length < 4096 && File.ReadAllText(start) == ReplaceInstall.StoreScript) p.Files.Add(start);
 #endif
                 if (ReplacedFolder.Exe != null) AddFile(p, Path.Combine(dest, ReplacedFolder.KeepName, ReplacedFolder.Exe));
+                AddFile(p, storeFiles);
                 AddTree(p, Path.Combine(dest, ModPacks.StoreName));
             }
             foreach (string name in new[] { "target-map.json", "geometry-cache.json.gz" }) AddFile(p, Path.Combine(root, "MechPainter", name));

@@ -28,6 +28,8 @@ namespace ReleaseGate
         public const string MarkerName = ".ucu-replace.json";
         /// <summary>Holds the original's exe, for mod pack installers that check it, and the player's files that were in the way.</summary>
         public const string KeepName = ".ucu-original";
+        /// <summary>In KeepName: every path the store puts in the folder, one a line. Going back leaves the store's files only at those.</summary>
+        public const string StoreFilesName = "store-files.txt";
 #if UCU_LINUX
         public const string Exe = "BattleTech";
 #elif UCU_MAC

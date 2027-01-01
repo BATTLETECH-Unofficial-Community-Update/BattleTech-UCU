@@ -23,6 +23,7 @@ foreach ($v in 1, 2) {
     Put "v$v\CoreCLR\libcoreclr.so" 80000 51 $elf
     Put "v$v\rand.bin" 70000 (60 + $v)
     Copy-Item "$Root\steam\BattleTech_Data\resources.assets" "$Root\$(New-Item -ItemType Directory -Force "$Root\v$v\BattleTech_Data" | ForEach-Object { "v$v\BattleTech_Data" })"
+    $null = New-Item -ItemType Directory "$Root\v$v\elsewhere"; Copy-Item "$Root\steam\BattleTech_Data\resources.assets" "$Root\v$v\elsewhere\"     # the original's, at a path the store doesn't know
     # Two runs of level10 and, in v2, one of an original file v1 had none of.
     $a = [IO.File]::ReadAllBytes("$Root\steam\BattleTech_Data\level10"); $o = New-Object byte[] 2700000; (New-Object Random (70 + $v)).NextBytes($o)
     [Array]::Copy($a, 100000 * $v, $o, 50000, 1300000); [Array]::Copy($a, 1700000, $o, 1400000, 1200000); [IO.File]::WriteAllBytes("$Root\v$v\BattleTech_Data\own.bin", $o)

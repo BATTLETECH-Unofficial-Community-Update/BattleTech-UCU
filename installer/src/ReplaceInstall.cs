@@ -229,6 +229,8 @@ namespace ReleaseGate
                     Interlocked.Increment(ref progress.Done);
                     if (!Uninstaller.ThroughLink(retail, f.Path) && Same(Path.Combine(retail, f.Path), f)) going[f.Path] = f.Size;
                 }
+                Directory.CreateDirectory(keep);
+                File.WriteAllLines(Path.Combine(keep, ReplacedFolder.StoreFilesName), c.Originals.Select(f => f.Path));
                 KeepExe(c, retail);
 #if UCU_MAC
                 KeepCodebook(retail, staging);
@@ -273,7 +275,6 @@ namespace ReleaseGate
             RetailFile exe = c.Originals.FirstOrDefault(f => string.Equals(f.Path, ReplacedFolder.Exe, StringComparison.OrdinalIgnoreCase));
             if (exe == null) return;
             string keep = Path.Combine(retail, ReplacedFolder.KeepName);
-            Directory.CreateDirectory(keep);
             File.Copy(Path.Combine(retail, ReplacedFolder.Exe), Path.Combine(keep, ReplacedFolder.Exe), true);
             if (!Same(Path.Combine(keep, ReplacedFolder.Exe), exe)) throw new IOException("the original " + ReplacedFolder.Exe + " isn't the one this release knows");
         }

@@ -68,9 +68,9 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 
 ## Releases
 
-Every version, with its downloads and release notes, is on the [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases). UCU is available to anyone who owns a retail copy through Steam or GOG.
+Download the latest release from our [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases).
 
-Version definitions have to stick to the retail numbering system, but we assign our own meaning to it. In order, the parts of a version number are:
+Version definitions have to stick to the retail numbering system. In order, the parts of a version number are:
 
 - **Major release**: The 3 series runs on Unity 7 and CoreCLR.
 - **Minor release**: New features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.

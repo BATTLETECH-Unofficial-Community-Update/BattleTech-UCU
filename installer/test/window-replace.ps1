@@ -44,29 +44,29 @@ function ToStep2([string]$game) { Edit $game; Press '*Next*'; if (-not (WaitFor 
 # 1. The choice: Preserve by default, Replace asks first, and Cancel changes nothing.
 $g = Game 'game'; $was = Tree $g
 Open "$Root\pkg\setup.exe"; ToStep2 $g; Start-Sleep 1; Shot '1-preserve'
-Check 'step 2 offers both, Preserve chosen, with its own folder' ((Button 'Preserve*') -and (Button 'Replace my*') -and (Texts) -match 'UCU folder' -and (Texts) -notmatch 'less than keeping both')
+Check 'step 2 offers both, Preserve chosen, with its own folder' ((Button 'Preserve*') -and (Button 'Replace my*') -and (Texts) -match 'UCU folder' -and (Texts) -notmatch 'versus preserving')
 [Win]::Click((Button 'Replace my*')); if (-not (WaitFor { On 'Replace...' } 40)) { throw 'Replace... stays off' }
 Shot '2-replace'
-Check 'Replace names the folder and the space, and hides the UCU folder' ((Texts) -match [regex]::Escape($g) -and (Texts) -match 'less than keeping both' -and (Texts) -notmatch 'UCU folder')
+Check 'Replace names the folder and the space, and hides the UCU folder' ((Texts) -match [regex]::Escape($g) -and (Texts) -match 'versus preserving' -and (Texts) -notmatch 'UCU folder')
 Press 'Replace...'; $q = Answer '*Cancel' '3-confirm'
-Check "it asks: $q" ($q -match 'Replace the original' -and $q -match "can't be undone here" -and $q -match 'saves, mods and other files are kept')
+Check "it asks: $q" ($q -match 'Replace the original' -and $q -match 'not reversible' -and $q -match 'saves, mods and other files are preserved')
 Check '  Cancel changes nothing' ((Tree $g) -eq $was -and -not (Get-ChildItem "$Root\i" -Directory | Where-Object Name -ne 'game'))
 [Win]::Click((Button 'Preserve*')); Start-Sleep 1
 Check '  Preserve again shows its folder' ((Texts) -match 'UCU folder' -and (On '*Install*'))
 [Win]::Click((Button 'Replace my*')); Press 'Replace...'; $null = Answer 'OK'
 $q = Answer '*No'; Check "it offers the shortcut as for any new install: $($q.Substring(0, 60))" ($q -match 'shortcut')
-if (-not (WaitFor { Button 'No external mod pack*' } 30)) { throw 'no mod pack step' }
+if (-not (WaitFor { Button 'No external modpack*' } 30)) { throw 'no mod pack step' }
 Start-Sleep 1; Shot '4-pack'
 Check 'UCU replaced the original' ((Holds $g) -and -not (Test-Path "$g\BattleTech_Data\level10") -and (Test-Path "$g\notes.txt") -and (Test-Path "$g\BattleTechLauncher.exe") -and (Sha "$g\winhttp.dll") -eq (Sha "$Player\ModSupport\winhttp.dll"))
 Check "the pack step has the original's own mods filled in" ((Kids | ForEach-Object { [Win]::Text($_) }) -contains "$g\Original mods")
-[Win]::Click((Button 'No external mod pack*')); Press 'Continue'; Start-Sleep 1; Shot '5-home'
+[Win]::Click((Button 'No external modpack*')); Press 'Continue'; Start-Sleep 1; Shot '5-home'
 Check 'Home is ready to play from there' ((On 'Play*') -and (Texts) -match [regex]::Escape($g))
 Quit
 
 # 2. A mod pack update from the Mods tab, finished from Home.
-Open "$g\BattleTechLauncher.exe"; Tab 1; Shot '6-mods'; Press 'Prepare for a mod pack update'; Start-Sleep 1; Shot '7-prepared'
-Check 'prepared: Home says so, and Play is off' ((Texts) -match 'Ready for a mod pack update' -and -not (On 'Play*') -and (Sha "$g\BattleTech.exe") -eq (Sha "$Original\BattleTech.exe") -and (Test-Path "$g\Mods\MyMod\mod.json") -and (Get-Content "$g\winhttp.dll") -eq "the pack's loader")
-Press 'Finish the mod pack update'
+Open "$g\BattleTechLauncher.exe"; Tab 1; Shot '6-mods'; Press 'Prepare for a modpack update'; Start-Sleep 1; Shot '7-prepared'
+Check 'prepared: Home says so, and Play is off' ((Texts) -match 'Ready for a modpack update' -and -not (On 'Play*') -and (Sha "$g\BattleTech.exe") -eq (Sha "$Original\BattleTech.exe") -and (Test-Path "$g\Mods\MyMod\mod.json") -and (Get-Content "$g\winhttp.dll") -eq "the pack's loader")
+Press 'Finish the modpack update'
 $back = WaitFor { (Holds $g) -and (Sha "$g\winhttp.dll") -eq (Sha "$Player\ModSupport\winhttp.dll") -and (Test-Path "$g\Original mods\Mods\MyMod\mod.json") } 20; Start-Sleep 3; Shot '8-finished'
 Check "finished: UCU is back, and its files were checked: $((Texts) -replace '\s+', ' ')" ($back -and (Texts) -match 'passed the file check')
 Quit
@@ -75,9 +75,9 @@ Quit
 Copy-Item -Recurse -Force "$Original\*" $g
 $copy = "$Root\i\again"; Copy-Item -Recurse $g $copy
 Open "$g\BattleTech UCU Launcher.exe"; Shot '9-restored'
-Check 'restored: Home says so, Play is off, both ways out are there' ((Texts) -match 'has put the original' -and -not (On 'Play*') -and (On 'Replace it again*') -and (On 'Go back to the original*'))
-Press 'Go back to the original*'; $null = Answer '*Cancel' '10-goback'; Check '  Cancel changes nothing' (Test-Path "$g\.ucu-replace.json")
-Press 'Go back to the original*'; $null = Answer 'OK'; $q = Answer 'OK'
+Check 'restored: Home says so, Play is off, both ways out are there' ((Texts) -match 'has put the original' -and -not (On 'Play*') -and (On 'Replace it again*') -and (On 'Restore Retail Install*'))
+Press 'Restore Retail Install*'; $null = Answer '*Cancel' '10-goback'; Check '  Cancel changes nothing' (Test-Path "$g\.ucu-replace.json")
+Press 'Restore Retail Install*'; $null = Answer 'OK'; $q = Answer 'OK'
 $gone = WaitFor { -not (Test-Path "$g\BattleTech UCU Launcher.exe") -and (Test-Path "$Root\steam-opened.txt") } 40
 Check "gone back: the original is whole, the player's mods are home, the store opened: $q" ($gone -and (Sha "$g\BattleTech.exe") -eq (Sha "$Original\BattleTech.exe") -and (Test-Path "$g\BattleTech_Data\level10") -and (Test-Path "$g\Mods\MyMod\mod.json") -and -not (Test-Path "$g\own.bin") -and -not (Test-Path "$g\.ucu-original") -and (Get-Content "$g\winhttp.dll") -eq "the pack's loader")
 Start-Sleep 1; Stop-Process -Id $wp -Force -ErrorAction SilentlyContinue

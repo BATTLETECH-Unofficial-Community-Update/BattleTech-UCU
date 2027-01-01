@@ -18,11 +18,11 @@ namespace ReleaseGate
         static readonly Color PageColor = Color.FromArgb(243, 243, 241);
 
         readonly TabControl _tabs = new TabControl { Name = "Tabs", Dock = DockStyle.Top, Size = new Size(660, 430) };
-        readonly TabPage _homeTab = new TabPage("Home") { Name = "HomeTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
-        readonly TabPage _modsTab = new TabPage("Mods") { Name = "ModsTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
-        readonly TabPage _modOptionsTab = new TabPage("Mod Options") { Name = "ModOptionsTab", UseVisualStyleBackColor = false, BackColor = PageColor };
-        readonly TabPage _settingsTab = new TabPage("Settings") { Name = "SettingsTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
-        readonly TabPage _toolsTab = new TabPage("Tools") { Name = "ToolsTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
+        readonly TabPage _homeTab = new TabPage(Texts.LauncherHome) { Name = "HomeTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
+        readonly TabPage _modsTab = new TabPage(Texts.SharedMods) { Name = "ModsTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
+        readonly TabPage _modOptionsTab = new TabPage(Texts.LauncherModOptions) { Name = "ModOptionsTab", UseVisualStyleBackColor = false, BackColor = PageColor };
+        readonly TabPage _settingsTab = new TabPage(Texts.LauncherSettings) { Name = "SettingsTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
+        readonly TabPage _toolsTab = new TabPage(Texts.LauncherTools) { Name = "ToolsTab", AutoScroll = true, UseVisualStyleBackColor = false, BackColor = PageColor };
 
         // Home
         readonly Label _homeInstall = Note("HomeInstall");
@@ -31,30 +31,30 @@ namespace ReleaseGate
         readonly Label _homeMods = Note("HomeMods");
         readonly Label _homeOther = Note("HomeOther");     // the other line, installed or not
         readonly Label _homeStatus = Note("HomeStatus");
-        readonly Button _play = new UcuButton(UcuButton.Look.Primary) { Name = "Play", Text = "Play", Enabled = false };
-        readonly Button _homeUpdate = new UcuButton { Name = "HomeUpdate", Text = "Check for updates" };
-        readonly Button _homeNotes = new UcuButton { Name = "ReleaseNotes", Text = "Release notes" };
-        readonly Button _homeLauncher = new UcuButton { Name = "UpdateLauncher", Text = "Update launcher", Visible = false };
+        readonly Button _play = new UcuButton(UcuButton.Look.Primary) { Name = "Play", Text = Texts.LauncherPlay, Enabled = false };
+        readonly Button _homeUpdate = new UcuButton { Name = "HomeUpdate", Text = Texts.LauncherCheckForUpdates };
+        readonly Button _homeNotes = new UcuButton { Name = "ReleaseNotes", Text = Texts.SharedReleaseNotes };
+        readonly Button _homeLauncher = new UcuButton { Name = "UpdateLauncher", Text = Texts.LauncherUpdateLauncher, Visible = false };
 
         // Mods
-        readonly CheckBox _modsOn = new CheckBox { Name = "ModsOn", AutoSize = true, Margin = new Padding(3, 0, 3, 8) };     // its text is the line's (ShowLine)
+        readonly CheckBox _modsOn = new CheckBox { Name = "ModsOn", Text = Texts.SharedModSupportLoadModtek, AutoSize = true, Margin = new Padding(3, 0, 3, 8) };
         readonly Label _modsNote = Note("ModsNote");
         // Official mods for the installed copy: the install steps' chooser (ChooseOfficial), which applies an OK at once.
-        readonly Button _modsOfficial = new UcuButton { Name = "ModsOfficialMods", Text = "Official mods..." };
+        readonly Button _modsOfficial = new UcuButton { Name = "ModsOfficialMods", Text = Texts.SharedOfficialMods };
         readonly Label _modsOfficialNote = new Label { Name = "ModsOfficialModsNote", AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(6, 9, 3, 3) };
         readonly Label _modsOfficialState = Note("ModsOfficialState");
-        readonly CheckBox _combatSaves = new CheckBox { Name = "CombatSaves", Text = "EXPERIMENTAL: Enable in-mission saves", AutoSize = true, Margin = new Padding(3, 4, 3, 2) };
+        readonly CheckBox _combatSaves = new CheckBox { Name = "CombatSaves", Text = Texts.LauncherExperimentalEnableInMission, AutoSize = true, Margin = new Padding(3, 4, 3, 2) };
         readonly Label _combatSavesAbout = new Label { Name = "CombatSavesAbout", Dock = DockStyle.Fill, Text = Launcher.CombatSavesAbout, AutoSize = true, Margin = new Padding(20, 0, 3, 8) };
         readonly Label _combatSavesNote = Note("CombatSavesNote");
 
         // Settings
-        readonly ComboBox _api = new ComboBox { Name = "GraphicsApi", AccessibleName = "Graphics API", DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
-        readonly ComboBox _aiThinking = new ComboBox { Name = "AiThinking", AccessibleName = "AI Thinking Time", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
-        readonly ComboBox _weightedHits = new ComboBox { Name = "WeightedHitNumbers", AccessibleName = "Use Weighted Hit Numbers", DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
-        readonly ComboBox _dlss = new ComboBox { Name = "Dlss", AccessibleName = "NVIDIA DLSS", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
-        readonly TextBox _extraArgs = new TextBox { Name = "ExtraArgs", AccessibleName = "Extra launch options", Dock = DockStyle.Fill };
-        readonly CheckBox _checkOnStart = new CheckBox { Name = "CheckOnStart", Text = "Check for a new release when the launcher opens", AutoSize = true };
-        readonly CheckBox _closeOnPlay = new CheckBox { Name = "CloseOnPlay", Text = "Close the launcher when the game starts", AutoSize = true };
+        readonly ComboBox _api = new ComboBox { Name = "GraphicsApi", AccessibleName = Texts.LauncherGraphicsApi, DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
+        readonly ComboBox _aiThinking = new ComboBox { Name = "AiThinking", AccessibleName = Texts.LauncherAiThinkingTime, DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+        readonly ComboBox _weightedHits = new ComboBox { Name = "WeightedHitNumbers", AccessibleName = Texts.LauncherUseWeightedHitNumbers, DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
+        readonly ComboBox _dlss = new ComboBox { Name = "Dlss", AccessibleName = Texts.LauncherNvidiaDlss, DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+        readonly TextBox _extraArgs = new TextBox { Name = "ExtraArgs", AccessibleName = Texts.LauncherExtraLaunchOptions, Dock = DockStyle.Fill };
+        readonly CheckBox _checkOnStart = new CheckBox { Name = "CheckOnStart", Text = Texts.LauncherCheckForANew, AutoSize = true };
+        readonly CheckBox _closeOnPlay = new CheckBox { Name = "CloseOnPlay", Text = Texts.LauncherCloseTheLauncherWhen, AutoSize = true };
         readonly Label _settingsNote = Note("SettingsNote");
 
         // Tools
@@ -72,7 +72,7 @@ namespace ReleaseGate
 
         static readonly int[] AiThinkingValues = { 30, 20 };
         static readonly string[] DlssValues = { LauncherSettings.DlssOff, LauncherSettings.DlssDlaa };
-        static readonly string[] ApiLabels = { "DirectX 12 with multi-core rendering", "DirectX 12 without multi-core rendering", "DirectX 11", "Vulkan (experimental)" };
+        static readonly string[] ApiLabels = { Texts.LauncherDirectxWithMultiCore, Texts.LauncherDirectxWithoutMultiCore, Texts.LauncherDirectx, Texts.LauncherVulkanExperimental };
         static readonly string[] ApiValues = { LauncherSettings.D3D12, LauncherSettings.D3D12NoJobs, LauncherSettings.D3D11, LauncherSettings.Vulkan };
 
         TabControl BuildTabs()
@@ -125,15 +125,15 @@ namespace ReleaseGate
         void BuildHome()
         {
             TableLayoutPanel t = Page(_homeTab);
-            Span(t, Heading("Your install"));
+            Span(t, Heading(Texts.LauncherYourInstall));
             Span(t, _homeInstall);
             Span(t, _homeVersion);
             Span(t, _homeMods);
             BuildPackOffer();
             Span(t, _homePack);
-            Span(t, Heading("Newest release"));
+            Span(t, Heading(Texts.LauncherNewestRelease));
             Span(t, _homeLatest);
-            Span(t, Row(new Label { Text = "Play with", AutoSize = true, Margin = new Padding(3, 7, 3, 3) }, _playPack));
+            Span(t, Row(new Label { Text = Texts.LauncherPlayWith, AutoSize = true, Margin = new Padding(3, 7, 3, 3) }, _playPack));
             Span(t, Row(_play, _homeUpdate, _homeNotes, _homeLauncher, _homePackUpdate));
             Span(t, _homeStatus);
             BuildHomeReplaced(t);
@@ -171,15 +171,15 @@ namespace ReleaseGate
             if (installed && !_installing) Launcher.DefaultCombatSaves(dest);
             if (!installed)
             {
-                Show(_homeInstall, Lines.Name(Lines.Current) + " isn't installed" + (dest != null && Lines.Fits(dest) ? " in " + dest : "") + " yet. Install sets it up.", SystemColors.ControlText);
-                _homeUpdate.Text = "Install";
+                Show(_homeInstall, Texts.LauncherIsntInstalledYetInstall(name: Lines.Name(Lines.Current), inFolder: dest != null && Lines.Fits(dest) ? Texts.LauncherIn(installFolder: dest) : ""), SystemColors.ControlText);
+                _homeUpdate.Text = Texts.SharedInstall;
                 Show(_homeVersion, "", Good);
                 Show(_homeMods, "", Good);
             }
             else
             {
                 Show(_homeInstall, dest, SystemColors.ControlText);
-                Show(_homeVersion, "Installed version: reading...", SystemColors.ControlText);
+                Show(_homeVersion, Texts.LauncherInstalledVersionReading, SystemColors.ControlText);
             }
             ShowReplaced(dest);
             RefreshPacks();
@@ -188,7 +188,7 @@ namespace ReleaseGate
             Task.Run(() => Launcher.InstalledVersion(dest)).ContinueWith(t =>
             {
                 if (id != _homeId || IsDisposed) return;
-                if (t.Result == null) Show(_homeVersion, "Installed version: unknown (BattleTech_Data\\resources.assets has no version).", Bad);
+                if (t.Result == null) Show(_homeVersion, Texts.LauncherInstalledVersionUnknown, Bad);
                 ShowLatest(t.Result);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
@@ -196,35 +196,35 @@ namespace ReleaseGate
         /// <summary>Shows the installed version (null while unknown) against the newest release, once that has been read.</summary>
         void ShowLatest(string installed)
         {
-            if (installed != null) Show(_homeVersion, "Installed version: " + installed, SystemColors.ControlText);
+            if (installed != null) Show(_homeVersion, Texts.SharedInstalledVersion(installed: installed), SystemColors.ControlText);
             string latest = _latest != null ? _latest.Version : null;
             _homeNotes.Enabled = latest != null;
             _updateAvailable = false;
             if (latest == null)
             {
-                Show(_homeLatest, _looking ? Looking : _latestProblem ?? "Not checked yet.", !_looking && _latestProblem != null ? Bad : SystemColors.ControlText);
+                Show(_homeLatest, _looking ? Looking : _latestProblem ?? Texts.LauncherNotCheckedYet, !_looking && _latestProblem != null ? Bad : SystemColors.ControlText);
                 return;
             }
             if (installed == null)
             {
-                Show(_homeLatest, "Release " + latest + ".", SystemColors.ControlText);
+                Show(_homeLatest, Texts.LauncherRelease(latest: latest), SystemColors.ControlText);
                 return;
             }
             if (Launcher.SameVersion(installed, latest))
             {
-                Show(_homeLatest, "Release " + latest + ": you're up to date.", Good);
-                _homeUpdate.Text = "Check for updates";
+                Show(_homeLatest, Texts.LauncherReleaseYoureUpTo(latest: latest), Good);
+                _homeUpdate.Text = Texts.LauncherCheckForUpdates;
             }
             else
             {
-                Show(_homeLatest, "Release " + latest + " is available. Update downloads only the files that changed.", Bad);
-                _homeUpdate.Text = "Update now";
+                Show(_homeLatest, Texts.LauncherReleaseIsAvailableUpdate(latest: latest), Bad);
+                _homeUpdate.Text = Texts.LauncherUpdateNow;
                 _updateAvailable = true;
             }
         }
 
         /// <summary>The update check: reads the newest release's tag only (Remote.Peek), not its package.</summary>
-        const string Looking = "Looking for the newest release...";
+        const string Looking = Texts.SharedLookingForTheNewest;
         bool _looking;
 
         void CheckLatest()
@@ -241,7 +241,7 @@ namespace ReleaseGate
                 if (t.IsFaulted)
                 {
                     _latest = null;
-                    _latestProblem = "Couldn't read the newest release: " + t.Exception.GetBaseException().Message;
+                    _latestProblem = Texts.SharedCouldntReadTheNewest(reason: t.Exception.GetBaseException().Message);
                     CheckOfficial();
                 }
                 else
@@ -266,7 +266,7 @@ namespace ReleaseGate
                 _homeLauncher.Visible = true;
                 // An install under way, or a repair about to start, isn't interrupted: the button stays.
                 if (_installing || _repair != null) return;
-                if (MessageBox.Show(this, "A new version of this launcher is available.\n\nUpdate it and restart the launcher now?", Title,
+                if (MessageBox.Show(this, Texts.LauncherNewVersionOfThis, Title,
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     UpdateLauncher();
                 else AskUpdate();
@@ -285,7 +285,7 @@ namespace ReleaseGate
                 if (IsDisposed) return;
                 string text = CanAsk() && _latest != null ? Launcher.TakeRelease(_settings, t.Result, _latest.Version) : null;
                 if (text == null) { CheckOfficial(); return; }
-                var ask = new StartQuestionForm("UCU update", text, "Update now");
+                var ask = new StartQuestionForm(Texts.LauncherUcuUpdate, text, Texts.LauncherUpdateNow);
                 bool update = false;
                 ask.Yes.Click += (s, e) => { update = true; ask.Close(); };
                 ask.FormClosed += (s, e) => { if (update) StartUpdate(false); else CheckOfficial(); };
@@ -298,7 +298,7 @@ namespace ReleaseGate
         {
             if (_installing || Linking)
             {
-                Show(_homeStatus, "Wait for the " + (_installing ? "install" : "mod pack") + " to finish, then update the launcher.", Bad);
+                Show(_homeStatus, Texts.SharedWaitForTheRunning, Bad);
                 return;
             }
             try
@@ -310,7 +310,7 @@ namespace ReleaseGate
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception)
             {
                 _tabs.SelectedTab = _homeTab;
-                Show(_homeStatus, "The launcher couldn't be updated: " + e.Message + " You can download it from " + Launcher.ReleasesPage + ".", Bad);
+                Show(_homeStatus, Texts.LauncherTheLauncherCouldntBe(reason: e.Message, releasesPage: Launcher.ReleasesPage), Bad);
                 return;
             }
             Close();
@@ -332,24 +332,24 @@ namespace ReleaseGate
             string dest = CurrentInstall();
             if (!Launcher.IsInstall(dest))
             {
-                Show(_homeStatus, "UCU isn't installed in that folder.", Bad);
+                Show(_homeStatus, Texts.LauncherUcuIsntInstalledIn, Bad);
                 return;
             }
             string blocked = ReplaceInstall.Blocked(dest);
             if (blocked != null) { Show(_homeStatus, blocked, Bad); return; }
             if (Launcher.GameRunning(dest))
             {
-                Show(_homeStatus, "BattleTech UCU is already running.", Bad);
+                Show(_homeStatus, Texts.LauncherBattletechUcuIsAlready, Bad);
                 return;
             }
             if (_settings.GraphicsApi == LauncherSettings.Vulkan && !Launcher.HasVulkan(Launcher.InstalledVersion(dest)))
             {
-                Show(_homeStatus, "Vulkan needs UCU 3.1.2 or newer. Update UCU, or choose DirectX under Settings > Graphics API.", Bad);
+                Show(_homeStatus, Texts.LauncherVulkanNeedsUcuOr, Bad);
                 return;
             }
             if (Installer.Unfinished(dest))
             {
-                DialogResult r = MessageBox.Show(this, "The last install or update of this folder didn't finish, so it may mix files of two versions and graphics or saves may go wrong.\n\nRepair it now? No starts the game as it is.",
+                DialogResult r = MessageBox.Show(this, Texts.LauncherTheLastInstallOr,
                     Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
                 if (r == DialogResult.Yes) StartUpdate(true);
                 if (r != DialogResult.No) return;
@@ -362,19 +362,20 @@ namespace ReleaseGate
             string modTek = Installer.FinishModTek(dest);
             if (modTek != null)
             {
-                Show(_homeStatus, "The game wasn't started, because the last update of ModTek stopped halfway and couldn't be finished: " + modTek, Bad);
+                Show(_homeStatus, Texts.LauncherTheGameWasntStarted(modTek: modTek), Bad);
                 return;
             }
-            string loader = Gate.U7 || _settings.GraphicsApi != LauncherSettings.D3D11 ? Installer.CheckD3D12Loader(dest) : null;
+            bool replaced = false;
+            string loader = Gate.U7 || _settings.GraphicsApi != LauncherSettings.D3D11 ? Installer.CheckD3D12Loader(dest, out replaced) : null;
             try { Launcher.StartGame(dest, _settings); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException)
             {
-                Show(_homeStatus, "The game couldn't be started: " + e.Message, Bad);
+                Show(_homeStatus, Texts.LauncherTheGameCouldntBe(reason: e.Message), Bad);
                 return;
             }
             Remember(dest);
             if (_settings.CloseOnPlay) Close();
-            else Show(_homeStatus, "Game started." + (loader == null ? "" : " " + loader), loader == null || loader.Contains("replaced") ? Good : Bad);
+            else Show(_homeStatus, Texts.LauncherGameStarted(note: loader == null ? "" : " " + loader), loader == null || replaced ? Good : Bad);
         }
 
         // ---- Mods ----
@@ -386,10 +387,10 @@ namespace ReleaseGate
             foreach (ColumnStyle c in page.ColumnStyles) { c.SizeType = SizeType.Percent; c.Width = 50; }
             page.Controls.Add(t);
             page.Controls.Add(right);
-            Span(t, Heading("Mod support"));
+            Span(t, Heading(Texts.LauncherModSupport));
             Span(t, _modsOn);
             Span(t, _modsNote);
-            Span(t, Heading("Official mods"));
+            Span(t, Heading(Texts.SharedOfficialMods2));
             var official = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 2, 0, 6) };
             official.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             official.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -399,7 +400,7 @@ namespace ReleaseGate
             Span(t, _modsOfficialState);
             Show(_modsOfficialState, "", Good);
             BuildPacks(t, right);
-            Span(right, Heading("In-mission saves"));
+            Span(right, Heading(Texts.LauncherInMissionSaves));
             Span(right, _combatSaves);
             Span(right, _combatSavesAbout);
             Span(right, _combatSavesNote);
@@ -432,14 +433,14 @@ namespace ReleaseGate
             _combatSaves.Checked = combatSavesEnabled;
             _settings.CombatSavesEnabled = combatSavesEnabled;
             _loadingSettings = false;
-            if (!installed) Show(_modsNote, "Install UCU first; the choice here is then applied to it. Until then it is the install steps' setting.", SystemColors.ControlText);
-            else if (!hasSupport) Show(_modsNote, "This release has no ModSupport folder, so mod support can't be turned on here.", Bad);
-            else if (Installer.SmartAppControl) Show(_modsNote, "Takes effect the next time the game starts. " + Installer.SmartAppControlNote, Bad);
-            else Show(_modsNote, "Takes effect the next time the game starts.", SystemColors.ControlText);
+            if (!installed) Show(_modsNote, Texts.LauncherInstallUcuFirstThe, SystemColors.ControlText);
+            else if (!hasSupport) Show(_modsNote, Texts.LauncherThisReleaseHasNo, Bad);
+            else if (Installer.SmartAppControl) Show(_modsNote, Texts.LauncherTakesEffectTheNextTime + " " + Installer.SmartAppControlNote, Bad);
+            else Show(_modsNote, Texts.LauncherTakesEffectTheNextTime, SystemColors.ControlText);
             _combatSaves.Enabled = installed && hasSupport && Installer.ModsWanted(dest) && !_installing;
             if (!installed || !hasSupport || !Installer.ModsWanted(dest))
-                Show(_combatSavesNote, "Turn on mod support and install its ModSupport files before enabling combat saves.", SystemColors.ControlText);
-            else Show(_combatSavesNote, "Takes effect the next time the game starts. Story-mission-start autosaves stay skipped, and the in-combat quit popup keeps IRTweaks' wording.", SystemColors.ControlText);
+                Show(_combatSavesNote, Texts.LauncherTurnOnModSupport, SystemColors.ControlText);
+            else Show(_combatSavesNote, Texts.LauncherTakesEffectTheNextTimeThe, SystemColors.ControlText);
             RefreshPacks();
         }
 
@@ -458,15 +459,16 @@ namespace ReleaseGate
             if (!Launcher.IsInstall(dest)) return;
             if (Launcher.GameRunning(dest))
             {
-                Show(_modsNote, "Close the game first; the change applies when it next starts.", Bad);
+                Show(_modsNote, Texts.LauncherCloseTheGameFirst, Bad);
                 _loadingSettings = true;
                 _modsOn.Checked = Installer.ModsWanted(dest);
                 _mods.Checked = _modsOn.Checked;
                 _loadingSettings = false;
                 return;
             }
-            string m = Installer.ApplyMods(dest, _modsOn.Checked);
-            Show(_modsNote, m ?? "This release has no ModSupport folder, so mod support can't be changed here.", m != null && !m.Contains("couldn't") ? Good : Bad);
+            bool failed;
+            string m = Installer.TurnMods(dest, _modsOn.Checked, out failed);
+            Show(_modsNote, m ?? Texts.LauncherThisReleaseHasNo, m != null && !failed ? Good : Bad);
             QueueHome();
         }
 
@@ -477,13 +479,13 @@ namespace ReleaseGate
             if (!Launcher.IsInstall(dest))
             {
                 RefreshMods();
-                Show(_combatSavesNote, "Choose an installed UCU folder first.", Bad);
+                Show(_combatSavesNote, Texts.SharedChooseAnInstalledUcu, Bad);
                 return;
             }
             if (Launcher.GameRunning(dest))
             {
                 RefreshMods();
-                Show(_combatSavesNote, "Close the game first; the change applies when it next starts.", Bad);
+                Show(_combatSavesNote, Texts.LauncherCloseTheGameFirst, Bad);
                 return;
             }
             bool enabled = _combatSaves.Checked;
@@ -491,15 +493,15 @@ namespace ReleaseGate
             if (problem != null)
             {
                 RefreshMods();
-                Show(_combatSavesNote, "Combat saves setting couldn't be changed: " + problem, Bad);
+                Show(_combatSavesNote, Texts.LauncherCombatSavesSettingCouldnt(problem: problem), Bad);
                 return;
             }
             _settings.CombatSavesEnabled = enabled;
             string settingsProblem = _settings.Save();
             if (settingsProblem != null)
-                Show(_combatSavesNote, "Combat saves are " + (enabled ? "on" : "off") + ", but the launcher setting couldn't be saved: " + settingsProblem, Bad);
+                Show(_combatSavesNote, Texts.LauncherCombatSavesAreBut(onOrOff: enabled ? Texts.LauncherOn : Texts.LauncherOff, reason: settingsProblem), Bad);
             else
-                Show(_combatSavesNote, "Combat saves " + (enabled ? "on" : "off") + ". Takes effect the next time the game starts.", Good);
+                Show(_combatSavesNote, Texts.LauncherCombatSavesTakesEffect(onOrOff: enabled ? Texts.LauncherOn : Texts.LauncherOff), Good);
         }
 
         // ---- Settings ----
@@ -507,52 +509,45 @@ namespace ReleaseGate
         void BuildSettings()
         {
             TableLayoutPanel t = Page(_settingsTab);
-            Span(t, Heading("Starting the game"));
-            Span(t, new Label { Text = "Graphics API", AutoSize = true, Margin = new Padding(3, 0, 3, 3) });
+            Span(t, Heading(Texts.LauncherStartingTheGame));
+            Span(t, new Label { Text = Texts.LauncherGraphicsApi, AutoSize = true, Margin = new Padding(3, 0, 3, 3) });
             Span(t, _api);      // LoadSettingsIntoTabs lists the choices
-            Label aiLabel = new Label { Text = "AI Thinking Time", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+            Label aiLabel = new Label { Text = Texts.LauncherAiThinkingTime, AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
             Span(t, aiLabel);
-            _aiThinking.Items.AddRange(new object[] { "30ms (default)", "20ms" });
+            _aiThinking.Items.AddRange(new object[] { Texts.LauncherMsDefault, "20ms" });
             Span(t, _aiThinking);
             // A ToolTip doesn't wrap its text, so the lines are broken here.
             ToolTip tip = new ToolTip { AutoPopDelay = 30000, InitialDelay = 300, ReshowDelay = 100 };
-            string aiTip = "How long the AI may spend thinking on each frame during combat.\r\n"
-                + "30ms is UCU's default (retail's is 20ms): the AI gets more time\r\n"
-                + "per frame to think, so its thinking finishes sooner and the combat\r\n"
-                + "round feels more responsive overall.";
-            tip.SetToolTip(_api, "Multi-core rendering can be faster when the processor holds the game back,\r\nas on many laptops, and slower on others. On some cards the screen flickers with it.\r\n"
-                + "Vulkan (3.x only) is experimental. Ray tracing needs DirectX 12.");
+            string aiTip = Texts.LauncherHowLongTheAi;
+            tip.SetToolTip(_api, Texts.LauncherMultiCoreRenderingCan);
             tip.SetToolTip(aiLabel, aiTip);
             tip.SetToolTip(_aiThinking, aiTip);
-            Label weightedLabel = new Label { Text = "Use Weighted Hit Numbers", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+            Label weightedLabel = new Label { Text = Texts.LauncherUseWeightedHitNumbers, AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
             Span(t, weightedLabel);
-            _weightedHits.Items.AddRange(new object[] { "Off (UCU default: hit chance matches what you see)", "On (Retail default: hit chance bends away from 50%)" });
+            _weightedHits.Items.AddRange(new object[] { Texts.LauncherOffUcuDefaultHit, Texts.LauncherOnRetailDefaultHit });
             Span(t, _weightedHits);
-            Span(t, new Label { Text = "To reduce the feeling of randomness, the retail game shifts the real to-hit chance away from 50% without changing the value you see. This option allows you to disable this behavior so that the to-hit value displayed is the one used.", AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 3, 3, 3) });
-            string weightedTip = "Retail game shifts hit chance up and down away from 50%";
+            Span(t, new Label { Text = Texts.LauncherToReduceTheFeeling, AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 3, 3, 3) });
+            string weightedTip = Texts.LauncherRetailGameShiftsHit;
             tip.SetToolTip(weightedLabel, weightedTip);
             tip.SetToolTip(_weightedHits, weightedTip);
-            Label dlssLabel = new Label { Text = "NVIDIA DLSS", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+            Label dlssLabel = new Label { Text = Texts.LauncherNvidiaDlss, AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
             Span(t, dlssLabel);
-            _dlss.Items.AddRange(new object[] { "Off (game anti-aliasing)", "DLAA (anti-aliasing, NVIDIA RTX)" });
+            _dlss.Items.AddRange(new object[] { Texts.LauncherOffGameAntiAliasing, Texts.LauncherDlaaAntiAliasingNvidia });
             Span(t, _dlss);
             // Text attribution only, no NVIDIA marks (the maintainer, 2026-11-29, D-20261129-3).
             Label dlssCredit, dlssInGame;
-            Span(t, dlssCredit = new Label { Text = "DLAA uses NVIDIA DLSS, a technology of NVIDIA Corporation. NVIDIA and DLSS are trademarks of NVIDIA Corporation.", AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 3, 3, 3) });
-            string dlssTip = "DLAA uses NVIDIA DLSS in place of the game's own temporal anti-aliasing,\r\n"
-                + "at your full resolution (no upscaling).\r\n"
-                + "It needs an NVIDIA RTX graphics card and the game's anti-aliasing option on.\r\n"
-                + "On any other card the game keeps its own anti-aliasing.";
+            Span(t, dlssCredit = new Label { Text = Texts.LauncherDlaaUsesNvidiaDlss, AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 3, 3, 3) });
+            string dlssTip = Texts.LauncherDlaaUsesNvidiaDlssIn;
             tip.SetToolTip(dlssLabel, dlssTip);
             tip.SetToolTip(_dlss, dlssTip);
             // 3.x: DLAA and DLSS are the game's own Video > Upscaling choices (URP's DLSS upscaler); the credit stays here (D-20261129-3).
-            Span(t, dlssInGame = new Label { Text = "DLAA and DLSS (Video > Upscaling in the game) use NVIDIA DLSS, a technology of NVIDIA Corporation. NVIDIA and DLSS are trademarks of NVIDIA Corporation.", AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 3) });
+            Span(t, dlssInGame = new Label { Text = Texts.LauncherDlaaAndDlssVideo, AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 3) });
             _twoOnly.AddRange(new Control[] { dlssLabel, _dlss, dlssCredit });
             _threeOnly.Add(dlssInGame);
-            Span(t, new Label { Text = "Extra launch options, passed to BattleTech.exe (for example -screen-fullscreen 0)", AutoSize = true, MaximumSize = new Size(590, 0), Margin = new Padding(3, 8, 3, 3) });
+            Span(t, new Label { Text = Texts.LauncherExtraLaunchOptionsPassed, AutoSize = true, MaximumSize = new Size(590, 0), Margin = new Padding(3, 8, 3, 3) });
             Span(t, _extraArgs);
             Span(t, _closeOnPlay);
-            Span(t, Heading("Updates"));
+            Span(t, Heading(Texts.LauncherUpdates));
             Span(t, _checkOnStart);
             Span(t, _settingsNote);
 
@@ -581,7 +576,7 @@ namespace ReleaseGate
         void SaveSettings()
         {
             string problem = _settings.Save();
-            if (problem != null) Show(_settingsNote, "Settings couldn't be saved: " + problem, Bad);
+            if (problem != null) Show(_settingsNote, Texts.SharedSettingsCouldntBeSaved(problem: problem), Bad);
         }
 
         void LoadSettingsIntoTabs()
@@ -610,34 +605,34 @@ namespace ReleaseGate
         void BuildTools()
         {
             TableLayoutPanel t = Page(_toolsTab);
-            Span(t, Heading("Check and repair"));
-            var verify = new UcuButton { Name = "ToolsVerify", Text = "Verify files" };
-            var repair = new UcuButton { Name = "ToolsRepair", Text = "Repair / update" };
-            var elsewhere = new UcuButton { Name = "InstallElsewhere", Text = "Install again..." };
+            Span(t, Heading(Texts.LauncherCheckAndRepair));
+            var verify = new UcuButton { Name = "ToolsVerify", Text = Texts.LauncherVerifyFiles };
+            var repair = new UcuButton { Name = "ToolsRepair", Text = Texts.LauncherRepairUpdate };
+            var elsewhere = new UcuButton { Name = "InstallElsewhere", Text = Texts.LauncherInstallAgain };
             Span(t, Row(verify, repair, elsewhere));
-            Span(t, new Label { Text = "Install again runs the install steps from the start: into another folder, or with other options.", AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 0, 3, 6) });
-            var uninstall = new UcuButton { Name = "Uninstall2x", Text = "Uninstall UCU 2.x..." };
-            Label removeTitle = Heading("Remove"), removeNote = new Label { Text = "Deletes UCU 2.x from its folder. Your saves, BATTLETECH itself and UCU 3.x stay. It asks first and lists what stays.", AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 0, 3, 6) };
+            Span(t, new Label { Text = Texts.LauncherInstallAgainRunsThe, AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 0, 3, 6) });
+            var uninstall = new UcuButton { Name = "Uninstall2x", Text = Texts.LauncherUninstallUcu };
+            Label removeTitle = Heading(Texts.SharedRemove), removeNote = new Label { Text = Texts.SharedDeletesUcuFromIts, AutoSize = true, MaximumSize = new Size(590, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 0, 3, 6) };
             Control removeRow = Row(uninstall);
             _removeTitle = removeTitle; _removeRow = removeRow; _removeNote = removeNote;
             BuildToolsOriginal(t);
-            Span(t, Heading("Folders"));
-            var folder = new UcuButton { Name = "OpenInstall", Text = "Install folder" };
-            var logs = new UcuButton { Name = "OpenLogs", Text = "Game logs" };
-            var backups = new UcuButton { Name = "OpenBackups", Text = "Save backups" };
-            var mods = new UcuButton { Name = "OpenMods", Text = "Mods folder" };
+            Span(t, Heading(Texts.LauncherFolders));
+            var folder = new UcuButton { Name = "OpenInstall", Text = Texts.LauncherInstallFolder };
+            var logs = new UcuButton { Name = "OpenLogs", Text = Texts.LauncherGameLogs };
+            var backups = new UcuButton { Name = "OpenBackups", Text = Texts.LauncherSaveBackups };
+            var mods = new UcuButton { Name = "OpenMods", Text = Texts.LauncherModsFolder };
             Span(t, Row(folder, logs, backups, mods));
-            Span(t, Heading("Shortcuts to this launcher"));
-            var desktop = new UcuButton { Name = "DesktopShortcut", Text = "Desktop" };
-            var start = new UcuButton { Name = "StartMenuShortcut", Text = "Start menu" };
+            Span(t, Heading(Texts.LauncherShortcutsToThisLauncher));
+            var desktop = new UcuButton { Name = "DesktopShortcut", Text = Texts.LauncherDesktop };
+            var start = new UcuButton { Name = "StartMenuShortcut", Text = Texts.LauncherStartMenu };
             Span(t, Row(desktop, start));
             Span(t, removeTitle);
             Span(t, removeRow);
             Span(t, removeNote);
-            Span(t, Heading("Help"));
-            var collect = new UcuButton { Name = "CollectReport", Text = "Collect bug report" };
-            var report = new UcuButton { Name = "ReportProblem", Text = "Report a problem" };
-            var releases = new UcuButton { Name = "AllReleases", Text = "All releases" };
+            Span(t, Heading(Texts.LauncherHelp));
+            var collect = new UcuButton { Name = "CollectReport", Text = Texts.LauncherCollectBugReport };
+            var report = new UcuButton { Name = "ReportProblem", Text = Texts.LauncherReportAProblem };
+            var releases = new UcuButton { Name = "AllReleases", Text = Texts.LauncherAllReleases };
             Span(t, Row(collect, report, releases));
             Span(t, _toolsStatus);
             _toolButtons = new[] { verify, repair, elsewhere, uninstall, folder, mods, desktop, start, _toolsReplace, _toolsBack, _homeFinish, _homeAgain, _homeBack, _packPrepare };
@@ -645,7 +640,7 @@ namespace ReleaseGate
 
             verify.Click += (s, e) =>
             {
-                if (!HasManifest()) { Show(_toolsStatus, "This folder has no " + PublicManifest.FileName + " to check against. Update it first.", Bad); return; }
+                if (!HasManifest()) { Show(_toolsStatus, Texts.LauncherThisFolderHasNo(fileName: PublicManifest.FileName), Bad); return; }
                 StartVerify();
             };
             repair.Click += (s, e) => StartUpdate(true);
@@ -665,9 +660,9 @@ namespace ReleaseGate
         void CollectReport(Button button)
         {
             button.Enabled = false;
-            Show(_toolsStatus, "Collecting logs...", SystemColors.ControlText);
+            Show(_toolsStatus, Texts.LauncherCollectingLogs, SystemColors.ControlText);
             BugReport.Pick target = BugReport.Choose(new[] { CurrentInstall(), _home, KnownInstall(Lines.Three), KnownInstall(Lines.Two) }, _settings);
-            string from = target.Install == null ? "No UCU install was found, so it holds only the game's own logs." : "Logs are from " + Lines.Name(target.Line) + " in " + target.Install + ".";
+            string from = target.Install == null ? Texts.LauncherNoUcuInstallWas : Texts.LauncherLogsAreFromIn(name: Lines.Name(target.Line), install: target.Install);
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             Task.Run(() => BugReport.Collect(target, desktop)).ContinueWith(t =>
             {
@@ -676,17 +671,16 @@ namespace ReleaseGate
                 if (t.IsFaulted)
                 {
                     Exception x = t.Exception.GetBaseException();
-                    Show(_toolsStatus, "The bug report couldn't be made: " + x.Message, Bad);
+                    Show(_toolsStatus, Texts.LauncherTheBugReportCouldnt(reason: x.Message), Bad);
                     return;
                 }
                 string zip = t.Result;
                 try { Clipboard.SetText(zip); } catch (System.Runtime.InteropServices.ExternalException) { }
                 long size = new FileInfo(zip).Length;
                 bool big = size > BugReport.GitHubLimit;
-                Show(_toolsStatus, "Saved " + zip + " (" + Math.Max(1, size >> 10) + " KB); the path is on the clipboard. " + from +
-                    (big ? " It is over GitHub's 25 MB attachment limit: share it through a file host instead." : ""), big ? Bad : Good);
+                Show(_toolsStatus, Texts.LauncherSavedKb(zip: zip, size: Math.Max(1, size >> 10), clipboardNote: Texts.LauncherThePathIsOn, source: from, tooBigNote: big ? Texts.LauncherItIsOverGithubs : ""), big ? Bad : Good);
                 try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + zip + "\""); } catch (System.ComponentModel.Win32Exception) { }
-                if (MessageBox.Show(this, "Your bug report is on the Desktop:\n" + zip + "\n\n" + from + "\n\nIt holds the game's and your mods' logs, with your Windows user folder name blanked out. Its path is on the clipboard. Open GitHub to describe the problem and attach the file?",
+                if (MessageBox.Show(this, Texts.LauncherYourBugReportIs(zip: zip, source: from, notes: Texts.LauncherItsPathIsOn),
                         Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                     Launcher.Open(Launcher.IssuesPage);
             }, TaskScheduler.FromCurrentSynchronizationContext());
@@ -696,7 +690,7 @@ namespace ReleaseGate
         {
             if (dir == null || !Directory.Exists(dir))
             {
-                Show(_toolsStatus, "That folder doesn't exist yet" + (dir != null ? ": " + dir : "") + ".", Bad);
+                Show(_toolsStatus, Texts.LauncherThatFolderDoesntExist(detail: dir != null ? ": " + dir : ""), Bad);
                 return;
             }
             Launcher.Open(dir);
@@ -707,14 +701,14 @@ namespace ReleaseGate
         void MakeShortcut(string folder)
         {
             string dest = CurrentInstall();
-            if (!Launcher.IsInstall(dest)) { Show(_toolsStatus, "Install UCU first.", Bad); return; }
+            if (!Launcher.IsInstall(dest)) { Show(_toolsStatus, Texts.SharedInstallUcuFirst, Bad); return; }
             string problem = WriteShortcut(dest, folder);
-            Show(_toolsStatus, problem ?? "Shortcut \"" + Launcher.ShortcutName + "\" made in " + folder + ".", problem == null ? Good : Bad);
+            Show(_toolsStatus, problem ?? Texts.LauncherShortcutMadeIn(shortcutName: Launcher.ShortcutName, folder: folder), problem == null ? Good : Bad);
         }
 
         static string WriteShortcut(string dest, string folder)
         {
-            return Launcher.PlaceCopy(dest) ?? Launcher.Shortcut(Path.Combine(folder, Launcher.ShortcutName + ".lnk"), Launcher.CopyPath(dest), "", dest, "BattleTech: Unofficial Community Update (UCU) launcher");
+            return Launcher.PlaceCopy(dest) ?? Launcher.Shortcut(Path.Combine(folder, Launcher.ShortcutName + ".lnk"), Launcher.CopyPath(dest), "", dest, Texts.SharedBattletechUnofficialCommunityUpdate);
         }
 
         /// <summary>After the first install only (Launcher.FirstInstall): offers a desktop shortcut.</summary>

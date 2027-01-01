@@ -8,7 +8,7 @@ function Check([string]$what, [bool]$ok) { if ($ok) { Say "ok   $what" } else { 
 trap { Say "FAIL stopped: $($_.Exception.Message) at $($_.InvocationInfo.ScriptLineNumber)"; if ($script:wp) { Stop-Process -Id $script:wp -Force -ErrorAction SilentlyContinue }; exit 2 }
 . (Join-Path $PSScriptRoot 'win.ps1')
 New-Item -ItemType Directory -Force "$Root\shots" | Out-Null
-$steam = "$Root\game\steam"; $dest = "$Root\game\BATTLETECH-UCU-U7"; $lnk = "$Root\desktop\BattleTech UCU.lnk"; $ini = "$Root\profile\BattleTechUCU-U7\launcher.ini"
+$steam = "$Root\game\steam"; $dest = "$Root\game\BATTLETECH-UCU"; $lnk = "$Root\desktop\BattleTech UCU.lnk"; $ini = "$Root\profile\BattleTechUCU-U7\launcher.ini"
 function Kids($w) { [Win]::Children($w) | Where-Object { [Win]::Visible($_) } }
 function Texts($w) { (Kids $w | ForEach-Object { [Win]::Text($_) }) -join "`n" }
 function Button([string]$like, $w = $top) { Kids $w | Where-Object { [Win]::Class($_) -like '*BUTTON*' -and [Win]::Text($_) -like $like } | Select-Object -First 1 }

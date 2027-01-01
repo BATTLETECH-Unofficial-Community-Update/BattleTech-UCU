@@ -101,12 +101,12 @@ namespace ReleaseGate
             string self = Self, app = BundlePath(dest);
             try
             {
-                if (string.IsNullOrEmpty(self) || !File.Exists(self)) return "The launcher couldn't be placed: this tool's own file wasn't found.";
+                if (string.IsNullOrEmpty(self) || !File.Exists(self)) return Texts.LauncherTheLauncherCouldntBePlaced;
                 if (Path.GetFileName(self) != Exe) return null;   // run as "dotnet ucu.dll" (the Linux tests): there is no tool file to copy
                 string macos = Path.Combine(app, "Contents", "MacOS"), exe = Path.Combine(macos, Exe), plist = Path.Combine(app, "Contents", "Info.plist");
-                if (new FileInfo(app).LinkTarget != null) return "The launcher couldn't be placed: " + app + " is a link.";
+                if (new FileInfo(app).LinkTarget != null) return Texts.LauncherTheLauncherCouldntBePlacedIs(app: app);
                 if (Sealed(app) && File.Exists(exe) && SameFile(self, exe)) return null;
-                string source = Sealed(OwnApp) ? OwnApp : null, why = "the newest release doesn't hold this build";
+                string source = Sealed(OwnApp) ? OwnApp : null, why = Texts.LauncherTheNewestReleaseDoesnt;
                 if (source == null && OperatingSystem.IsMacOS())
                 {
                     try
@@ -122,8 +122,8 @@ namespace ReleaseGate
                     catch (Exception e) when (e is IOException || e is System.ComponentModel.Win32Exception) { why = e.Message; }
                 }
                 if (source != null) { PlaceApp(source, app); return null; }
-                if (Sealed(app)) { Console.Error.WriteLine("The launcher in the install was kept: this tool's own notarized app couldn't be had (" + why + ")."); return null; }
-                if (OperatingSystem.IsMacOS()) Console.Error.WriteLine("The launcher was written without Apple's notarization (" + why + "). If macOS calls it damaged, run install or update from BattleTech UCU Setup.");
+                if (Sealed(app)) { Console.Error.WriteLine(Texts.LauncherTheLauncherInThe(reason: why)); return null; }
+                if (OperatingSystem.IsMacOS()) Console.Error.WriteLine(Texts.LauncherTheLauncherWasWritten(reason: why));
                 Directory.CreateDirectory(macos);
                 string resources = Path.Combine(app, "Contents", "Resources");
                 Directory.CreateDirectory(resources);
@@ -136,7 +136,7 @@ namespace ReleaseGate
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
             {
-                return "The launcher couldn't be placed in the install: " + e.Message;
+                return Texts.LauncherTheLauncherCouldntBeCopied(reason: e.Message);
             }
         }
 
@@ -220,7 +220,7 @@ namespace ReleaseGate
                 Directory.CreateDirectory(Path.GetDirectoryName(checkedFile));
                 File.WriteAllText(checkedFile, mark);
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Console.Error.WriteLine("The launcher will download this release's app again: " + e.Message); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Console.Error.WriteLine(Texts.LauncherTheLauncherWillDownload(reason: e.Message)); }
         }
 
         /// <summary>Starts this tool again as the launcher (after it replaced itself). A 2.x management run keeps --line 2.</summary>
@@ -376,7 +376,7 @@ namespace ReleaseGate
                 MacPlatform.SetMode(file, true);
                 return null;
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return "The shortcut couldn't be made: " + e.Message; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return Texts.LauncherTheShortcutCouldntBe(reason: e.Message); }
 #endif
             string target = BundlePath(dest);
             if (!Directory.Exists(target))
@@ -390,22 +390,22 @@ namespace ReleaseGate
                 Directory.CreateDirectory(folder);
                 var fi = new FileInfo(link);
                 if (fi.LinkTarget != null) File.Delete(link);
-                else if (fi.Exists || Directory.Exists(link)) return link + " already exists and isn't a link; it was kept.";
+                else if (fi.Exists || Directory.Exists(link)) return Texts.LauncherAlreadyExistsAndIsnt(link: link);
                 File.CreateSymbolicLink(link, target);
                 return null;
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { return "The shortcut couldn't be made: " + e.Message; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { return Texts.LauncherTheShortcutCouldntBe(reason: e.Message); }
         }
 
         // ---- folders ----
 
         public static string ModsFolder(string dest) { return dest == null ? null : OfficialMods.ModsDir(dest); }
 
-        /// <summary>Beside the player's BATTLETECH: BATTLETECH-UCU-U7 for the launcher's UCU 3.x; LegacyDest is where an older 2.x install sits.</summary>
+        /// <summary>Beside the player's BATTLETECH: UCU 3.x's folder (Lines.DefaultFolder); LegacyDest is where an older 2.x install sits.</summary>
         public static string DefaultDest(string retail)
         {
             string parent = Path.GetDirectoryName(retail.TrimEnd('/')) ?? retail;
-            return Path.Combine(parent, "BATTLETECH-UCU-U7");
+            return Lines.DefaultFolder(parent);
         }
 
         public static string LegacyDest(string retail)

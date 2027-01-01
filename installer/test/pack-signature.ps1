@@ -11,7 +11,7 @@ function Check([string]$what, [bool]$ok) { if ($ok) { "ok   $what" } else { "FAI
 function Put([string]$path, [string]$text) { New-Item -ItemType Directory -Force ([IO.Path]::GetDirectoryName($path)) | Out-Null; [IO.File]::WriteAllText($path, $text) }
 
 New-Item -ItemType Directory -Force "$Root\src", "$Root\mod-link" | Out-Null
-Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"; Copy-Item "$link\link-mods.ps1", "$link\link-mods.sh" "$Root\mod-link\"
+Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\localization" "$Root\src\localization" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"; Copy-Item "$link\link-mods.ps1", "$link\link-mods.sh" "$Root\mod-link\"
 $built = & powershell -NoProfile -ExecutionPolicy Bypass -File "$Root\src\build.ps1"
 if ($LASTEXITCODE -ne 0) { $built; throw 'build failed' }
 $asm = [Reflection.Assembly]::LoadFile("$Root\src\bin\BattleTechUCUSetup.exe")

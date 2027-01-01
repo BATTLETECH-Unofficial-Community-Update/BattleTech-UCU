@@ -15,20 +15,20 @@ namespace ReleaseGate
     sealed partial class SetupForm
     {
         const int Wide = 250;       // buttons whose text is longer than the standard one holds
-        readonly RadioButton _preserve = new RadioButton { Name = "Preserve", Text = "Preserve my original BATTLETECH, and install UCU in its own folder", AutoSize = true, Checked = true, Margin = new Padding(3, 2, 3, 2) };
-        readonly RadioButton _replace = new RadioButton { Name = "Replace", Text = "Replace my original BATTLETECH with UCU", AutoSize = true, Margin = new Padding(3, 2, 3, 2) };
+        readonly RadioButton _preserve = new RadioButton { Name = "Preserve", Text = Texts.ReplacePreserveMyOriginalBattletech, AutoSize = true, Checked = true, Margin = new Padding(3, 2, 3, 2) };
+        readonly RadioButton _replace = new RadioButton { Name = "Replace", Text = Texts.ReplaceReplaceMyOriginalBattletech, AutoSize = true, Margin = new Padding(3, 2, 3, 2) };
         readonly Label _replaceNote = Note("ReplaceNote");
         readonly TableLayoutPanel _choice = Slot("InstallChoice"), _destRow = Slot("DestRow");
         // Home: a mod pack update that waits, or an original the store has put back.
         readonly Label _homeReplaced = Note("HomeReplaced");
-        readonly Button _homeFinish = new UcuButton { Name = "FinishPackUpdate", Text = "Finish the mod pack update", Width = Wide };
-        readonly Button _homeAgain = new UcuButton { Name = "ReplaceAgain", Text = "Replace it again..." };
-        readonly Button _homeBack = new UcuButton { Name = "HomeGoBack", Text = "Go back to the original...", Width = Wide };
+        readonly Button _homeFinish = new UcuButton { Name = "FinishPackUpdate", Text = Texts.ReplaceFinishTheModPack, Width = Wide };
+        readonly Button _homeAgain = new UcuButton { Name = "ReplaceAgain", Text = Texts.ReplaceReplaceItAgain };
+        readonly Button _homeBack = new UcuButton { Name = "HomeGoBack", Text = Texts.SharedGoBackToThe, Width = Wide };
         Control _homeReplacedRow;
         readonly Button _packPrepare = new UcuButton { Name = "PreparePackUpdate", Width = Wide };
         readonly Label _packPrepareNote = Note("PreparePackNote");
-        readonly Button _toolsReplace = new UcuButton { Name = "ToolsReplace", Text = "Replace my original BATTLETECH...", Width = Wide };
-        readonly Button _toolsBack = new UcuButton { Name = "ToolsGoBack", Text = "Go back to the original...", Width = Wide };
+        readonly Button _toolsReplace = new UcuButton { Name = "ToolsReplace", Text = Texts.SharedReplaceMyOriginalBattletech, Width = Wide };
+        readonly Button _toolsBack = new UcuButton { Name = "ToolsGoBack", Text = Texts.SharedGoBackToThe, Width = Wide };
         readonly Label _toolsOriginalNote = Note("ToolsOriginalNote");
         bool _convert;          // Tools asked to move this install into the original's folder, once it is known to be up to date
         bool _countsFiles;      // the progress under way counts files, not bytes
@@ -47,7 +47,7 @@ namespace ReleaseGate
             Span(page, _choice);
             _destRow.ColumnCount = 2;
             _destRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            AddRow(_destRow, "UCU folder", _dest, _browseDest, _destNote);
+            AddRow(_destRow, Texts.SharedUcuFolder, _dest, _browseDest, _destNote);
             Span(page, _destRow);
             _replace.CheckedChanged += (s, e) => { ShowChoice(); ShowDest(); };
             ShowChoice();
@@ -61,24 +61,21 @@ namespace ReleaseGate
             _choice.Visible = offered;
             bool replace = _replace.Checked;
             foreach (Control c in _destRow.Controls) if (c != _destNote) c.Visible = !replace;
-            Show(_replaceNote, replace ? "UCU goes into " + _check.Folder + ", and the original game's files there are removed once UCU is complete. In the end this uses about " + Amount(ReplaceInstall.Saves(_check))
-                + " less than keeping both. Your saves and mods stay. Playing the original again means letting the store download it again." : "", SystemColors.ControlText);
+            Show(_replaceNote, replace ? Texts.ReplaceUcuGoesIntoAnd(folder: _check.Folder, size: Amount(ReplaceInstall.Saves(_check))) : "", SystemColors.ControlText);
         }
 
         /// <summary>The confirmation for a new replacement. Its default is Cancel.</summary>
         bool ConfirmReplace(string retail, string more)
         {
-            return MessageBox.Show(this, "Replace the original BATTLETECH in " + retail + "?\n\n" + more + "UCU is built and checked first; then the original game's files are removed. This can't be undone here: to play the original again, "
-                + "the store has to download it again.\n\nYour saves, mods and other files are kept. Mods from the original go to \"" + ReplaceInstall.PackFolder + "\" in that folder, and UCU can link them.\n\n"
-                + "Don't use the store's own file check afterwards: it puts the original's files back over UCU.", Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK;
+            return MessageBox.Show(this, Texts.ReplaceReplaceTheOriginalBattletech(originalFolder: retail, moveNote: more, packFolder: ReplaceInstall.PackFolder), Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK;
         }
 
         // Runs on the install's thread, after UCU is complete in the staging folder.
         InstallResult TakePlace(RetailCheck check, InstallProgress progress, CancellationToken token, ref string message)
         {
-            _phase = "Backing up saves";
+            _phase = Texts.SharedBackingUpSaves;
             string saves = SaveBackup.Run(), said;
-            _phase = "Replacing the original";
+            _phase = Texts.ReplaceReplacingTheOriginal;
             _countsFiles = true;
             bool done = ReplaceInstall.Run(check, progress, token, out said);
             message = said + (done && saves != null ? " " + saves : "");
@@ -134,7 +131,7 @@ namespace ReleaseGate
                 SetLauncherInputs(true);
                 _installed = true;      // step 3 offers Done, not Back
                 Show(_status, ok ? "" : text, Bad);
-                if (!ok) Show(_workNote, "It didn't finish. The message below says why.", Bad);
+                if (!ok) Show(_workNote, Texts.ReplaceItDidntFinishThe, Bad);
                 ShowFooter();
                 done(ok, text);
             }, TaskScheduler.FromCurrentSynchronizationContext());
@@ -149,9 +146,9 @@ namespace ReleaseGate
         {
             if (_installing || Linking || string.IsNullOrEmpty(folder) || folder == _finishAsked || !Stopped(folder)) return false;
             _finishAsked = folder;
-            if (MessageBox.Show(this, "Replacing the original BATTLETECH in " + folder + " stopped partway, so neither game can run from there.\n\nFinish it now?", Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return true;
+            if (MessageBox.Show(this, Texts.ReplaceReplacingTheOriginalBattletech(folder: folder), Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return true;
             string was = ReplacedFolder.Read(folder).From;
-            Work("Replacing the original BATTLETECH", "In " + folder + ".", "Replacing the original", (p, stop) =>
+            Work(Texts.ReplaceReplacingTheOriginalBattletech2, Texts.ReplaceIn(folder: folder), Texts.ReplaceReplacingTheOriginal, (p, stop) =>
             {
                 string message;
                 bool ok = ReplaceInstall.Finish(folder, p, out message);
@@ -161,7 +158,7 @@ namespace ReleaseGate
             {
                 if (!ok) { _finishAsked = null; return; }
                 FollowReplaced(folder, was);
-                Moved(was, folder, "UCU replaced your original BATTLETECH.");
+                Moved(was, folder, Texts.ReplaceUcuReplacedYourOriginal);
             });
             return true;
         }
@@ -171,7 +168,7 @@ namespace ReleaseGate
         {
             string own = Path.GetDirectoryName(Application.ExecutablePath);
             if (was == null || !string.Equals(own, was.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) { FinishToHome(headline); return; }
-            MessageBox.Show(this, headline + "\n\nUCU is now in " + retail + ". This launcher closes, and the one there opens.", Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Texts.ReplaceUcuIsNowIn(headline: headline, originalFolder: retail), Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
             LeaveFor(was, Launcher.CopyPath(retail));
         }
 
@@ -180,7 +177,7 @@ namespace ReleaseGate
             try { Uninstaller.FinishAfterExit(new Uninstaller.Plan { Dest = folder }, open); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception)
             {
-                MessageBox.Show(this, "The launcher couldn't remove itself: " + e.Message + "\n\nDelete the launcher in " + folder + " by hand.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Texts.SharedTheLauncherCouldntRemove(reason: e.Message, folder: folder), Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             Close();
         }
@@ -189,9 +186,9 @@ namespace ReleaseGate
 
         void StartConvert()
         {
-            if (Launcher.GameRunning(CurrentInstall())) { Show(_toolsStatus, "The game is running. Close it first.", Bad); return; }
+            if (Launcher.GameRunning(CurrentInstall())) { Show(_toolsStatus, Texts.SharedTheGameIsRunning, Bad); return; }
             if (_retail.Text.Trim().Length == 0 && Directory.Exists(_settings.RetailFolder)) _retail.Text = _settings.RetailFolder;
-            if (_retail.Text.Trim().Length == 0) { Show(_toolsStatus, "Your original BATTLETECH wasn't found. Choose Install again... and name its folder there first.", Bad); return; }
+            if (_retail.Text.Trim().Length == 0) { Show(_toolsStatus, Texts.ReplaceYourOriginalBattletechWasnt, Bad); return; }
             StartUpdate(false);         // reads the release, checks BATTLETECH and brings UCU up to date; then AskConvert
             _convert = true;
         }
@@ -202,14 +199,14 @@ namespace ReleaseGate
             _convert = false;
             string dest = CurrentInstall();
             RetailCheck check = _check;
-            string problem = check == null || check.Problem != null ? "BATTLETECH couldn't be checked." : ReplaceInstall.ConvertRefusal(check, dest);
-            if (problem != null || !ConfirmReplace(check.Folder, "UCU moves there from " + dest + ", with your settings and mods, and that folder goes. This frees about " + Amount(ReplaceInstall.Saves(check)) + ".\n\n"))
+            string problem = check == null || check.Problem != null ? Texts.ReplaceBattletechCouldntBeChecked : ReplaceInstall.ConvertRefusal(check, dest);
+            if (problem != null || !ConfirmReplace(check.Folder, Texts.ReplaceUcuMovesThereFrom(installFolder: dest, size: Amount(ReplaceInstall.Saves(check)))))
             {
                 ShowLauncher(_toolsTab);
-                Show(_toolsStatus, problem ?? "Nothing was changed.", problem == null ? SystemColors.ControlText : Bad);
+                Show(_toolsStatus, problem ?? Texts.ReplaceNothingWasChanged, problem == null ? SystemColors.ControlText : Bad);
                 return;
             }
-            Work("Replacing the original BATTLETECH", "UCU moves to " + check.Folder + ". It is checked first; Cancel works until the move starts.", "Moving UCU", (p, stop) =>
+            Work(Texts.ReplaceReplacingTheOriginalBattletech2, Texts.ReplaceUcuMovesToIt(folder: check.Folder), Texts.ReplaceMovingUcu, (p, stop) =>
             {
                 string message;
                 SaveBackup.Run();
@@ -218,7 +215,7 @@ namespace ReleaseGate
             {
                 if (!ok) { if (Stopped(check.Folder)) OfferFinish(check.Folder); return; }
                 FollowReplaced(check.Folder, dest);
-                Moved(dest, check.Folder, "UCU replaced your original BATTLETECH.");
+                Moved(dest, check.Folder, Texts.ReplaceUcuReplacedYourOriginal);
             });
         }
 
@@ -245,26 +242,26 @@ namespace ReleaseGate
         void ShowReplaced(string dest)
         {
             bool replaced = ReplacedFolder.Is(dest), waits = ReplaceInstall.UpdatingPack(dest), restored = replaced && ReplacedFolder.StoreRestored(dest), pack = replaced && !restored && ReplaceInstall.CanUpdatePack(dest);
-            Show(_homeReplaced, waits ? "Ready for a mod pack update: the original's BattleTech.exe and mods are in place. Run the pack's own installer on this folder, then come back and finish."
-                : restored ? "The store has put the original BATTLETECH's files back over UCU, as its file check does. UCU can't run like this." : "", restored ? Bad : SystemColors.ControlText);
+            Show(_homeReplaced, waits ? Texts.ReplaceReadyForAMod(program: ReplacedFolder.Exe)
+                : restored ? Texts.ReplaceTheStoreHasPut : "", restored ? Bad : SystemColors.ControlText);
             _homeReplacedRow.Visible = waits || restored;
             _homeFinish.Visible = waits;
             _homeAgain.Visible = _homeBack.Visible = restored;
             if (waits || restored) _play.Enabled = false;
             _packPrepare.Visible = pack;
-            _packPrepare.Text = waits ? "Finish the mod pack update" : "Prepare for a mod pack update";
-            Show(_packPrepareNote, !pack ? "" : waits ? "Run the pack's own installer now, then finish here." : "For a pack such as BTA whose own installer looks for the original game: puts the original's BattleTech.exe and mods in place until you finish.", SystemColors.ControlText);
+            _packPrepare.Text = waits ? Texts.ReplaceFinishTheModPack : Texts.ReplacePrepareForAMod;
+            Show(_packPrepareNote, !pack ? "" : waits ? Texts.ReplaceRunThePacksOwn : Texts.ReplaceForAPackSuch(program: ReplacedFolder.Exe), SystemColors.ControlText);
             bool offered = Launcher.IsInstall(dest) && !replaced && Gate.U7 && (Installer.Remote == null && Installer.HasPackage || _latest != null && _latest.CanReplace);
             _toolsReplace.Visible = offered;
             _toolsBack.Visible = replaced;
-            Show(_toolsOriginalNote, replaced ? "Removes UCU from the original's folder. The store then downloads the original again; your saves and mods stay."
-                : offered ? "Moves UCU into BATTLETECH's own folder and removes the original game to save disk space. It asks first."
-                : "UCU can take the original game's place to save disk space, once a release that supports it is out.", SystemColors.ControlText);
+            Show(_toolsOriginalNote, replaced ? Texts.ReplaceRemovesUcuFromThe
+                : offered ? Texts.ReplaceMovesUcuIntoBattletechs
+                : Texts.ReplaceUcuCanTakeThe, SystemColors.ControlText);
         }
 
         void BuildToolsOriginal(TableLayoutPanel t)
         {
-            Span(t, Heading("Original BATTLETECH"));
+            Span(t, Heading(Texts.ReplaceOriginalBattletech));
             Span(t, Row(_toolsReplace, _toolsBack));
             Span(t, _toolsOriginalNote);
             _toolsReplace.Click += (s, e) => StartConvert();
@@ -275,11 +272,11 @@ namespace ReleaseGate
         void SwapPack(bool prepare)
         {
             string dest = CurrentInstall();
-            string problem = Linking || _installing ? "Wait for what is running to finish." : prepare ? ReplaceInstall.PreparePackUpdate(dest) : ReplaceInstall.FinishPackUpdate(dest);
+            string problem = Linking || _installing ? Texts.SharedWaitForTheRunning : prepare ? ReplaceInstall.PreparePackUpdate(dest) : ReplaceInstall.FinishPackUpdate(dest);
             RefreshMods();
             RefreshHome();
             _tabs.SelectedTab = _homeTab;
-            Show(_homeStatus, problem ?? (prepare ? "" : "UCU is back in place."), problem == null ? Good : Bad);
+            Show(_homeStatus, problem ?? (prepare ? "" : Texts.ReplaceUcuIsBackIn), problem == null ? Good : Bad);
             // The pack's installer may have changed other files of UCU's: the check offers a repair.
             if (problem == null && !prepare) StartVerify();
         }
@@ -289,14 +286,14 @@ namespace ReleaseGate
             string dest = CurrentInstall(), refusal = Uninstaller.Refusal(dest);
             if (refusal != null || Linking || _installing)
             {
-                Show(_tabs.SelectedTab == _toolsTab ? _toolsStatus : _homeStatus, refusal ?? "Wait for what is running to finish.", Bad);
+                Show(_tabs.SelectedTab == _toolsTab ? _toolsStatus : _homeStatus, refusal ?? Texts.SharedWaitForTheRunning, Bad);
                 return;
             }
             bool steam = ReplacedFolder.Read(dest).Store == Gate.Steam;
             Uninstaller.Plan plan = Uninstaller.Read(dest);
-            string next = steam ? "\n\nSteam opens afterwards and downloads what is missing." : "\n\nAfterwards, use Manage installation > Verify / Repair in GOG Galaxy, or run GOG's installer again.";
+            string next = steam ? Texts.ReplaceSteamOpensAfterwardsAnd : Texts.ReplaceAfterwardsUseManageInstallation;
             if (MessageBox.Show(this, Uninstaller.Describe(plan) + next, Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
-            Work("Going back to the original BATTLETECH", "Removing UCU from " + dest + ".", "Removing", (p, stop) =>
+            Work(Texts.ReplaceGoingBackToThe, Texts.ReplaceRemovingUcuFrom(installFolder: dest), Texts.ReplaceRemoving, (p, stop) =>
             {
                 string message;
                 return Tuple.Create(Uninstaller.Run(plan, p, out message), message);

@@ -51,7 +51,7 @@ namespace ReleaseGate
             if (_packOffer == null) return;
             if (Linking || Launcher.GameRunning(CurrentInstall()))
             {
-                Show(_homeStatus, Linking ? "Wait for the mod pack to finish, then try again." : "Close the game first, then try again.", Bad);
+                Show(_homeStatus, Linking ? Texts.SharedWaitForTheRunning : Texts.SharedTheGameIsRunning, Bad);
                 return;
             }
             try
@@ -59,7 +59,7 @@ namespace ReleaseGate
                 using (Process.Start(new ProcessStartInfo(_packOffer.Exe, "--update") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(_packOffer.Exe) })) { }
                 ShowPackOffer(null);
             }
-            catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException) { Show(_homeStatus, "The mod pack's updater couldn't start: " + e.Message, Bad); }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException) { Show(_homeStatus, Texts.ModPacksTheModPacksUpdater(reason: e.Message), Bad); }
         }
     }
 }

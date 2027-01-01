@@ -51,7 +51,7 @@ function Play([bool]$notice, [string]$shot = '', [string]$agree = '') {
     Remove-Item $started -ErrorAction SilentlyContinue
     [Win]::Click((Button 'Play'))
     if ($agree) {
-        if (-not (WaitFor { $script:ask = Window 'Link this mod pack?'; $script:ask } 15)) { throw 'no question about the added pack' }
+        if (-not (WaitFor { $script:ask = Window 'Link this modpack?'; $script:ask } 15)) { throw 'no question about the added pack' }
         $script:asked = Texts $ask; Shot "added-pack-$agree" $ask
         [Win]::Click((Button "*$agree" $ask))
         if ($agree -eq 'No') { return (WaitFor { Test-Path $started } 4) }
@@ -71,7 +71,7 @@ $script:wp = [Win]::Start("$Install\BattleTech UCU Launcher.exe", '--no-detect',
 if (-not (WaitFor { $script:top = Main; $script:top } 40)) { throw 'no window' }
 if (-not (WaitFor { (Choice) -and [Combo]::Count((Choice)) -gt 0 } 20)) { throw 'no choice beside Play' }
 Start-Sleep 1
-Check "fresh: the only choice is no pack ($([Combo]::Item((Choice), 0)))" ([Combo]::Count((Choice)) -eq 1 -and [Combo]::Item((Choice), 0) -eq 'No external mod pack')
+Check "fresh: the only choice is no pack ($([Combo]::Item((Choice), 0)))" ([Combo]::Count((Choice)) -eq 1 -and [Combo]::Item((Choice), 0) -eq 'No external modpack')
 Check 'fresh: Play starts the game at once' ((Play $false) -and -not (Linked))
 
 Shot 'home-first'
@@ -81,11 +81,11 @@ Check 'mods tab: the whole form that adds a pack shows without scrolling, and th
 $about = Kids | Where-Object { [Win]::Text($_) -like 'Modpacks disable*' }
 Check 'mods tab: the in-mission saves text wraps and shows too' ((Box $about).Height -gt 40 -and (Box $about).Bottom -lt (Box $top).Bottom)
 $box = Kids | Where-Object { [Win]::Class($_) -like '*EDIT*' } | Select-Object -First 1
-Check 'picker: names the original game' ((Texts) -match 'Mods folder in your original BATTLETECH installation')
+Check 'picker: names the original game' ((Texts) -match 'Mods folder in your retail install')
 [Win]::SetText($box, "$Install\Mods"); Start-Sleep -Milliseconds 400
 Check 'picker: cannot add UCU itself' ((Texts) -match "UCU's own Mods folder" -and -not [Combo]::IsWindowEnabled((Button 'Add pack')))
 [Win]::SetText($box, $Alpha); Start-Sleep -Milliseconds 500
-Check 'add: the form says what it found' ((Texts) -match 'Mod pack found')
+Check 'add: the form says what it found' ((Texts) -match 'Modpack found')
 [Win]::Click((Button 'Add pack'))
 if (-not (WaitFor { $script:ask = Window 'Check the mod folder'; $script:ask } 10)) { throw 'no source confirmation' }
 Shot 'unusual-source' $ask
@@ -130,7 +130,7 @@ Check 'installer: No links nothing and starts no game' (-not (Play $false '' 'No
 CheckNow; Check 'updater: a pack the player has not agreed to is not asked' (-not (Ran $Beta) -and -not (Button 'Update Beta*'))
 Check "installer: the question names the pack and its folder" ($asked -match 'Beta Pack' -and $asked.Contains($Beta))
 Check 'play: asks again, and after Yes switches to Beta and starts the game' ((Play $true '' 'Yes') -and (Linked).source -eq $Beta)
-Tab 1; Shot 'mods-tab-two-packs'; Tab 0
+Tab 1; Shot 'mods-tab-two-packs'; Check 'mods tab: the mod support box has its text' ([bool](Button 'Mod support: *')); Tab 0
 Shot 'home-beta-in-use'
 CheckNow; Check 'updater: an agreed pack is asked, and its line and button show' ((Ran $Beta) -eq '--check-update;' -and (Button 'Update Beta & Co') -and (Texts) -match 'Beta Pack 1\.5\.0 is available\.')
 Shot 'home-updater'

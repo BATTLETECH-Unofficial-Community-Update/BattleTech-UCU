@@ -14,7 +14,7 @@ function Put([string]$path, [string]$text) { New-Item -ItemType Directory -Force
 
 # The build under test, with its settings under -Root and no release to read (as mod-packs.ps1).
 New-Item -ItemType Directory -Force "$Root\src", "$Root\mod-link", "$Root\profile\BattleTechUCU-U7" | Out-Null
-Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"; Copy-Item "$link\link-mods.ps1", "$link\link-mods.sh" "$Root\mod-link\"
+Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\localization" "$Root\src\localization" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"; Copy-Item "$link\link-mods.ps1", "$link\link-mods.sh" "$Root\mod-link\"
 foreach ($s in 'Launcher.cs', 'Unlock.cs') {
     $f = "$Root\src\src\$s"; $t = [IO.File]::ReadAllText($f)
     $n = $t.Replace('Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)', "@`"$Root\profile`"")

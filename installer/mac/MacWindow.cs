@@ -43,7 +43,7 @@ namespace ReleaseGate
 
     sealed partial class MacWindow : Window
     {
-        public const string Title0 = "BattleTech: Unofficial Community Update (UCU) Launcher";
+        public const string Title0 = Texts.SharedBattletechUnofficialCommunityUpdate;
         static readonly IBrush Good = new SolidColorBrush(Color.FromRgb(30, 140, 70)), Bad = new SolidColorBrush(Color.FromRgb(200, 50, 50));
 
         /// <summary>Opens the window and returns when it closes. dest: the install to open on, or null.</summary>
@@ -58,27 +58,25 @@ namespace ReleaseGate
 
         // Home
         readonly TextBlock _homeInstall = Note(), _homeVersion = Note(), _homeMods = Note(), _homeSound = Note(), _homeLatest = Note(), _homeStatus = Note();
-        readonly Button _play = Primary("Play"), _homeUpdate = new Button { Content = "Check for updates" }, _homeNotes = new Button { Content = "Release notes" };
-        readonly Button _homeLauncher = new Button { Content = "Update launcher", IsVisible = false };
+        readonly Button _play = Primary(Texts.LauncherPlay), _homeUpdate = new Button { Content = Texts.LauncherCheckForUpdates }, _homeNotes = new Button { Content = Texts.SharedReleaseNotes };
+        readonly Button _homeLauncher = new Button { Content = Texts.LauncherUpdateLauncher, IsVisible = false };
         Control _playWith;      // the mod pack beside Play, 3.x only
 
         // Install / Update
+        readonly TextBox _retail = new TextBox { Watermark = Texts.LauncherFoundInYourSteam };
+        readonly TextBox _dest = new TextBox();
 #if UCU_LINUX
-        readonly TextBox _retail = new TextBox { Watermark = "Found in your Steam library, else in GOG Games" };
-        readonly TextBox _dest = new TextBox();
-        readonly CheckBox _mods = new CheckBox { Content = "Mod support: install UCU's ModTek and load mods from the install's Mods folder", IsChecked = true };
+        readonly CheckBox _mods = new CheckBox { Content = Texts.SharedModSupportInstallModtek, IsChecked = true };
 #else
-        readonly TextBox _retail = new TextBox { Watermark = "Found in your Steam library, else GOG's in Applications" };
-        readonly TextBox _dest = new TextBox();
-        readonly CheckBox _mods = new CheckBox { Content = "Mod support: load ModTek mods from BattleTech.app/Contents/Resources/Mods", IsChecked = true };
+        readonly CheckBox _mods = new CheckBox { Content = Texts.SharedModSupportLoadModtek, IsChecked = true };
 #endif
-        readonly Button _go = Primary("Install"), _cancel = new Button { Content = "Cancel", IsEnabled = false };
+        readonly Button _go = Primary(Texts.SharedInstall), _cancel = new Button { Content = Texts.SharedCancel, IsEnabled = false };
         readonly ProgressBar _bar = new ProgressBar { Minimum = 0, Maximum = 1000, Height = 8 };
         readonly TextBlock _status = Note();
         readonly TextBox _log = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 150, FontSize = 11 };
         // Official mods (SCOPE.md entry 16, ../src/OfficialMods.cs; Sam, 2026-12-03: "We need the Mac installer to include this as
         // well"): the window's choice goes to ucu as --official-mods, or to ucu official-mods for an existing install.
-        readonly Button _official = new Button { Content = "Official mods..." };
+        readonly Button _official = new Button { Content = Texts.SharedOfficialMods };
         readonly TextBlock _officialNote = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 460 };
         HashSet<string> _officialChosen;    // the dialog's last OK, or null: the install keeps its record
         List<OfficialMod> _officialIndex;
@@ -86,22 +84,22 @@ namespace ReleaseGate
         bool _officialAsked;
 
         // Mods
-        readonly CheckBox _modsOn = new CheckBox { Content = "Mod support: load ModTek mods from the install's Mods folder" };
+        readonly CheckBox _modsOn = new CheckBox { Content = Texts.SharedModSupportLoadModtek };
         readonly TextBlock _modsNote = Note();
         // Official mods for the installed copy: the install steps' chooser (ChooseOfficial), which applies an OK at once.
-        readonly Button _modsOfficial = new Button { Content = "Official mods..." };
+        readonly Button _modsOfficial = new Button { Content = Texts.SharedOfficialMods };
         readonly TextBlock _modsOfficialNote = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 460 };
         readonly TextBlock _modsOfficialState = Note();
-        readonly CheckBox _combatSaves = new CheckBox { Content = "EXPERIMENTAL: Enable in-mission saves" };
+        readonly CheckBox _combatSaves = new CheckBox { Content = Texts.LauncherExperimentalEnableInMission };
         readonly TextBlock _combatSavesAbout = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(28, 0, 0, 6), Text = ReleaseGate.Launcher.CombatSavesAbout };
         readonly TextBlock _combatSavesNote = Note();
 
         // Settings
-        readonly ComboBox _aiThinking = new ComboBox { ItemsSource = new[] { "30ms (default)", "20ms" }, Width = 260 };
-        readonly ComboBox _weightedHits = new ComboBox { ItemsSource = new[] { "Off (UCU default: hit chance matches what you see)", "On (Retail default: hit chance bends away from 50%)" }, Width = 380 };
+        readonly ComboBox _aiThinking = new ComboBox { ItemsSource = new[] { Texts.LauncherMsDefault, "20ms" }, Width = 260 };
+        readonly ComboBox _weightedHits = new ComboBox { ItemsSource = new[] { Texts.LauncherOffUcuDefaultHit, Texts.LauncherOnRetailDefaultHit }, Width = 380 };
         readonly TextBox _extraArgs = new TextBox();
-        readonly CheckBox _closeOnPlay = new CheckBox { Content = "Close the launcher when the game starts" };
-        readonly CheckBox _checkOnStart = new CheckBox { Content = "Check for a new release when the launcher opens" };
+        readonly CheckBox _closeOnPlay = new CheckBox { Content = Texts.LauncherCloseTheLauncherWhen };
+        readonly CheckBox _checkOnStart = new CheckBox { Content = Texts.LauncherCheckForANew };
         readonly TextBlock _settingsNote = Note();
 
         // Tools
@@ -128,11 +126,11 @@ namespace ReleaseGate
             MinWidth = 860;
             MinHeight = 480;
             try { using (Stream s = typeof(MacWindow).Assembly.GetManifestResourceStream("ucu.ico")) if (s != null) Icon = new WindowIcon(s); } catch (Exception) { }
-            _homeTab = Tab("Home", BuildHome());
-            _modsTab = Tab("Mods", BuildMods());
-            _modOptionsTab = new TabItem { Header = "Mod Options", Content = BuildModOptions() };
-            _settingsTab = Tab("Settings", BuildSettings());
-            _toolsTab = Tab("Tools", BuildTools());
+            _homeTab = Tab(Texts.LauncherHome, BuildHome());
+            _modsTab = Tab(Texts.SharedMods, BuildMods());
+            _modOptionsTab = new TabItem { Header = Texts.LauncherModOptions, Content = BuildModOptions() };
+            _settingsTab = Tab(Texts.LauncherSettings, BuildSettings());
+            _toolsTab = Tab(Texts.LauncherTools, BuildTools());
             foreach (TabItem t in new[] { _homeTab, _modsTab, _modOptionsTab, _settingsTab, _toolsTab }) _tabs.Items.Add(t);
             var views = new Panel();
             views.Children.Add(BuildSteps());
@@ -146,12 +144,12 @@ namespace ReleaseGate
                 if (_destCurrent) { ContinueCurrent(); return; }
                 if (Replacing(CurrentInstall()) && !await AskReplace(CurrentInstall())) return;
                 _maintaining = false;
-                _workTitle.Text = "Installing UCU";
-                Show(_workNote, "Into " + CurrentInstall() + ". Your copy of BATTLETECH isn't changed. Cancel stops it; running it again later picks up where it stopped.", Plain);
+                _workTitle.Text = Texts.SharedInstallingUcu;
+                Show(_workNote, Texts.InstallIntoYourCopyOf(installFolder: CurrentInstall()), Plain);
                 ShowStep(Step.Install);
                 Go();
             };
-            _cancel.Click += (s, e) => { if (_stop != null) { _stop.Cancel(); Show(_status, "Cancelling...", Plain); } };
+            _cancel.Click += (s, e) => { if (_stop != null) { _stop.Cancel(); Show(_status, Texts.LauncherCancelling, Plain); } };
             _tabs.SelectionChanged += (s, e) =>
             {
                 // SelectionChanged bubbles: the Mod Options list and its combo boxes (and the Settings combo boxes) raise it too, and
@@ -166,7 +164,7 @@ namespace ReleaseGate
             {
                 if (!_busy) return;
                 e.Cancel = true;
-                Show(_status, "Cancel the running step first, or wait for it to finish.", Bad);
+                Show(_status, Texts.LauncherCancelTheRunningStep, Bad);
                 ShowStep(Step.Install);
             };
 
@@ -283,7 +281,7 @@ namespace ReleaseGate
             return t.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ? t.Substring(0, t.Length - suffix.Length) : t;
         }
 
-        Task<bool> Ask(string text, string yes = "Yes", string no = "No")
+        Task<bool> Ask(string text, string yes = Texts.LauncherYes, string no = Texts.LauncherNo)
         {
             var w = new Window { Title = Title0, Width = 460, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var y = new Button { Content = yes, Classes = { "accent" } };
@@ -309,7 +307,7 @@ namespace ReleaseGate
             RetailConflictAction action = RetailConflictAction.Cancel;
             var w = new Window
             {
-                Title = $"Modified BATTLETECH file ({index} of {total})",
+                Title = Texts.SharedModifiedBattletechFileOf(index: index, total: total),
                 Width = 520,
                 SizeToContent = SizeToContent.Height,
                 CanResize = false,
@@ -317,19 +315,19 @@ namespace ReleaseGate
             };
             var allBox = new CheckBox
             {
-                Content = "Apply this choice to all remaining modified files",
+                Content = Texts.SharedApplyThisChoiceTo,
                 Margin = new Thickness(0, 4, 0, 12),
             };
-            var copyBtn = new Button { Content = "Copy modified file" };
-            var cancelBtn = new Button { Content = "Cancel installation", Classes = { "accent" }, IsDefault = true, IsCancel = true };
+            var copyBtn = new Button { Content = Texts.SharedCopyModifiedFile };
+            var cancelBtn = new Button { Content = Texts.SharedCancelInstallation, Classes = { "accent" }, IsDefault = true, IsCancel = true };
             copyBtn.Click += (s, e) => { action = RetailConflictAction.Copy; w.Close(); };
             cancelBtn.Click += (s, e) => { action = RetailConflictAction.Cancel; w.Close(); };
             var buttons = Row(copyBtn, cancelBtn);
             buttons.HorizontalAlignment = HorizontalAlignment.Right;
             w.Content = Page(
-                new TextBlock { Text = "This file differs from the original BATTLETECH version.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) },
+                new TextBlock { Text = Texts.SharedThisFileDiffersFrom, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) },
                 new TextBlock { Text = relativePath, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 0, 0, 8) },
-                new TextBlock { Text = "We recommend cancelling setup. Verify the original game files in Steam or repair them in GOG Galaxy, then run setup again. If you continue, UCU will copy the modified file. This is unsupported.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) },
+                new TextBlock { Text = Texts.SharedWeRecommendCancellingSetup, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) },
                 allBox,
                 buttons);
             await w.ShowDialog(this);
@@ -355,8 +353,8 @@ namespace ReleaseGate
             _homeLauncher.Click += (s, e) => UpdateLauncher();
             BuildPackOffer();
             _homeSound.IsVisible = false;   // Linux only, and only when the install would start silent
-            return Page(Heading("Your install"), _homeInstall, _homeVersion, _homeMods, _homeSound, Heading("Newest release"), _homeLatest,
-                _playWith = Row(new TextBlock { Text = "Play with", VerticalAlignment = VerticalAlignment.Center }, _playPack), _homePack, BuildHomeReplaced(), Row(_play, _homeUpdate, _homeNotes, _homeLauncher, _homePackUpdate), _homeStatus, _homeOther);
+            return Page(Heading(Texts.LauncherYourInstall), _homeInstall, _homeVersion, _homeMods, _homeSound, Heading(Texts.LauncherNewestRelease), _homeLatest,
+                _playWith = Row(new TextBlock { Text = Texts.LauncherPlayWith, VerticalAlignment = VerticalAlignment.Center }, _playPack), _homePack, BuildHomeReplaced(), Row(_play, _homeUpdate, _homeNotes, _homeLauncher, _homePackUpdate), _homeStatus, _homeOther);
         }
 
         string NotesPage()
@@ -377,7 +375,7 @@ namespace ReleaseGate
             if (!installed)
             {
                 if (Lines.IntelMac) Show(_homeInstall, Lines.NotHere(Lines.Three), Plain);
-                else Show(_homeInstall, Lines.Name(Lines.Current) + " isn't installed" + (dest != null && Lines.Fits(dest) ? " in " + dest : "") + " yet. Install sets it up.", Plain);
+                else Show(_homeInstall, Texts.LauncherIsntInstalledYetInstall(name: Lines.Name(Lines.Current), inFolder: dest != null && Lines.Fits(dest) ? Texts.LauncherIn(installFolder: dest) : ""), Plain);
                 Show(_homeVersion, "", Plain);
                 Show(_homeMods, "", Plain);
                 Show(_homeSound, "", Plain);
@@ -388,44 +386,39 @@ namespace ReleaseGate
             Show(_homeInstall, dest, Plain);
 #if UCU_LINUX
             Show(_homeSound, MacMods.Native(dest) && !_busy ? Installer.SoundProblem(dest) ?? "" : "", Bad);
-            if (!MacMods.Native(dest)) Show(_homeMods, "This is the Windows version. Start it with its own launcher, under Proton.", Plain);
+            if (!MacMods.Native(dest)) Show(_homeMods, Texts.LauncherThisIsTheWindows, Plain);
             else
 #endif
             {
                 ModPack chosen = Gate.U7 ? ModPacks.Selected(_settings) : null;
                 string warning = chosen == null ? null : ModPacks.Incomplete(chosen.Folder);
-                Show(_homeMods, "Mod support " + (Installer.ModsWanted(dest) ? "on" : "off") + (MacLauncher.PlaysModded(dest) ? ": Play starts the game with mods. " : ". ") + (Gate.U7 ? PackLine(dest) : "")
-                    + (warning == null ? "" : "\n" + warning), warning == null ? Plain : Bad);
+                Show(_homeMods, Texts.LauncherModSupport2(onOrOff: Installer.ModsWanted(dest) ? Texts.LauncherOn : Texts.LauncherOff, playNote: MacLauncher.PlaysModded(dest) ? Texts.LauncherPlayStartsTheGame : ". ", packState: Gate.U7 ? PackLine(dest) : "", playNote2: warning == null ? "" : "\n" + warning), warning == null ? Plain : Bad);
             }
-            Show(_homeVersion, "Installed version: reading...", Plain);
+            Show(_homeVersion, Texts.LauncherInstalledVersionReading, Plain);
             Task.Run(() => ReleaseGate.Launcher.InstalledVersion(dest)).ContinueWith(t =>
             {
                 if (id != _homeId) return;
-#if UCU_LINUX
-                if (t.Result == null) Show(_homeVersion, "Installed version: unknown (no build-label.txt beside BattleTech).", Bad);
-#else
-                if (t.Result == null) Show(_homeVersion, "Installed version: unknown (no build-label.txt beside BattleTech.app).", Bad);
-#endif
+                if (t.Result == null) Show(_homeVersion, Texts.LauncherInstalledVersionUnknown, Bad);
                 ShowLatest(t.Result);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
         void ShowLatest(string installed)
         {
-            if (installed != null) Show(_homeVersion, "Installed version: " + installed, Plain);
+            if (installed != null) Show(_homeVersion, Texts.SharedInstalledVersion(installed: installed), Plain);
             string latest = _latest != null ? MacTag(_latest.Version) : null;
             _homeNotes.IsEnabled = latest != null;
-            if (latest == null) { Show(_homeLatest, _latestProblem ?? "Not checked yet.", _latestProblem != null ? Bad : Plain); _homeUpdate.Content = installed == null && !ReleaseGate.Launcher.IsInstall(CurrentInstall()) ? "Install" : "Check for updates"; return; }
-            if (installed == null) { Show(_homeLatest, "Release " + latest + ".", Plain); if (!ReleaseGate.Launcher.IsInstall(CurrentInstall())) _homeUpdate.Content = "Install"; return; }
+            if (latest == null) { Show(_homeLatest, _latestProblem ?? Texts.LauncherNotCheckedYet, _latestProblem != null ? Bad : Plain); _homeUpdate.Content = installed == null && !ReleaseGate.Launcher.IsInstall(CurrentInstall()) ? Texts.SharedInstall : Texts.LauncherCheckForUpdates; return; }
+            if (installed == null) { Show(_homeLatest, Texts.LauncherRelease(latest: latest), Plain); if (!ReleaseGate.Launcher.IsInstall(CurrentInstall())) _homeUpdate.Content = Texts.SharedInstall; return; }
             if (ReleaseGate.Launcher.SameVersion(installed, latest))
             {
-                Show(_homeLatest, "Release " + latest + ": you're up to date.", Good);
-                _homeUpdate.Content = "Check for updates";
+                Show(_homeLatest, Texts.LauncherReleaseYoureUpTo(latest: latest), Good);
+                _homeUpdate.Content = Texts.LauncherCheckForUpdates;
             }
             else
             {
-                Show(_homeLatest, "Release " + latest + " is available. Update installs only the files that changed.", Bad);
-                _homeUpdate.Content = "Update";
+                Show(_homeLatest, Texts.LauncherReleaseIsAvailableUpdate(latest: latest), Bad);
+                _homeUpdate.Content = Texts.SharedUpdate;
             }
         }
 
@@ -435,11 +428,11 @@ namespace ReleaseGate
             if (MacLines.NotHere(Lines.Current) is string notHere) { _latestProblem = notHere; QueueHome(); return; }   // nothing is asked online
             _homeUpdate.IsEnabled = false;
             CheckPackUpdates();
-            Show(_homeLatest, "Looking for the newest release...", Plain);
+            Show(_homeLatest, Texts.SharedLookingForTheNewest, Plain);
             Task.Run(() => Remote.Peek(Remote.DefaultSource)).ContinueWith(t =>
             {
                 _homeUpdate.IsEnabled = !_busy;
-                if (t.IsFaulted) { _latest = null; _latestProblem = "Couldn't read the newest release: " + t.Exception.GetBaseException().Message; CheckOfficial(); }
+                if (t.IsFaulted) { _latest = null; _latestProblem = Texts.SharedCouldntReadTheNewest(reason: t.Exception.GetBaseException().Message); CheckOfficial(); }
                 else { _latest = t.Result; _latestProblem = null; CheckLauncher(); }
                 QueueHome();
                 RefreshInstallButtons();
@@ -451,12 +444,12 @@ namespace ReleaseGate
             if (_newLauncher != null || !MacLauncher.InInstalledLauncher) { AskUpdate(); return; }   // only an install's launcher replaces itself; ucu and the setup app are downloaded
             Task.Run(() => MacLauncher.Update(CancellationToken.None)).ContinueWith(async t =>
             {
-                if (t.IsFaulted) Console.Error.WriteLine("Launcher update check failed: " + t.Exception.GetBaseException().Message);
+                if (t.IsFaulted) Console.Error.WriteLine(Texts.LauncherLauncherUpdateCheckFailed(reason: t.Exception.GetBaseException().Message));
                 if (t.IsFaulted || t.Result == null || _newLauncher != null) { AskUpdate(); return; }
                 _newLauncher = t.Result;
                 _homeLauncher.IsVisible = true;
                 if (_busy) return;
-                if (await Ask("A new version of this launcher is available.\n\nUpdate it and restart the launcher now?")) UpdateLauncher();
+                if (await Ask(Texts.LauncherNewVersionOfThis)) UpdateLauncher();
                 else AskUpdate();
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
@@ -474,7 +467,7 @@ namespace ReleaseGate
                 string text = CanAsk() && _latest != null ? ReleaseGate.Launcher.TakeRelease(_settings, t.Result, MacTag(_latest.Version)) : null;
                 if (text == null) { CheckOfficial(); return; }
                 bool update = false;
-                Window w = StartQuestion("UCU update", text, "Update now", _homeUpdate, () => update = true);
+                Window w = StartQuestion(Texts.LauncherUcuUpdate, text, Texts.LauncherUpdateNow, _homeUpdate, () => update = true);
                 w.Closed += (s, e) => { if (update) StartUpdate(false); else CheckOfficial(); };
                 _homeUpdate.Click += (s, e) => w.Close();     // Home's own Update answers it
                 w.Show(this);
@@ -483,7 +476,7 @@ namespace ReleaseGate
 
         void UpdateLauncher()
         {
-            if (_busy) { Show(_homeStatus, "Wait for the running step to finish, then update the launcher.", Bad); return; }
+            if (_busy) { Show(_homeStatus, Texts.SharedWaitForTheRunning, Bad); return; }
             try
             {
                 _newLauncher();
@@ -492,7 +485,7 @@ namespace ReleaseGate
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception)
             {
                 _tabs.SelectedItem = _homeTab;
-                Show(_homeStatus, "The launcher couldn't be updated: " + e.Message + " You can download ucu again from " + ReleaseGate.Launcher.ReleasesPage + ".", Bad);
+                Show(_homeStatus, Texts.LauncherTheLauncherCouldntBe(reason: e.Message, releasesPage: ReleaseGate.Launcher.ReleasesPage), Bad);
                 return;
             }
             Close();
@@ -504,41 +497,41 @@ namespace ReleaseGate
             if (notHere != null) { Show(_homeStatus, notHere, Bad); return; }
             if (Lines.IntelMac && !ReleaseGate.Launcher.IsInstall(dest)) { Show(_homeStatus, Lines.NotHere(Lines.Three), Bad); return; }
             if (!ReleaseGate.Launcher.IsInstall(dest)) { ShowStepsFresh(); return; }
-            if (string.Equals(_homeUpdate.Content as string, "Check for updates", StringComparison.Ordinal) || _latest == null) { CheckLatest(); return; }
+            if (string.Equals(_homeUpdate.Content as string, Texts.LauncherCheckForUpdates, StringComparison.Ordinal) || _latest == null) { CheckLatest(); return; }
             StartUpdate(false);
         }
 
         async void Play()
         {
             string dest = CurrentInstall();
-            if (!ReleaseGate.Launcher.IsInstall(dest)) { Show(_homeStatus, "UCU isn't installed in that folder.", Bad); return; }
-            if (MacLauncher.GameRunning(dest)) { Show(_homeStatus, "BattleTech UCU is already running.", Bad); return; }
+            if (!ReleaseGate.Launcher.IsInstall(dest)) { Show(_homeStatus, Texts.LauncherUcuIsntInstalledIn, Bad); return; }
+            if (MacLauncher.GameRunning(dest)) { Show(_homeStatus, Texts.LauncherBattletechUcuIsAlready, Bad); return; }
             if (Installer.Unfinished(dest))
             {
-                bool repair = await Ask("The last install or update of this folder didn't finish, so it may mix files of two versions and graphics or saves may go wrong.\n\nRepair it now?", "Repair", "Start anyway");
+                bool repair = await Ask(Texts.LauncherTheLastInstallOrUpdate, Texts.LauncherRepair, Texts.LauncherStartAnyway);
                 if (repair) { StartUpdate(true); return; }
             }
 #if UCU_LINUX
-            if (!MacMods.Native(dest)) { Show(_homeStatus, "This is the Windows version. Start it with its own launcher, under Proton.", Bad); return; }
+            if (!MacMods.Native(dest)) { Show(_homeStatus, Texts.LauncherThisIsTheWindows, Bad); return; }
 #endif
             if (!await PreparePack(dest)) return;
             string modTek = MacMods.FinishModTek(dest);
-            if (modTek != null) { Show(_homeStatus, "The game wasn't started, because the last update of ModTek stopped halfway and couldn't be finished: " + modTek, Bad); return; }
+            if (modTek != null) { Show(_homeStatus, Texts.LauncherTheGameWasntStarted(modTek: modTek), Bad); return; }
 #if UCU_LINUX
             await PlayLinux(dest);
             return;
 #endif
             bool modded = MacLauncher.PlaysModded(dest);
             Process p;
-            try { p = MacLauncher.StartGame(dest, _settings) ?? throw new InvalidOperationException("no process was started."); }
+            try { p = MacLauncher.StartGame(dest, _settings) ?? throw new InvalidOperationException(Texts.LauncherNoProcessWasStarted); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException || e is UnauthorizedAccessException)
             {
-                Show(_homeStatus, "The game couldn't be started: " + e.Message, Bad);
+                Show(_homeStatus, Texts.LauncherTheGameCouldntBe(reason: e.Message), Bad);
                 return;
             }
             Remember(dest);
             _play.IsEnabled = false;
-            Show(_homeStatus, "Starting the game" + (modded ? " with mods" : "") + "...", Plain);
+            Show(_homeStatus, Texts.LauncherStartingTheGame2(withMods: modded ? Texts.LauncherWithMods : ""), Plain);
             // open returns once LaunchServices has the app; the mods launcher stops at once only on a fault (a ModTek too old for Apple silicon, no loader).
             string openError = "";
             bool early = await Task.Run(() =>
@@ -555,11 +548,11 @@ namespace ReleaseGate
             if (early)
             {
                 string why = modded ? MacLauncher.PlayLogTail() : openError;
-                Show(_homeStatus, "The game didn't start" + (why.Length > 0 ? ": " + why : ".") + (modded ? " (" + MacLauncher.PlayLog + ")" : ""), Bad);
+                Show(_homeStatus, Texts.LauncherTheGameDidntStart(reason: why.Length > 0 ? ": " + why : ".", log: modded ? " (" + MacLauncher.PlayLog + ")" : ""), Bad);
                 return;
             }
             if (_settings.CloseOnPlay) Close();
-            else Show(_homeStatus, "Game started" + (modded ? " with mods." : "."), Good);
+            else Show(_homeStatus, Texts.LauncherGameStarted2(withMods: modded ? Texts.LauncherWithMods : ""), Good);
         }
 
 #if UCU_LINUX
@@ -567,22 +560,22 @@ namespace ReleaseGate
         async Task PlayLinux(string dest)
         {
             string silent = Installer.SoundProblem(dest);
-            if (silent != null && !await Ask(silent, "Start without sound", "Cancel")) return;
+            if (silent != null && !await Ask(silent, Texts.LauncherStartWithoutSound, Texts.SharedCancel)) return;
             Process p;
-            try { p = MacLauncher.StartGame(dest, _settings) ?? throw new InvalidOperationException("no process was started."); }
+            try { p = MacLauncher.StartGame(dest, _settings) ?? throw new InvalidOperationException(Texts.LauncherNoProcessWasStarted); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException || e is InvalidOperationException || e is UnauthorizedAccessException)
             {
-                Show(_homeStatus, "The game couldn't be started: " + e.Message, Bad);
+                Show(_homeStatus, Texts.LauncherTheGameCouldntBe(reason: e.Message), Bad);
                 return;
             }
             Remember(dest);
             _play.IsEnabled = false;
-            Show(_homeStatus, "Starting the game...", Plain);
+            Show(_homeStatus, Texts.LauncherStartingTheGame2(withMods: ""), Plain);
             bool stopped = await Task.Run(() => { using (p) return p.WaitForExit(4000) && p.ExitCode != 0; });   // the shell execs the player: an early exit is a fault
             _play.IsEnabled = ReleaseGate.Launcher.IsInstall(CurrentInstall()) && !_busy;
-            if (stopped) { Show(_homeStatus, "The game didn't start: " + MacLauncher.PlayLogTail() + " (" + MacLauncher.PlayLog + ")", Bad); return; }
+            if (stopped) { Show(_homeStatus, Texts.LauncherTheGameDidntStart2(playLogTail: MacLauncher.PlayLogTail(), playLog: MacLauncher.PlayLog), Bad); return; }
             if (_settings.CloseOnPlay) Close();
-            else Show(_homeStatus, "Game started.", Good);
+            else Show(_homeStatus, Texts.LauncherGameStarted2(withMods: ""), Good);
         }
 #endif
 
@@ -604,15 +597,15 @@ namespace ReleaseGate
             if (dest != null && (refusal != null || offer))
             {
                 _destCurrent = false;
-                _go.Content = refusal != null ? "Install" : "Update to UCU 3.x";
+                _go.Content = refusal != null ? Texts.SharedInstall : Texts.SharedUpdateToUcu;
                 _go.IsEnabled = refusal == null && !_busy;
-                Show(_destNote, refusal ?? "UCU 2.x is here and will be replaced by UCU 3.x. Files both versions share aren't downloaded again.", refusal != null ? Bad : Plain);
+                Show(_destNote, refusal ?? Texts.InstallUcuIsHereAnd, refusal != null ? Bad : Plain);
                 return;
             }
-            _go.Content = _destCurrent ? "Continue" : record ? "Update" : "Install";
+            _go.Content = _destCurrent ? Texts.SharedContinue : record ? Texts.SharedUpdate : Texts.SharedInstall;
             _go.IsEnabled = dest != null && notHere == null && !_busy;
-            Show(_destNote, dest == null ? "Choose where to install." : notHere != null ? notHere : _destCurrent ? "UCU " + installed + " is here, the newest release: nothing to download."
-                : record ? "UCU " + (installed ?? "") + " is here; Update installs only the files that changed." : "A new install.", _destCurrent ? Good : notHere != null ? Bad : Plain);
+            Show(_destNote, dest == null ? Texts.LauncherChooseWhereToInstall : notHere != null ? notHere : _destCurrent ? Texts.LauncherUcuIsHereThe(installed: installed)
+                : record ? Texts.LauncherUcuIsHereUpdate(version: installed ?? "") : Texts.LauncherNewInstall, _destCurrent ? Good : notHere != null ? Bad : Plain);
         }
 
         // ---- Official mods ----
@@ -639,7 +632,7 @@ namespace ReleaseGate
             else if (_officialIndex != null) ids = OfficialMods.Preferred(_officialIndex, Installer.Remote != null ? Installer.Remote.Version : null, null, null, null);
             else
             {
-                _officialNote.Text = _modsOfficialNote.Text = "All official mods selected. Install or update UCU to apply this choice.";
+                _officialNote.Text = _modsOfficialNote.Text = Texts.SharedAllOfficialModsSelected;
                 return;
             }
             var names = ids.Select(id =>
@@ -648,8 +641,8 @@ namespace ReleaseGate
                 string[] r;
                 return m != null ? m.Name : recorded.TryGetValue(id, out r) ? r[3] : id;
             }).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
-            string text = names.Count == 0 ? "None chosen." : "Chosen: " + string.Join(", ", names) + ".";
-            if (_officialChosen != null || (pref.Known == null && recorded.Count == 0)) text += " Applied when you install or update.";
+            string text = names.Count == 0 ? Texts.SharedNoneChosen : "Chosen: " + string.Join(", ", names) + ".";
+            if (_officialChosen != null || (pref.Known == null && recorded.Count == 0)) text += Texts.SharedAppliedWhenYouInstall;
             _officialNote.Text = _modsOfficialNote.Text = text;
         }
 
@@ -679,7 +672,7 @@ namespace ReleaseGate
         {
             var w = new Window { Title = title, Width = 460, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var y = new Button { Content = yes, Classes = { "accent" }, IsDefault = true };
-            var later = new Button { Content = "Not now", IsCancel = true };
+            var later = new Button { Content = Texts.SharedNotNow, IsCancel = true };
             y[!Button.IsEnabledProperty] = follows[!Button.IsEnabledProperty];
             y.Click += (s, e) => { accepted(); w.Close(); };
             later.Click += (s, e) => w.Close();
@@ -704,7 +697,7 @@ namespace ReleaseGate
                 _officialAsked = true;
                 foreach (OfficialMod m in fresh) _officialNew.Add(m.Id);
                 bool review = false;
-                Window w = StartQuestion("New official mods", OfficialMods.NewText(fresh), "Review", _official, () => review = true);     // off while an install runs
+                Window w = StartQuestion(Texts.SharedNewOfficialMods, OfficialMods.NewText(fresh), Texts.SharedReview, _official, () => review = true);     // off while an install runs
                 w.Closed += async (s, e) =>
                 {
                     if (!review) return;
@@ -733,19 +726,19 @@ namespace ReleaseGate
             ShowOfficial();
             if (dest != null && Installer.HasRecord(dest) && !Installer.Unfinished(dest) && Lines.Fits(dest))
             {
-                Show(_modsOfficialState, "Applying...", Plain);
-                RunCommand("Applying official mods", new[] { "official-mods", OfficialArg(chosen), "--dest", dest, "--line", Lines.Current.ToString() });
+                Show(_modsOfficialState, Texts.SharedApplying, Plain);
+                RunCommand(Texts.LauncherApplyingOfficialMods, new[] { "official-mods", OfficialArg(chosen), "--dest", dest, "--line", Lines.Current.ToString() });
             }
         }
 
         /// <summary>One checkbox and one line per listed mod, all ticked unless the player's saved choice says otherwise; null when cancelled.</summary>
         async Task<HashSet<string>> OfficialDialog(ICollection<string> chosen, Dictionary<string, string[]> recorded, string ucu, Func<List<OfficialMod>, ICollection<string>> initial = null)
         {
-            var w = new Window { Title = "Official mods", Width = 520, Height = 420, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var w = new Window { Title = Texts.SharedOfficialMods2, Width = 520, Height = 420, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var list = new StackPanel { Spacing = 2, Margin = new Thickness(8) };
-            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 6), Text = "Reading the list of official mods..." };
-            var ok = new Button { Content = "OK", Classes = { "accent" }, IsEnabled = false };
-            var cancel = new Button { Content = "Cancel" };
+            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 6), Text = Texts.SharedReadingTheListOf };
+            var ok = new Button { Content = Texts.SharedOk, Classes = { "accent" }, IsEnabled = false };
+            var cancel = new Button { Content = Texts.SharedCancel };
             var boxes = new List<CheckBox>();
             ok.Click += (s, e) => w.Close(new HashSet<string>(boxes.Where(b => b.IsChecked == true).Select(b => (string)b.Tag), StringComparer.OrdinalIgnoreCase));
             cancel.Click += (s, e) => w.Close(null);
@@ -754,7 +747,7 @@ namespace ReleaseGate
             var scroll = new ScrollViewer { Content = list, Height = 250, BorderThickness = new Thickness(1), BorderBrush = Brushes.Gray };
             var root = new DockPanel { Margin = new Thickness(16, 12, 16, 12) };
             var intro = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10),
-                Text = "UCU checks these optional community mods with each release. All are selected by default. Clear a checkbox to leave a mod out or remove it. UCU remembers your choices." };
+                Text = Texts.SharedUcuChecksTheseOptional };
             DockPanel.SetDock(intro, Dock.Top);
             DockPanel.SetDock(buttons, Dock.Bottom);
             DockPanel.SetDock(status, Dock.Bottom);
@@ -766,7 +759,7 @@ namespace ReleaseGate
             var want = new HashSet<string>(chosen, StringComparer.OrdinalIgnoreCase);
             Action<string, string, string, bool, bool> add = (id, title, description, enabled, isNew) =>
             {
-                var box = new CheckBox { Tag = id, IsChecked = want.Contains(id), IsEnabled = enabled, Content = new TextBlock { Text = isNew ? "NEW: " + title : title, FontWeight = FontWeight.Bold } };
+                var box = new CheckBox { Tag = id, IsChecked = want.Contains(id), IsEnabled = enabled, Content = new TextBlock { Text = isNew ? Texts.SharedNew(title: title) : title, FontWeight = FontWeight.Bold } };
                 if (isNew) ((TextBlock)box.Content).Foreground = Good;
                 boxes.Add(box);
                 list.Children.Add(box);
@@ -781,7 +774,7 @@ namespace ReleaseGate
                 }
                 catch (Exception x) when (x is IOException || x is System.Net.WebException || x is UnauthorizedAccessException || x is ArgumentException)
                 {
-                    status.Text = "Couldn't read the list: " + x.Message;
+                    status.Text = Texts.SharedCouldntReadTheList(reason: x.Message);
                     status.Foreground = Bad;
                 }
                 if (initial != null && _officialIndex != null)
@@ -793,13 +786,13 @@ namespace ReleaseGate
                 foreach (OfficialMod m in (_officialIndex ?? new List<OfficialMod>()).OrderBy(m => _officialNew.Contains(m.Id) ? 0 : 1))
                 {
                     bool runs = OfficialMods.RunsOn(m, ucu);
-                    add(m.Id, m.Name + (m.Version.Length > 0 ? " " + m.Version : "") + (m.Author.Length > 0 ? " by " + m.Author : ""),
-                        runs ? m.Description : "Needs UCU " + m.Ucu + " or newer. " + m.Description, runs || want.Contains(m.Id), _officialNew.Contains(m.Id));
+                    add(m.Id, m.Name + (m.Version.Length > 0 ? " " + m.Version : "") + (m.Author.Length > 0 ? Texts.SharedBy(author: m.Author) : ""),
+                        runs ? m.Description : Texts.SharedNeedsUcuOrNewer(ucu: m.Ucu, description: m.Description), runs || want.Contains(m.Id), _officialNew.Contains(m.Id));
                 }
                 foreach (var kv in recorded)
                     if (_officialIndex == null || !_officialIndex.Any(m => string.Equals(m.Id, kv.Key, StringComparison.OrdinalIgnoreCase)))
-                        add(kv.Key, kv.Value[3] + " " + kv.Value[0], _officialIndex == null ? "Installed." : "Installed, but no longer in the list. Untick it to remove it.", true, false);
-                if (boxes.Count == 0 && status.Text.Length == 0) status.Text = "No official mods are published yet.";
+                        add(kv.Key, kv.Value[3] + " " + kv.Value[0], _officialIndex == null ? Texts.SharedInstalled : Texts.SharedInstalledButNoLonger, true, false);
+                if (boxes.Count == 0 && status.Text.Length == 0) status.Text = Texts.SharedNoOfficialModsAre;
                 ok.IsEnabled = true;
             };
             return await w.ShowDialog<HashSet<string>>(this);
@@ -809,7 +802,7 @@ namespace ReleaseGate
         void Go(bool repair = false)
         {
             string dest = CurrentInstall();
-            if (dest == null) { Show(_status, "Choose where to install.", Bad); return; }
+            if (dest == null) { Show(_status, Texts.LauncherChooseWhereToInstall, Bad); return; }
             bool over = Replacing(dest);
             var a = new List<string> { Installer.HasRecord(dest) && !Installer.Unfinished(dest) && !over ? "update" : "install", "--dest", dest, "--line", Lines.Current.ToString() };
             if (over) a.Add("--over-2x");
@@ -818,7 +811,7 @@ namespace ReleaseGate
             if (retail.Length > 0) { a.Add("--retail"); a.Add(retail); }
             a.Add(_mods.IsChecked == true ? "--mods" : "--no-mods");
             if (_officialChosen != null) { a.Add("--official-mods"); a.Add(OfficialArg(_officialChosen)); }
-            RunCommand(repair ? "Repairing" : a[0] == "install" ? "Installing" : "Updating", a.ToArray());
+            RunCommand(repair ? Texts.LauncherRepairing : a[0] == "install" ? Texts.SharedInstalling : Texts.LauncherUpdating, a.ToArray());
         }
 
         /// <summary>Runs one ucu command on a worker thread, its output in the log box and its progress on the bar.</summary>
@@ -826,7 +819,7 @@ namespace ReleaseGate
         {
             if (_busy) return;
             string dest = CurrentInstall();
-            if (dest != null && ReleaseGate.Launcher.HasInstall(dest) && MacLauncher.GameRunning(dest)) { Show(_status, "Close the game first.", Bad); return; }
+            if (dest != null && ReleaseGate.Launcher.HasInstall(dest) && MacLauncher.GameRunning(dest)) { Show(_status, Texts.SharedTheGameIsRunning, Bad); return; }
             bool first = args[0] == "install" && ReleaseGate.Launcher.FirstInstall(_settings, dest);
             SetBusy(true);
             _log.Text = "";
@@ -860,9 +853,9 @@ namespace ReleaseGate
                     LauncherSettings saved = LauncherSettings.Load();
                     _settings.OfficialKnown = saved.OfficialKnown;
                     _settings.OfficialChosen = saved.OfficialChosen;
-                    Show(_status, last.Length > 0 ? last : "Done.", Good); if (then == null) { Remember(dest); RememberRetail(args); } _mods.IsChecked = dest != null && ReleaseGate.Launcher.IsInstall(dest) ? Installer.ModsWanted(dest) : _mods.IsChecked;
+                    Show(_status, last.Length > 0 ? last : Texts.SharedDone, Good); if (then == null) { Remember(dest); RememberRetail(args); } _mods.IsChecked = dest != null && ReleaseGate.Launcher.IsInstall(dest) ? Installer.ModsWanted(dest) : _mods.IsChecked;
                 }
-                else Show(_status, code == (int)InstallResult.Cancelled ? "Cancelled. Run it again to pick up where it stopped." : (last.Length > 0 ? last : "It stopped (exit " + code + ")."), Bad);
+                else Show(_status, code == (int)InstallResult.Cancelled ? Texts.LauncherCancelledRunItAgain : (last.Length > 0 ? last : Texts.LauncherItStoppedExit(code: code)), Bad);
                 _failed = code != 0;
                 Lines.Over2x = false;
                 // Applied: the install's record holds the choice from here on. A failure keeps it pending for the next try.
@@ -877,9 +870,9 @@ namespace ReleaseGate
                     return;
                 }
                 // From the tabs (official mods), the result shows there; an install, update or repair that worked ends on Home.
-                if (args[0] == "official-mods") Show(_modsOfficialState, code == 0 ? (last.Length > 0 ? last : "Done.") : _status.Text, code == 0 ? Good : Bad);
+                if (args[0] == "official-mods") Show(_modsOfficialState, code == 0 ? (last.Length > 0 ? last : Texts.SharedDone) : _status.Text, code == 0 ? Good : Bad);
                 else if (code == 0 && (args[0] == "install" || args[0] == "update" || args[0] == "repair"))
-                    FinishToHome(args[0] == "install" ? "UCU is installed." : "UCU is updated" + (_latest != null ? " to " + MacTag(_latest.Version) : "") + ".");
+                    FinishToHome(args[0] == "install" ? Texts.SharedUcuIsInstalled : _latest != null ? Texts.InstallUcuIsUpdatedTo(version: MacTag(_latest.Version)) : Texts.InstallUcuIsUpdated);
                 ShowFooter();
                 ShowOfficial();
                 RefreshInstallButtons();
@@ -962,7 +955,7 @@ namespace ReleaseGate
             {
                 IsVisible = false,
                 TextWrapping = TextWrapping.Wrap,
-                Text = "Mod packs (BTA, RogueTech, BEX:T, Hyades Rim and other ModTek v4 packs): put the pack's Mods folder in BattleTech.app/Contents/Resources (Tools, Mods folder). With mod support on, Play starts the game through \"" + MacMods.Launcher + "\": on Apple silicon mods run natively and need ModTek 4.5.2 or newer. Linking a pack from another install isn't available in UCU 2.x.",
+                Text = Texts.LauncherModPacksInTwo(launcher: MacMods.Launcher),
             };
             var packs = new StackPanel { Children = { _packsLinker, _packsNote } };
             _modsOfficial.Click += async (s, e) => { Show(_modsOfficialState, "", Plain); await ChooseOfficial(); };
@@ -970,8 +963,8 @@ namespace ReleaseGate
             official.IsVisible = _official.IsVisible;
             _modsOfficialState.IsVisible = false;
             // Two columns, so that adding a pack needs no scrolling.
-            StackPanel left = Page(Heading("Mod support"), _modsOn, _modsNote, Heading("Official mods"), official, _modsOfficialState, Heading("Mod packs"), packs, BuildPackPrepare());
-            StackPanel right = Page(_packsAdd, Heading("In-mission saves"), _combatSaves, _combatSavesAbout, _combatSavesNote);
+            StackPanel left = Page(Heading(Texts.LauncherModSupport), _modsOn, _modsNote, Heading(Texts.SharedOfficialMods2), official, _modsOfficialState, Heading(Texts.SharedModPacks), packs, BuildPackPrepare());
+            StackPanel right = Page(_packsAdd, Heading(Texts.LauncherInMissionSaves), _combatSaves, _combatSavesAbout, _combatSavesNote);
             Grid.SetColumn(right, 1);
             return new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Children = { left, right } };
         }
@@ -985,17 +978,17 @@ namespace ReleaseGate
             _modsOn.IsChecked = installed ? Installer.ModsWanted(dest) : _mods.IsChecked;
             _combatSaves.IsChecked = installed && ReleaseGate.Launcher.CombatSavesEnabled(dest);
             _loading = false;
-            if (!installed) Show(_modsNote, "Install UCU first; the choice here is then applied to it. Until then it is the install steps' setting.", Plain);
+            if (!installed) Show(_modsNote, Texts.LauncherInstallUcuFirstThe, Plain);
 #if UCU_LINUX
-            else if (!MacMods.Native(dest)) Show(_modsNote, "A Windows install run under Proton: linking a mod pack below sets up mod support.", Plain);
+            else if (!MacMods.Native(dest)) Show(_modsNote, Texts.LauncherWindowsInstallRunUnder, Plain);
 #endif
-            else if (!hasSupport) Show(_modsNote, "This release has no mod loader for this system in its ModSupport folder, so mod support can't be turned on here.", Bad);
-            else Show(_modsNote, "Takes effect the next time the game starts.", Plain);
+            else if (!hasSupport) Show(_modsNote, Texts.SharedThisInstallHasNoLoader, Bad);
+            else Show(_modsNote, Texts.LauncherTakesEffectTheNextTime, Plain);
             RefreshPacks();
             bool canSaves = installed && hasSupport && Installer.ModsWanted(dest) && !_busy;
             _combatSaves.IsEnabled = canSaves;
-            Show(_combatSavesNote, canSaves ? "Takes effect the next time the game starts. Story-mission-start autosaves stay skipped, and the in-combat quit popup keeps IRTweaks' wording."
-                : "Turn on mod support and install its ModSupport files before enabling combat saves.", Plain);
+            Show(_combatSavesNote, canSaves ? Texts.LauncherTakesEffectTheNextTimeThe
+                : Texts.LauncherTurnOnModSupport, Plain);
         }
 
         void ModsToggled()
@@ -1006,12 +999,13 @@ namespace ReleaseGate
             if (!ReleaseGate.Launcher.IsInstall(dest)) return;
             if (MacLauncher.GameRunning(dest))
             {
-                Show(_modsNote, "Close the game first; the change applies when it next starts.", Bad);
+                Show(_modsNote, Texts.LauncherCloseTheGameFirst, Bad);
                 RefreshMods();
                 return;
             }
-            string m = MacMods.Apply(dest, _modsOn.IsChecked == true);
-            Show(_modsNote, m ?? "This install has no mod loader for this system in its ModSupport folder: update UCU, then try again.", m != null && !m.StartsWith("Mod support couldn't", StringComparison.Ordinal) ? Good : Bad);
+            bool failed;
+            string m = MacMods.Apply(dest, _modsOn.IsChecked == true, out failed);
+            Show(_modsNote, m ?? Texts.SharedThisInstallHasNoLoader, m != null && !failed ? Good : Bad);
             string keep = _modsNote.Text;
             IBrush colour = _modsNote.Foreground;
             RefreshMods();
@@ -1023,27 +1017,27 @@ namespace ReleaseGate
         {
             if (_loading) return;
             string dest = CurrentInstall();
-            if (!ReleaseGate.Launcher.IsInstall(dest)) { RefreshMods(); Show(_combatSavesNote, "Choose an installed UCU folder first.", Bad); return; }
-            if (MacLauncher.GameRunning(dest)) { RefreshMods(); Show(_combatSavesNote, "Close the game first; the change applies when it next starts.", Bad); return; }
+            if (!ReleaseGate.Launcher.IsInstall(dest)) { RefreshMods(); Show(_combatSavesNote, Texts.SharedChooseAnInstalledUcu, Bad); return; }
+            if (MacLauncher.GameRunning(dest)) { RefreshMods(); Show(_combatSavesNote, Texts.LauncherCloseTheGameFirst, Bad); return; }
             bool enabled = _combatSaves.IsChecked == true;
             string problem = ReleaseGate.Launcher.SetCombatSavesEnabled(dest, enabled);
-            if (problem != null) { RefreshMods(); Show(_combatSavesNote, "Combat saves setting couldn't be changed: " + problem, Bad); return; }
+            if (problem != null) { RefreshMods(); Show(_combatSavesNote, Texts.LauncherCombatSavesSettingCouldnt(problem: problem), Bad); return; }
             _settings.CombatSavesEnabled = enabled;
             string sp = _settings.Save();
-            Show(_combatSavesNote, sp != null ? "Combat saves are " + (enabled ? "on" : "off") + ", but the launcher setting couldn't be saved: " + sp
-                : "Combat saves " + (enabled ? "on" : "off") + ". Takes effect the next time the game starts.", sp != null ? Bad : Good);
+            Show(_combatSavesNote, sp != null ? Texts.LauncherCombatSavesAreBut(onOrOff: enabled ? Texts.LauncherOn : Texts.LauncherOff, reason: sp)
+                : Texts.LauncherCombatSavesTakesEffect(onOrOff: enabled ? Texts.LauncherOn : Texts.LauncherOff), sp != null ? Bad : Good);
         }
 
         // ---- Settings ----
 
         Control BuildSettings()
         {
-            var aiLabel = new TextBlock { Text = "AI Thinking Time", Margin = new Thickness(0, 0, 0, 3) };
-            string aiTip = "How long the AI may spend thinking on each frame during combat.\n30ms is UCU's default (retail's is 20ms): the AI gets more time\nper frame to think, so its thinking finishes sooner and the combat\nround feels more responsive overall.";
+            var aiLabel = new TextBlock { Text = Texts.LauncherAiThinkingTime, Margin = new Thickness(0, 0, 0, 3) };
+            string aiTip = Texts.LauncherHowLongTheAi;
             ToolTip.SetTip(aiLabel, aiTip);
             ToolTip.SetTip(_aiThinking, aiTip);
-            var weightedLabel = new TextBlock { Text = "Use Weighted Hit Numbers", Margin = new Thickness(0, 8, 0, 3) };
-            string weightedTip = "Retail game shifts hit chance up and down away from 50%";
+            var weightedLabel = new TextBlock { Text = Texts.LauncherUseWeightedHitNumbers, Margin = new Thickness(0, 8, 0, 3) };
+            string weightedTip = Texts.LauncherRetailGameShiftsHit;
             ToolTip.SetTip(weightedLabel, weightedTip);
             ToolTip.SetTip(_weightedHits, weightedTip);
             Show(_settingsNote, "", Plain);
@@ -1052,10 +1046,10 @@ namespace ReleaseGate
             _extraArgs.TextChanged += (s, e) => SettingsChanged();
             _closeOnPlay.IsCheckedChanged += (s, e) => SettingsChanged();
             _checkOnStart.IsCheckedChanged += (s, e) => SettingsChanged();
-            return Page(Heading("Starting the game"), aiLabel, _aiThinking, weightedLabel, _weightedHits,
-                new TextBlock { Text = "To reduce the feeling of randomness, the retail game shifts the real to-hit chance away from 50% without changing the value you see. This option allows you to disable this behavior so that the to-hit value displayed is the one used.", TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, Margin = new Thickness(0, 3, 0, 3) },
-                new TextBlock { Text = "Extra launch options, passed to the game (for example -screen-fullscreen 0)", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 3) },
-                _extraArgs, _closeOnPlay, Heading("Updates"), _checkOnStart, _settingsWhere, _settingsNote);
+            return Page(Heading(Texts.LauncherStartingTheGame), aiLabel, _aiThinking, weightedLabel, _weightedHits,
+                new TextBlock { Text = Texts.LauncherToReduceTheFeeling, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, Margin = new Thickness(0, 3, 0, 3) },
+                new TextBlock { Text = Texts.LauncherExtraLaunchOptionsPassed, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 3) },
+                _extraArgs, _closeOnPlay, Heading(Texts.LauncherUpdates), _checkOnStart, _settingsWhere, _settingsNote);
         }
 
         void LoadSettings()
@@ -1083,7 +1077,7 @@ namespace ReleaseGate
         void SaveSettings()
         {
             string problem = _settings.Save();
-            if (problem != null) Show(_settingsNote, "Settings couldn't be saved: " + problem, Bad);
+            if (problem != null) Show(_settingsNote, Texts.SharedSettingsCouldntBeSaved(problem: problem), Bad);
         }
 
         // ---- Tools ----
@@ -1091,18 +1085,18 @@ namespace ReleaseGate
         Control BuildTools()
         {
             Button B(string text) { var b = new Button { Content = text }; _toolButtons.Add(b); return b; }
-            Button verify = B("Verify files"), repair = B("Repair / update"), again = B("Install again...");
-            Button folder = B("Install folder"), logs = B("Game logs"), backups = B("Save backups"), mods = B("Mods folder");
+            Button verify = B(Texts.LauncherVerifyFiles), repair = B(Texts.LauncherRepairUpdate), again = B(Texts.LauncherInstallAgain);
+            Button folder = B(Texts.LauncherInstallFolder), logs = B(Texts.LauncherGameLogs), backups = B(Texts.LauncherSaveBackups), mods = B(Texts.LauncherModsFolder);
 #if UCU_LINUX
-            Button desktop = B("Desktop"), apps = B("Applications menu");
+            Button desktop = B(Texts.LauncherDesktop), apps = B(Texts.LauncherApplicationsMenu);
 #else
-            Button desktop = B("Desktop"), apps = B("Applications folder");
+            Button desktop = B(Texts.LauncherDesktop), apps = B(Texts.LauncherApplicationsFolder);
 #endif
-            Button collect = B("Collect bug report"), report = B("Report a problem"), releases = B("All releases");
+            Button collect = B(Texts.LauncherCollectBugReport), report = B(Texts.LauncherReportAProblem), releases = B(Texts.LauncherAllReleases);
             verify.Click += (s, e) =>
             {
                 string d = CurrentInstall();
-                if (d == null || !Installer.HasRecord(d)) { Show(_toolsStatus, "Install UCU first.", Bad); return; }
+                if (d == null || !Installer.HasRecord(d)) { Show(_toolsStatus, Texts.SharedInstallUcuFirst, Bad); return; }
                 StartVerify();
             };
             repair.Click += (s, e) => StartUpdate(true);
@@ -1121,15 +1115,15 @@ namespace ReleaseGate
             collect.Click += (s, e) => CollectReport(collect);
             report.Click += (s, e) => ReleaseGate.Launcher.Open(ReleaseGate.Launcher.IssuesPage);
             releases.Click += (s, e) => ReleaseGate.Launcher.Open(ReleaseGate.Launcher.ReleasesPage);
-            return Page(Heading("Check and repair"), Row(verify, repair, again),
-                new TextBlock { Text = "Install again runs the install steps from the start: into another folder, or with other options.", TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, Margin = new Thickness(0, 0, 0, 4) },
-                Heading("Folders"), Row(folder, logs, backups, mods),
-                Heading("Shortcuts to this launcher"), Row(desktop, apps), BuildToolsOriginal(B("Replace my original BATTLETECH..."), B("Go back to the original...")), BuildRemove(B("Uninstall UCU 2.x...")), Heading("Help"), Row(collect, report, releases), _toolsStatus);
+            return Page(Heading(Texts.LauncherCheckAndRepair), Row(verify, repair, again),
+                new TextBlock { Text = Texts.LauncherInstallAgainRunsThe, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, Margin = new Thickness(0, 0, 0, 4) },
+                Heading(Texts.LauncherFolders), Row(folder, logs, backups, mods),
+                Heading(Texts.LauncherShortcutsToThisLauncher), Row(desktop, apps), BuildToolsOriginal(B(Texts.SharedReplaceMyOriginalBattletech), B(Texts.SharedGoBackToThe)), BuildRemove(B(Texts.LauncherUninstallUcu)), Heading(Texts.LauncherHelp), Row(collect, report, releases), _toolsStatus);
         }
 
         void OpenFolder(string dir)
         {
-            if (dir == null || !Directory.Exists(dir)) { Show(_toolsStatus, "That folder doesn't exist yet" + (dir != null ? ": " + dir : "") + ".", Bad); return; }
+            if (dir == null || !Directory.Exists(dir)) { Show(_toolsStatus, Texts.LauncherThatFolderDoesntExist(detail: dir != null ? ": " + dir : ""), Bad); return; }
             ReleaseGate.Launcher.Open(dir);
             Show(_toolsStatus, "", Plain);
         }
@@ -1148,31 +1142,30 @@ namespace ReleaseGate
         void MakeShortcut(string folder, bool app)
         {
             string dest = CurrentInstall();
-            if (!ReleaseGate.Launcher.IsInstall(dest)) { Show(_toolsStatus, "Install UCU first.", Bad); return; }
+            if (!ReleaseGate.Launcher.IsInstall(dest)) { Show(_toolsStatus, Texts.SharedInstallUcuFirst, Bad); return; }
             string problem = MacLauncher.Shortcut(dest, folder, app);
-            Show(_toolsStatus, problem ?? "Shortcut \"" + MacLauncher.ShortcutName + "\" made in " + folder + ".", problem == null ? Good : Bad);
+            Show(_toolsStatus, problem ?? Texts.LauncherShortcutMadeIn(shortcutName: MacLauncher.ShortcutName, folder: folder), problem == null ? Good : Bad);
         }
 
         /// <summary>Zips every log to the Desktop, copies the zip's path, shows it in Finder and offers the GitHub issue page.</summary>
         void CollectReport(Button button)
         {
             button.IsEnabled = false;
-            Show(_toolsStatus, "Collecting logs...", Plain);
+            Show(_toolsStatus, Texts.LauncherCollectingLogs, Plain);
             BugReport.Pick target = BugReport.Choose(new[] { CurrentInstall(), _home, KnownInstall(Lines.Three), KnownInstall(Lines.Two) }, _settings);
-            string from = target.Install == null ? "No UCU install was found, so it holds only the game's own logs." : "Logs are from " + Lines.Name(target.Line) + " in " + target.Install + ".";
+            string from = target.Install == null ? Texts.LauncherNoUcuInstallWas : Texts.LauncherLogsAreFromIn(name: Lines.Name(target.Line), install: target.Install);
             string desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Desktop");
             Task.Run(() => BugReport.Collect(target, desktop)).ContinueWith(async t =>
             {
                 button.IsEnabled = !_busy;
-                if (t.IsFaulted) { Show(_toolsStatus, "The bug report couldn't be made: " + t.Exception.GetBaseException().Message, Bad); return; }
+                if (t.IsFaulted) { Show(_toolsStatus, Texts.LauncherTheBugReportCouldnt(reason: t.Exception.GetBaseException().Message), Bad); return; }
                 string zip = t.Result;
                 bool copied = MacLauncher.Copy(zip);
                 long size = new FileInfo(zip).Length;
                 bool big = size > BugReport.GitHubLimit;
-                Show(_toolsStatus, "Saved " + zip + " (" + Math.Max(1, size >> 10) + " KB)" + (copied ? "; the path is on the clipboard. " : ". ") + from +
-                    (big ? " It is over GitHub's 25 MB attachment limit: share it through a file host instead." : ""), big ? Bad : Good);
+                Show(_toolsStatus, Texts.LauncherSavedKb(zip: zip, size: Math.Max(1, size >> 10), clipboardNote: copied ? Texts.LauncherThePathIsOn : ". ", source: from, tooBigNote: big ? Texts.LauncherItIsOverGithubs : ""), big ? Bad : Good);
                 MacLauncher.Reveal(zip);
-                if (await Ask("Your bug report is on the Desktop:\n" + zip + "\n\n" + from + "\n\nIt holds the game's and your mods' logs, with your home folder's path blanked out." + (copied ? " Its path is on the clipboard." : "") + " Open GitHub to describe the problem and attach the file?"))
+                if (await Ask(Texts.LauncherYourBugReportIs(zip: zip, source: from, notes: copied ? Texts.LauncherItsPathIsOn : "")))
                     ReleaseGate.Launcher.Open(ReleaseGate.Launcher.IssuesPage);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }

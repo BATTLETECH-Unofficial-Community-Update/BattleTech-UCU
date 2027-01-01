@@ -121,34 +121,32 @@ namespace ReleaseGate
             if (mods == null) return null;
             int count;
             List<string> missing = ModStates.Missing(mods, out count);
-            if (count == 0) return "No installed mods were found here. Check that the pack has finished installing.";
+            if (count == 0) return Texts.ModPacksNoInstalledModsWere;
             if (missing.Count == 0) return null;
-            return "Warning: mods in this pack need " + (missing.Count == 1 ? "a mod it doesn't have" : missing.Count + " mods it doesn't have") + " ("
-                + Plain(string.Join(", ", missing.Take(4)), 100) + (missing.Count > 4 ? ", ..." : "") + "), so they won't load. "
-                + "Choose the Mods folder in your original BATTLETECH game. The pack's download folder may be incomplete.";
+            return Texts.ModPacksWarningModsInThis(missing: missing.Count == 1 ? Texts.ModPacksAModItDoesnt : Texts.ModPacksModsItDoesntHave(count: missing.Count), names: Plain(string.Join(", ", missing.Take(4)), 100), andMore: missing.Count > 4 ? ", ..." : "");
         }
 
-        public const string SourcePrompt = "Choose the Mods folder in your original BATTLETECH installation";
+        public const string SourcePrompt = Texts.ModPacksChooseTheModsFolder;
 #if UCU_MAC && !UCU_LINUX
-        public const string SourceHelp = "Choose the folder containing the original BattleTech.app, or its Contents/Resources/Mods folder.";
+        public const string SourceHelp = Texts.ModPacksChooseTheFolderContaining;
 #else
-        public const string SourceHelp = "Choose the Mods folder in your original BATTLETECH installation. You can also select the game folder itself.";
+        public const string SourceHelp = Texts.ModPacksChooseTheModsFolderIn;
 #endif
 
         // The picker accepts game roots and directly selected packs. Compare the resolved Mods path in either case.
         public static string SourceProblem(string dest, string folder)
         {
             string mods = Launcher.PackMods(folder);
-            if (mods == null) return "No mod pack found. " + SourceHelp;
+            if (mods == null) return Texts.ModPacksNoModPackFound(advice: SourceHelp);
             try
             {
                 mods = Path.GetFullPath(mods);
                 if (!string.IsNullOrEmpty(dest) && SamePath(mods, Path.GetFullPath(OfficialMods.ModsDir(dest))))
-                    return "This is UCU's own Mods folder. " + SourceHelp;
+                    return Texts.ModPacksThisIsUcusOwn(advice: SourceHelp);
             }
             catch (Exception e) when (e is IOException || e is ArgumentException || e is NotSupportedException)
             {
-                return "Check the folder path. " + SourceHelp;
+                return Texts.ModPacksCheckTheFolderPath(advice: SourceHelp);
             }
             return null;
         }
@@ -172,9 +170,9 @@ namespace ReleaseGate
             {
                 string parent = Path.GetDirectoryName(Trim(Path.GetFullPath(mods)));
                 if (HasGameFiles(parent) || ReadInfo(folder).Id != null || (parent != null && ReadInfo(parent).Id != null)) return null;
-                reason = "UCU couldn't find the original BATTLETECH game files beside these mods. Check that you selected the installed pack, not a download or backup.";
+                reason = Texts.ModPacksUcuCouldntFindThe;
             }
-            return reason + "\n\n" + Path.GetFullPath(mods) + "\n\nUse this folder anyway?";
+            return Texts.ModPacksUseThisFolderAnyway(reason: reason, mods: Path.GetFullPath(mods));
         }
 
         /// <summary>Text that came from a pack, for the player: no line breaks or direction marks, and no longer than this. Null stays null.</summary>
@@ -268,10 +266,10 @@ namespace ReleaseGate
         /// <summary>Points a listed pack at its new folder. Null when done, otherwise why not. The caller saves the settings.</summary>
         public static string Move(LauncherSettings s, ModPack pack, string folder)
         {
-            if (!Launcher.IsModTekPack(folder)) return "No mod pack was found in " + folder + ".";
+            if (!Launcher.IsModTekPack(folder)) return Texts.ModPacksNoModPackWas(folder: folder);
             folder = Normal(folder);
             ModPack other = At(s, folder);
-            if (other != null && other != pack) return "That folder is " + other.Name + "'s.";
+            if (other != null && other != pack) return Texts.ModPacksThatFolderIs(name: other.Name);
             pack.Folder = folder;
             pack.Unconfirmed = false;
             return null;
@@ -283,14 +281,12 @@ namespace ReleaseGate
         /// </summary>
         public static bool MustAsk(ModPack pack) { return pack.Unconfirmed && !PackSignature.Covers(pack.Folder); }
 
-        public const string ConfirmTitle = "Link this mod pack?";
+        public const string ConfirmTitle = Texts.ModPacksLinkThisModPack;
 
         /// <summary>What the player is asked before a pack that another program put on the list is linked. The pack chose its name, so line breaks and direction marks in it are dropped.</summary>
         public static string ConfirmText(ModPack pack)
         {
-            return "Another program added this mod pack to the launcher, or changed its folder:\n\n" + Plain(pack.Name, 80) + "\n" + Plain(pack.Folder, int.MaxValue)
-                + "\n\nMods are programs and can do anything on this computer that you can. UCU hasn't checked this pack. Link it only if you installed it yourself and trust where it came from."
-                + "\n\nLink it? To play without it, choose No, then another pack or No external mod pack beside Play.";
+            return Texts.ModPacksAnotherProgramAddedThis(name: Plain(pack.Name, 80), folder: Plain(pack.Folder, int.MaxValue));
         }
 
         // Tested before the folder is looked at: on Windows, looking at a network path signs in to the server it names.
@@ -361,12 +357,12 @@ namespace ReleaseGate
         /// <summary>What the list says about a pack in this install.</summary>
         public static string Status(LauncherSettings s, string dest, ModPack pack)
         {
-            if (pack == null) return Launcher.IsInstall(dest) && Launcher.ReadLink(dest) == null ? "In use" : "";
-            if (!Launcher.IsModTekPack(pack.Folder)) return "Folder not found";
-            if (!Launcher.IsInstall(dest)) return "Not set up yet";
-            if (Linked(s, dest) == pack) return Launcher.ReadLink(dest).Incomplete ? "Not finished" : "In use";
+            if (pack == null) return Launcher.IsInstall(dest) && Launcher.ReadLink(dest) == null ? Texts.ModPacksInUse2 : "";
+            if (!Launcher.IsModTekPack(pack.Folder)) return Texts.ModPacksFolderNotFound;
+            if (!Launcher.IsInstall(dest)) return Texts.ModPacksNotSetUpYet;
+            if (Linked(s, dest) == pack) return Launcher.ReadLink(dest).Incomplete ? Texts.ModPacksNotFinished : Texts.ModPacksInUse2;
             string at = Text(ReadSetup(dest, pack.Id), "setUpAt");
-            return at == null ? "Not set up yet" : "Set up " + at.Split('T')[0];
+            return at == null ? Texts.ModPacksNotSetUpYet : Texts.ModPacksSetUp(date: at.Split('T')[0]);
         }
 
         /// <summary>The ModTek packs in the Steam libraries: installs, and Mods folders kept beside an install's own.</summary>
@@ -467,7 +463,7 @@ namespace ReleaseGate
             else if (File.Exists(to)) Uninstaller.RemoveCopy(to);
             else if (Directory.Exists(to))
             {
-                if (Path.GetFileName(to) != Cache) throw new IOException(to + " is in the way. Move it aside and try again.");
+                if (Path.GetFileName(to) != Cache) throw new IOException(Texts.ModPacksIsInTheWay(to: to));
                 Uninstaller.RemoveTree(to);
             }
             Directory.CreateDirectory(Path.GetDirectoryName(to));
@@ -534,7 +530,7 @@ namespace ReleaseGate
         {
             if (Launcher.IsInstall(dest))
             {
-                if (Linked(s, dest) == pack) throw new IOException(pack.Name + " is still linked.");
+                if (Linked(s, dest) == pack) throw new IOException(Texts.ModPacksIsStillLinked(name: pack.Name));
                 if (Directory.Exists(Dir(dest, pack.Id))) Uninstaller.RemoveTree(Dir(dest, pack.Id));
             }
             s.Packs.Remove(pack);
@@ -547,15 +543,15 @@ namespace ReleaseGate
         static string Refusal(string dest, ModPack pack, bool linked)
         {
             if (pack == null) return null;
-            if (!Launcher.IsModTekPack(pack.Folder)) return pack.Name + " isn't in " + pack.Folder + ". If it moved, choose Change folder on the Mods tab.";
+            if (!Launcher.IsModTekPack(pack.Folder)) return Texts.ModPacksIsntInIfIt(name: pack.Name, folder: pack.Folder);
             string min = ReadInfo(pack.Folder).MinUcu, have = min == null ? null : Launcher.InstalledVersion(dest);
-            if (!OfficialMods.RunsOn(new OfficialMod { Ucu = min }, have)) return pack.Name + " needs UCU " + min + " or newer, and this install is " + have + ". Update UCU first.";
+            if (!OfficialMods.RunsOn(new OfficialMod { Ucu = min }, have)) return Texts.ModPacksNeedsUcuOrNewer(name: pack.Name, version: min, installedVersion: have);
             string mods = OfficialMods.ModsDir(dest);
             if (linked || !Directory.Exists(mods)) return null;
             Func<string, bool> owned = Owned(dest);
             string stranger = Directory.GetFileSystemEntries(mods).FirstOrDefault(e => !owned(e) && !new[] { Cache, Port, ModLogLevels.Folder }.Contains(Path.GetFileName(e))
                 && !(Path.GetFileName(e) == "ModTek" && File.Exists(Path.Combine(e, OfficialMods.ModTekMarker))));
-            return stranger == null ? null : mods + " holds mods this launcher didn't put there, such as " + Path.GetFileName(stranger) + ". Move them aside and try again.";
+            return stranger == null ? null : Texts.ModPacksHoldsModsThisLauncher(folder: mods, file: Path.GetFileName(stranger));
         }
 
         /// <summary>
@@ -569,8 +565,8 @@ namespace ReleaseGate
         {
             try
             {
-                line(LinkProgress.Line("check", 0, 0, pack == null ? "Checking the install" : "Checking both installs"));
-                if (GameRunning(dest)) throw new IOException("BattleTech UCU is running. Close it and try again.");
+                line(LinkProgress.Line("check", 0, 0, pack == null ? Texts.ModPacksCheckingTheInstall : Texts.ModPacksCheckingBothInstalls));
+                if (GameRunning(dest)) throw new IOException(Texts.SharedTheGameIsRunning);
                 if (ReplaceInstall.UpdatingPack(dest)) throw new IOException(ReplacedFolder.UpdatingPack);
                 PackLink now = Launcher.ReadLink(dest);
                 ModPack before = Linked(s, dest);
@@ -579,7 +575,7 @@ namespace ReleaseGate
                 StopPainting(dest);
 
                 string id = pack == null ? None : pack.Id;
-                if (pack == null) line(LinkProgress.Line("mods", 0, 0, "Putting the pack's mods aside"));
+                if (pack == null) line(LinkProgress.Line("mods", 0, 0, Texts.ModPacksPuttingThePacksMods));
                 if (before != pack || before == null && now != null) Park(dest, before != null ? before.Id : now == null ? None : Unlisted);
                 Restore(dest, id);
                 if (pack != null)
@@ -587,14 +583,14 @@ namespace ReleaseGate
                     int code = link(pack, !pack.NoSaves && (saves || !IsSetUp(dest, pack)), line);
                     if (code != 0)
                     {
-                        line(Launcher.ReadLink(dest) == null ? "UCU has no mod pack linked now." : "The link isn't finished. Play finishes it, or puts another choice in its place.");
+                        line(Launcher.ReadLink(dest) == null ? Texts.ModPacksUcuHasNoMod : Texts.ModPacksTheLinkIsntFinished);
                         return code;
                     }
                     WriteSetup(dest, id, Launcher.ReadLink(dest).Source, null);
                 }
                 if (Installer.ModsWanted(dest)) Paint(dest, id, line, skipPaint);
-                line(LinkProgress.Line(LinkProgress.Finished, 1, 1, "Done"));
-                line(pack == null ? "UCU plays without a mod pack now. The packs' files and all saves were left as they are." : pack.Name + " is ready to play.");
+                line(LinkProgress.Line(LinkProgress.Finished, 1, 1, Texts.SharedDone));
+                line(pack == null ? Texts.ModPacksUcuPlaysWithoutA : Texts.ModPacksIsReadyToPlay(name: pack.Name));
                 return 0;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException || e is System.ComponentModel.Win32Exception || e is InvalidOperationException)
@@ -627,19 +623,19 @@ namespace ReleaseGate
             string key = PaintKey(dest);
             if (key == Text(ReadSetup(dest, id), "paint") && File.Exists(Map(dest)))
             {
-                line("The mechs' paint is already prepared.");
+                line(Texts.ModPacksTheMechsPaintIs);
                 return;
             }
-            line("Mech Painter is preparing the mechs...");
-            line(LinkProgress.Line(LinkProgress.Paint, 0, 0, "Starting Mech Painter"));
+            line(Texts.ModPacksMechPainterIsPreparing);
+            line(LinkProgress.Line(LinkProgress.Paint, 0, 0, Texts.ModPacksStartingMechPainter));
             try
             {
                 int code = Tool(psi, line, skip);
-                if (skip.IsCancellationRequested) line("Skipped preparing the mechs. UCU prepares them at the next switch.");
-                else if (code != 0) line("Mech Painter stopped (exit " + code + "). Everything else is in place.");
+                if (skip.IsCancellationRequested) line(Texts.ModPacksSkippedPreparingTheMechs);
+                else if (code != 0) line(Texts.ModPacksMechPainterStoppedExit(code: code));
                 else WriteSetup(dest, id, Text(ReadSetup(dest, id), "source"), key);
             }
-            catch (System.ComponentModel.Win32Exception e) { line("Mech Painter couldn't start: " + e.Message + " Everything else is in place."); }
+            catch (System.ComponentModel.Win32Exception e) { line(Texts.ModPacksMechPainterCouldntStart(reason: e.Message)); }
         }
 
         // Its half-made map goes too, so the pack it was for gets a new one.

@@ -23,7 +23,7 @@ namespace ReleaseGate
 
         static string PickFile(IWin32Window owner, string title, string current, string begin, bool allowNew)
         {
-            using (var d = new OpenFileDialog { Title = title, CheckFileExists = !allowNew, Filter = "All files (*.*)|*.*" })
+            using (var d = new OpenFileDialog { Title = title, CheckFileExists = !allowNew, Filter = Texts.InstallAllFiles })
             {
                 if (begin != null) d.InitialDirectory = begin;
                 try { string name = Path.GetFileName(Clean(current)); if (!string.IsNullOrEmpty(name)) d.FileName = name; } catch (ArgumentException) { }

@@ -27,7 +27,7 @@ namespace ReleaseGate
             readonly TextBlock _heading = Heading(""), _detail = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 4) };
             readonly ProgressBar _stageBar = new ProgressBar { Maximum = 1, Height = 10 }, _allBar = new ProgressBar { Maximum = 1, Height = 10 };
             readonly TextBox _log = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(0, 8, 0, 8) };
-            readonly Button _button = new Button { Content = "Close", IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Right };
+            readonly Button _button = new Button { Content = Texts.ModPacksClose, IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Right };
             readonly DispatcherTimer _tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
             readonly CancellationTokenSource _skip = new CancellationTokenSource();
             readonly string[] _command;
@@ -48,7 +48,7 @@ namespace ReleaseGate
                 WindowStartupLocation = WindowStartupLocation.CenterOwner;
                 _art = new SceneBox(() => _scene.Frame(_clock.Elapsed.TotalSeconds));
                 var g = new Grid { Margin = new Thickness(14), RowDefinitions = new RowDefinitions("3*,Auto,Auto,Auto,Auto,Auto,2*,Auto") };
-                Control[] rows = { _art, _heading, _detail, _stageBar, new TextBlock { Text = "Overall", Margin = new Thickness(0, 6, 0, 4) }, _allBar, _log, _button };
+                Control[] rows = { _art, _heading, _detail, _stageBar, new TextBlock { Text = Texts.ModPacksOverall, Margin = new Thickness(0, 6, 0, 4) }, _allBar, _log, _button };
                 for (int i = 0; i < rows.Length; i++) { Grid.SetRow(rows[i], i); g.Children.Add(rows[i]); }
                 Content = g;
                 _button.Click += (s, e) => { if (_running) { _button.IsEnabled = false; _skip.Cancel(); } else Close(); };
@@ -95,7 +95,7 @@ namespace ReleaseGate
                 _stageBar.Value = Math.Max(0, _progress.StageFraction);
                 _allBar.Value = _progress.Overall;
                 // Everything else is in place by the time Mech Painter runs, so stopping that leaves nothing half done; any earlier stop would.
-                _button.Content = painting ? "Skip painting" : "Close";
+                _button.Content = painting ? Texts.ModPacksSkipPainting : Texts.ModPacksClose;
                 _button.IsEnabled = painting && !_skip.IsCancellationRequested;
             }
 
@@ -107,18 +107,18 @@ namespace ReleaseGate
                 if (code == 0)
                 {
                     _scene.Finish(_clock.Elapsed.TotalSeconds);
-                    _heading.Text = "Done";
+                    _heading.Text = Texts.SharedDone;
                     _detail.Text = "";
                     _stageBar.Value = _allBar.Value = 1;
                 }
                 else
                 {
                     _tick.Stop();
-                    _heading.Text = "It stopped with an error";
+                    _heading.Text = Texts.ModPacksItStoppedWithAn;
                     _heading.Foreground = Bad;
                     _detail.Text = last;
                 }
-                _button.Content = "Close";
+                _button.Content = Texts.ModPacksClose;
                 _button.IsEnabled = _button.IsDefault = _button.IsCancel = true;
             }
         }
@@ -134,7 +134,7 @@ namespace ReleaseGate
             foreach (string host in new[] { SupportNotice.Discord, SupportNotice.Issues })
             {
                 string url = "https://" + host;
-                var link = new Button { Content = "Open " + host };
+                var link = new Button { Content = Texts.ModPacksOpen(host: host) };
                 link.Click += (s, e) => ReleaseGate.Launcher.Open(url);
                 links.Add(link);
             }
@@ -180,24 +180,24 @@ namespace ReleaseGate
 
         // ---- the mod packs ----
 
-        const string NoPackName = "No external mod pack";
+        const string NoPackName = Texts.ModPacksNoExternalModPack;
 
         readonly ComboBox _playPack = new ComboBox { Width = 300 };
         readonly ListBox _packList = new ListBox { SelectionMode = SelectionMode.Single, MaxHeight = 220, Margin = new Thickness(0, 0, 0, 4) };
-        readonly Button _packApply = new Button { Content = "Link now" }, _packRename = new Button { Content = "Rename..." }, _packMove = new Button { Content = "Change folder..." }, _packRemove = new Button { Content = "Remove from list..." };
+        readonly Button _packApply = new Button { Content = Texts.ModPacksLinkNow }, _packRename = new Button { Content = Texts.ModPacksRename }, _packMove = new Button { Content = Texts.ModPacksChangeFolder }, _packRemove = new Button { Content = Texts.ModPacksRemoveFromList };
         readonly TextBlock _packNote = Note(), _packState = Note();
         readonly TextBox _packFolder = new TextBox { Watermark = ModPacks.SourcePrompt };
-        readonly RadioButton _packJunction = new RadioButton { Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Link to save space. Both games share mod settings." }, IsChecked = true };
-        readonly RadioButton _packCopy = new RadioButton { Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Copy to keep mods separate. Uses more disk space." } };
-        readonly CheckBox _packSaves = new CheckBox { Content = "Copy modded saves into UCU. Keep the originals.", IsChecked = true };
-        readonly Button _packAdd = new Button { Content = "Add pack" };
+        readonly RadioButton _packJunction = new RadioButton { Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = Texts.ModPacksLinkToSaveSpace }, IsChecked = true };
+        readonly RadioButton _packCopy = new RadioButton { Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = Texts.ModPacksCopyToKeepMods } };
+        readonly CheckBox _packSaves = new CheckBox { Content = Texts.ModPacksCopyModdedSavesInto, IsChecked = true };
+        readonly Button _packAdd = new Button { Content = Texts.ModPacksAddPack };
         bool _showingPacks;     // the list and the choice are being filled, not changed by the player
         bool _switching;
 
         /// <summary>The list, and the form that adds a pack: the Mods tab puts them in its two columns.</summary>
         Control BuildPacks(out Control add)
         {
-            var browse = new Button { Content = "Browse..." };
+            var browse = new Button { Content = Texts.SharedBrowse };
             _packCopy.IsChecked = _settings.PackCopy;
             _packJunction.IsChecked = !_settings.PackCopy;
             _packSaves.IsChecked = !_settings.PackNoSaves;
@@ -220,13 +220,13 @@ namespace ReleaseGate
             var p = new StackPanel { Spacing = 2 };
             p.Children.AddRange(new Control[]
             {
-                new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6), Text = "Mod packs you already installed for BATTLETECH. Choose one here or beside Play: Play links it first when it isn't the one in use." },
+                new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6), Text = Texts.ModPacksModPacksYouAlready },
                 _packList, WrapRow(_packApply, _packRename, _packMove, _packRemove), _packState,
             });
             var a = new StackPanel { Spacing = 2 };
             a.Children.AddRange(new Control[]
             {
-                Heading("Add a mod pack"), PathRow(_packFolder, browse), _packNote, _packJunction, _packCopy, _packSaves, Row(_packAdd),
+                Heading(Texts.ModPacksAddAModPack), PathRow(_packFolder, browse), _packNote, _packJunction, _packCopy, _packSaves, Row(_packAdd),
             });
             add = a;
             return p;
@@ -251,7 +251,7 @@ namespace ReleaseGate
         {
             if (!Gate.U7 || _switching) return;       // 2.x has no pack linking here; a switch is changing what this reads
             string dest = CurrentInstall(), problem = ModPacks.Sync(_settings, dest);
-            if (problem != null) Show(_packState, "The list of mod packs couldn't be saved: " + problem, Bad);
+            if (problem != null) Show(_packState, Texts.SharedTheListOfMod(problem: problem), Bad);
             int selected = _settings.Packs.IndexOf(ModPacks.Selected(_settings)) + 1;
             var rows = new List<Control> { PackRow(NoPackName, ModPacks.Status(_settings, dest, null), "") };
             foreach (ModPack p in _settings.Packs)
@@ -285,8 +285,8 @@ namespace ReleaseGate
         {
             PackLink link = ReleaseGate.Launcher.ReadLink(dest);
             ModPack linked = ModPacks.Linked(_settings, dest), chosen = ModPacks.Selected(_settings);
-            string text = link == null ? "No external mod pack in use." : link.Incomplete ? "The last mod pack switch didn't finish." : (linked == null ? "A mod pack" : linked.Name) + " in use.";
-            if (ModPacks.NeedsSwitch(_settings, dest, chosen)) text += chosen == null ? " Play puts the pack aside first." : " Play links " + chosen.Name + " first.";
+            string text = link == null ? Texts.ModPacksNoExternalModPackInUse : link.Incomplete ? Texts.ModPacksTheLastModPackSwitch : Texts.ModPacksInUse(name: linked == null ? Texts.ModPacksModPack : linked.Name);
+            if (ModPacks.NeedsSwitch(_settings, dest, chosen)) text += chosen == null ? Texts.ModPacksPlayPutsThePack : Texts.ModPacksPlayLinksFirst(name: chosen.Name);
             return text;
         }
 
@@ -299,12 +299,12 @@ namespace ReleaseGate
             string guess = ok ? ReleaseGate.Launcher.GuessPack(folder) : null, name = ok ? ModPacks.ReadInfo(folder).Name ?? (guess == null ? null : ReleaseGate.Launcher.PackName(guess)) : null;
             string warning = ok ? ModPacks.Incomplete(folder) : null;
             Show(_packNote, folder.Length == 0 ? ModPacks.SourceHelp : !ok ? sourceProblem
-                : (listed != null ? "On the list as " + listed.Name + ". Update pack changes how it is linked and whether its saves come across." : "Mod pack found" + (name == null ? "." : ": " + name + "."))
+                : (listed != null ? Texts.ModPacksOnTheListAs(name: listed.Name) : Texts.ModPacksModPackFound2(packName: name == null ? "." : ": " + name + "."))
                     + (warning == null ? "" : " " + warning), folder.Length == 0 ? Plain : ok && warning == null ? Good : Bad);
-            _packAdd.Content = listed == null ? "Add pack" : "Update pack";
+            _packAdd.Content = listed == null ? Texts.ModPacksAddPack : Texts.ModPacksUpdatePack;
             _packAdd.IsEnabled = ok && !_busy;
             bool needs = problem == null && ModPacks.NeedsSwitch(_settings, dest, chosen);
-            _packApply.Content = chosen == null ? "Unlink now" : needs || problem != null ? "Link now" : "Re-sync";
+            _packApply.Content = chosen == null ? Texts.ModPacksUnlinkNow : needs || problem != null ? Texts.ModPacksLinkNow : Texts.ModPacksReSync;
             _packApply.IsEnabled = problem == null && !_busy && (chosen == null ? needs : ReleaseGate.Launcher.IsModTekPack(chosen.Folder));
             _packRename.IsEnabled = _packMove.IsEnabled = _packRemove.IsEnabled = !_busy && chosen != null;
             _packList.IsEnabled = _playPack.IsEnabled = !_busy;
@@ -315,9 +315,9 @@ namespace ReleaseGate
         async Task<bool> AcceptSource(string folder)
         {
             string problem = ModPacks.SourceProblem(CurrentInstall(), folder);
-            if (problem != null) { await Ask(problem, "Choose another folder", null); return false; }
+            if (problem != null) { await Ask(problem, Texts.ModPacksChooseAnotherFolder, null); return false; }
             string warning = ModPacks.SourceWarning(folder);
-            return warning == null || await Ask(warning, "Use this folder", "Go back");
+            return warning == null || await Ask(warning, Texts.ModPacksUseThisFolder, Texts.SharedGoBack);
         }
 
         async Task AddPack()
@@ -334,15 +334,15 @@ namespace ReleaseGate
             SaveSettings();
             RefreshPacks();
             QueueHome();
-            Show(_packState, p.Name + " is on the list and chosen. Play links it, or press Link now.", Good);
+            Show(_packState, Texts.ModPacksIsOnTheList(name: p.Name), Good);
         }
 
         async Task RenamePack(ModPack pack)
         {
             var name = new TextBox { Text = pack.Name, Margin = new Thickness(0, 0, 0, 12) };
-            var w = new Window { Title = "Rename mod pack", Width = 420, SizeToContent = SizeToContent.Height, CanResize = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-            var ok = new Button { Content = "OK", Classes = { "accent" }, IsDefault = true };
-            var cancel = new Button { Content = "Cancel", IsCancel = true };
+            var w = new Window { Title = Texts.ModPacksRenameModPack, Width = 420, SizeToContent = SizeToContent.Height, CanResize = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var ok = new Button { Content = Texts.SharedOk, Classes = { "accent" }, IsDefault = true };
+            var cancel = new Button { Content = Texts.SharedCancel, IsCancel = true };
             ok.Click += (s, e) => w.Close(true);
             cancel.Click += (s, e) => w.Close(false);
             Control buttons = Row(ok, cancel);
@@ -358,30 +358,29 @@ namespace ReleaseGate
 
         async Task MovePack(ModPack pack)
         {
-            string picked = await PickFolder("Choose the folder " + pack.Name + " is in now", pack.Folder);
+            string picked = await PickFolder(Texts.ModPacksChooseTheFolderIs(name: pack.Name), pack.Folder);
             if (picked == null || !await AcceptSource(picked)) return;
             string problem = ModPacks.Move(_settings, pack, picked);
             if (problem == null) SaveSettings();
             RefreshPacks();
             QueueHome();
-            Show(_packState, problem ?? pack.Name + " is now read from " + pack.Folder + ". Play links it from there.", problem == null ? Good : Bad);
+            Show(_packState, problem ?? Texts.ModPacksIsNowReadFrom(name: pack.Name, folder: pack.Folder), problem == null ? Good : Bad);
         }
 
         async Task RemovePack(ModPack pack)
         {
             string dest = CurrentInstall();
             List<string> own = ReleaseGate.Launcher.IsInstall(dest) ? ModPacks.OwnFolders(_settings, dest, pack) : new List<string>();
-            if (!await Ask("Remove " + pack.Name + " from the list?\n\nUCU's links or copies of its mods are deleted. The pack's own folder and your saves stay." +
-                (own.Count == 0 ? "" : "\n\nThese folders in UCU's Mods are your own, not the pack's, and are deleted too: " + string.Join(", ", own) + "."))) return;
+            if (!await Ask(Texts.ModPacksRemoveFromTheList(name: pack.Name, ownFoldersNote: own.Count == 0 ? "" : Texts.ModPacksTheseFoldersInUcus(list: string.Join(", ", own))))) return;
             if (ReleaseGate.Launcher.IsInstall(dest) && ModPacks.Linked(_settings, dest) == pack && await RunSwitch(null, false) != 0) return;
             try
             {
                 ModPacks.Remove(_settings, dest, pack);
                 SaveSettings();
                 RefreshPacks();
-                Show(_packState, pack.Name + " is off the list.", Good);
+                Show(_packState, Texts.ModPacksIsOffTheList(name: pack.Name), Good);
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_packState, pack.Name + " couldn't be removed: " + e.Message, Bad); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_packState, Texts.ModPacksCouldntBeRemoved(name: pack.Name, reason: e.Message), Bad); }
             QueueHome();
         }
 
@@ -402,13 +401,13 @@ namespace ReleaseGate
             var command = resync ? new List<string> { "link", "--dest", dest, "--pack", pack.Folder } : new List<string> { "switch", pack == null ? ModPacks.None : pack.Id, "--dest", dest };
             if (resync && pack.Copy) command.Add("--copy");
             if (resync && pack.NoSaves) command.Add("--no-saves");
-            var w = new LinkWindow(pack == null ? "Putting the mod pack aside" : (pack.Copy ? "Copying " : "Linking ") + pack.Name, command.ToArray());
+            var w = new LinkWindow(pack == null ? Texts.ModPacksPuttingTheModPack : (pack.Copy ? Texts.ModPacksCopying2 : Texts.ModPacksLinking2) + " " + pack.Name, command.ToArray());
             _switching = true;
             await w.ShowDialog(this);
             _switching = false;
             RefreshMods();
             QueueHome();
-            Show(_packState, w.Code == 0 ? "" : "The switch stopped with an error (exit " + w.Code + ").", Bad);
+            Show(_packState, w.Code == 0 ? "" : Texts.ModPacksTheSwitchStoppedWith(code: w.Code), Bad);
             return w.Code;
         }
 
@@ -420,7 +419,7 @@ namespace ReleaseGate
             ModPack pack = ModPacks.Selected(_settings);
             if (!ModPacks.NeedsSwitch(_settings, dest, pack)) return true;
             int code = await RunSwitch(pack, false);
-            if (code != 0) Show(_homeStatus, "The game wasn't started" + (code == LinkDeclined ? "." : ", because the mod pack switch stopped. Play tries it again."), code == LinkDeclined ? Plain : Bad);
+            if (code != 0) Show(_homeStatus, code == LinkDeclined ? Texts.ModPacksTheGameWasntStarted : Texts.ModPacksTheGameWasntStartedBecause, code == LinkDeclined ? Plain : Bad);
             return code == 0;
         }
     }

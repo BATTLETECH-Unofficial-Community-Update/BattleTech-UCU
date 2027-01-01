@@ -14,7 +14,7 @@ function Check([string]$what, [bool]$ok) { if ($ok) { "ok   $what" } else { "FAI
 function Put([string]$path, [string]$text) { New-Item -ItemType Directory -Force ([IO.Path]::GetDirectoryName($path)) | Out-Null; [IO.File]::WriteAllText($path, $text) }
 
 New-Item -ItemType Directory -Force "$Root\src", "$Root\mod-link", "$Root\profile", "$Root\desktop", "$Root\no-steam" | Out-Null
-Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"; Copy-Item "$link\link-mods.ps1", "$link\link-mods.sh" "$Root\mod-link\"
+Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\localization" "$Root\src\localization" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"; Copy-Item "$link\link-mods.ps1", "$link\link-mods.sh" "$Root\mod-link\"
 function Swap([string]$file, [string]$old, [string]$new) {
     $f = "$Root\src\src\$file"; $t = [IO.File]::ReadAllText($f); $n = $t.Replace($old, $new)
     if ($n -eq $t) { throw "not found in ${file}: $old" }

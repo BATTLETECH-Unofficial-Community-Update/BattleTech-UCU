@@ -43,7 +43,7 @@
 //                                                            install 2.x. UCU 3.x is the default (--line 3 names it)
 //   --over-2x                                                with --dest holding an existing UCU 2.x install: replaces it with
 //                                                            UCU 3.x in that folder (Lines.cs). Without it a 2.x folder is refused
-//                                                            and the message names --over-2x
+//                                                            and the message names --over-2x; with no --dest it isn't needed
 //   BattleTechUCUSetup --uninstall <install folder>          removes a UCU 2.x install (Uninstall.cs): UCU's files go, saves and the
 //                                                            player's own mods stay; no window and no question. With --dry-run it
 //                                                            only says what would go and stay
@@ -91,7 +91,7 @@ namespace ReleaseGate
             if (n >= 0 && line == 0)
             {
                 AttachConsole(-1);
-                Console.Error.WriteLine("--line takes 2 or 3.");
+                Console.Error.WriteLine(Texts.CommandLineLineTakesOr);
                 return (int)InstallResult.Failed;
             }
             if (line != 0) Lines.Use(line);
@@ -148,9 +148,10 @@ namespace ReleaseGate
             if (backupOnly)
             {
                 AttachConsole(-1);
-                string b = SaveBackup.Run();
-                Console.Out.WriteLine(b ?? "No save backup needed: no BATTLETECH saves found, or every account already has one in " + SaveBackup.BackupRoot + ".");
-                return b != null && b.Contains("couldn't") ? (int)InstallResult.Failed : 0;
+                bool unsaved;
+                string b = SaveBackup.Run(out unsaved);
+                Console.Out.WriteLine(b ?? Texts.CommandLineNoSaveBackupNeeded(backupRoot: SaveBackup.BackupRoot));
+                return unsaved ? (int)InstallResult.Failed : 0;
             }
             if (officialOnly && dest != null)
             {
@@ -159,12 +160,14 @@ namespace ReleaseGate
                 if (line == 0) UseLineOf(d);
                 if (!File.Exists(Path.Combine(d, Installer.RecordName)))
                 {
-                    Console.Error.WriteLine(d + " holds no UCU install.");
+                    Console.Error.WriteLine(Texts.SharedHoldsNoUcuInstall(folder: d));
                     return (int)InstallResult.Failed;
                 }
-                string o = OfficialMods.Apply(d, official, null, null, CancellationToken.None);
-                Console.Out.WriteLine(o ?? "Official mods: nothing to change.");
-                return o != null && o.Contains("couldn't") ? (int)InstallResult.Failed : 0;
+                List<OfficialMod> index = null;
+                bool failed;
+                string o = OfficialMods.Apply(d, official, ref index, null, CancellationToken.None, out failed);
+                Console.Out.WriteLine(o ?? Texts.CommandLineOfficialModsNothingTo);
+                return failed ? (int)InstallResult.Failed : 0;
             }
             if (dest == null && retail == null && !replace)
             {
@@ -188,14 +191,14 @@ namespace ReleaseGate
             if (Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
             if (convert || goBack || originalExe != null)
             {
-                if (dest == null) { Console.Error.WriteLine("This needs --dest with the UCU folder."); return (int)InstallResult.Failed; }
+                if (dest == null) { Console.Error.WriteLine(Texts.CommandLineThisNeedsDestWith); return (int)InstallResult.Failed; }
                 dest = Path.GetFullPath(dest);
                 return (int)(originalExe != null ? ReplaceCommand.OriginalExe(dest, originalExe) : goBack ? ReplaceCommand.GoBack(dest)
                     : ReplaceCommand.Convert(retail ?? Gate.FindRetail(), dest, remote, new InstallProgress(), CancellationToken.None));
             }
             if (replace && dest != null)
             {
-                Console.Error.WriteLine("--replace-original installs into the BATTLETECH folder, so it takes no --dest. Name that folder with --retail.");
+                Console.Error.WriteLine(Texts.CommandLineReplaceOriginalInstallsInto);
                 return (int)InstallResult.Failed;
             }
             return (int)Headless(retail ?? Gate.FindRetail(), dest, remote, dryRun, mods, official, acceptModifiedRetail, repair, replace);
@@ -211,7 +214,7 @@ namespace ReleaseGate
         static int Uninstall(string dest, bool dryRun)
         {
             AttachConsole(-1);
-            string refusal = dest == null ? "Give the install folder: --uninstall <folder>." : Uninstaller.Refusal(dest);
+            string refusal = dest == null ? Texts.CommandLineGiveTheInstallFolder : Uninstaller.Refusal(dest);
             if (refusal != null)
             {
                 Console.Error.WriteLine(refusal);
@@ -222,7 +225,7 @@ namespace ReleaseGate
             try { plan = Uninstaller.Read(dest); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                Console.Error.WriteLine("That folder can't be read: " + e.Message + " Nothing was removed.");
+                Console.Error.WriteLine(Texts.SharedThatFolderCantBe(reason: e.Message));
                 return (int)InstallResult.Failed;
             }
             if (dryRun)
@@ -252,8 +255,8 @@ namespace ReleaseGate
             string zipName = Installer.ZipNameRunFrom();
             using (var d = new OpenFileDialog
             {
-                Title = "Choose the BattleTech UCU zip you downloaded",
-                Filter = "Zip files (*.zip)|*.zip|All files (*.*)|*.*",
+                Title = Texts.CommandLineChooseTheBattletechUcu,
+                Filter = Texts.CommandLineZipFilesZipZip,
                 FileName = zipName ?? "",
             })
             {
@@ -323,7 +326,7 @@ namespace ReleaseGate
             string there = ReplacedFolder.Is(dest) ? dest : dest == null && ReplacedFolder.Is(retail) ? Installer.TidyRetail(retail) : null;
             if (there != null && ReplacedFolder.StoreRestored(there))
             {
-                if (!replace) { Console.Error.WriteLine(ReplaceCommand.StoreRestoredText + " Use --replace-original to replace it again, or --restore-original to remove what is left of UCU."); return InstallResult.Failed; }
+                if (!replace) { Console.Error.WriteLine(Texts.CommandLineUseReplaceOriginalTo(storeRestoredText: ReplaceCommand.StoreRestoredText)); return InstallResult.Failed; }
                 there = null;
             }
             if (there != null)
@@ -346,7 +349,7 @@ namespace ReleaseGate
             }
             if (remote != null)
             {
-                Console.Out.WriteLine("Reading " + remote + "...");
+                Console.Out.WriteLine(Texts.SharedReading(installFolder: remote));
                 RemotePackage p;
                 try { p = Remote.Open(remote, CancellationToken.None); }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
@@ -356,12 +359,12 @@ namespace ReleaseGate
                 }
                 if (p.NeedsNewerInstaller && Handed)
                 {
-                    Console.Error.WriteLine("Release " + p.Version + " needs a newer installer than the one it ships.");
+                    Console.Error.WriteLine(Texts.SharedReleaseNeedsANewer(version: p.Version));
                     return InstallResult.Failed;
                 }
                 if (p.NeedsNewerInstaller)
                 {
-                    Console.Out.WriteLine("Release " + p.Version + " needs a newer installer; starting the one it ships.");
+                    Console.Out.WriteLine(Texts.CommandLineReleaseNeedsANewer(version: p.Version));
                     try
                     {
                         using (var newer = Remote.StartNewerInstaller(p, ArgumentsFor(remote), true, CancellationToken.None))
@@ -377,11 +380,11 @@ namespace ReleaseGate
                     }
                 }
                 Installer.UseRemote(p);
-                Console.Out.WriteLine(string.Format("Release {0}: {1} package files in {2} data parts.", p.Version, p.Blobs.Count, p.Blobs.Values.Select(b => b.Part).Distinct().Count()));
+                Console.Out.WriteLine(Texts.CommandLineReleasePackageFilesIn(version: p.Version, count: p.Blobs.Count, parts: p.Blobs.Values.Select(b => b.Part).Distinct().Count()));
             }
             if (retail == null)
             {
-                Console.Error.WriteLine("BATTLETECH was found neither in your Steam libraries nor in GOG's registry. Pass --retail <folder>.");
+                Console.Error.WriteLine(Texts.SharedPassRetail(gameFile: "BattleTech.exe"));
                 return InstallResult.NoRetail;
             }
             RetailCheck c = Installer.Check(retail);
@@ -397,7 +400,14 @@ namespace ReleaseGate
                 Console.Error.WriteLine(problem);
                 return InstallResult.Failed;
             }
+            bool ownFolder = dest == null;
             dest = Path.GetFullPath(dest ?? (replace ? ReplaceInstall.StagingFor(c.Folder) : SetupForm.DefaultDest(c.Folder)));
+            // No --dest: the default folder is 3.x's, so a 2.x install there is replaced without --over-2x.
+            if (ownFolder && !replace && Lines.Current == Lines.Three && Lines.Of(dest) == Lines.Two && Lines.ExistingTwo(dest))
+            {
+                Console.Out.WriteLine(Texts.CommandLineUcuInIsReplaced(installFolder: dest));
+                Lines.Over2x = true;
+            }
             Installer.Plan checkedPlan;
             problem = Installer.CheckDest(dest, c, out checkedPlan, null, false, repair);
             if (problem != null)
@@ -412,8 +422,7 @@ namespace ReleaseGate
             if (remote != null)
             {
                 Installer.Plan plan = checkedPlan ?? Installer.PlanInstall(c, dest, null, repair);
-                Console.Out.WriteLine(string.Format("{0} files to write ({1:F2} GiB), {2} up to date, {3} to remove; {4} package files to download ({5:F2} GiB).",
-                    plan.Files, plan.WriteBytes / 1073741824.0, plan.Same, plan.Remove, plan.Fetch.Count, plan.FetchBytes / 1073741824.0));
+                Console.Out.WriteLine(Texts.CommandLineFilesToWriteGib(files: plan.Files, size: string.Format("{0:F2}", plan.WriteBytes / 1073741824.0), same: plan.Same, remove: plan.Remove, packageFiles: plan.Fetch.Count, downloadSize: string.Format("{0:F2}", plan.FetchBytes / 1073741824.0)));
                 if (dryRun) return InstallResult.Installed;
                 problem = Installer.ProbeWrite(dest);
                 if (problem != null)
@@ -432,7 +441,7 @@ namespace ReleaseGate
             {
                 if (dryRun)
                 {
-                    Console.Error.WriteLine("--dry-run needs --remote.");
+                    Console.Error.WriteLine(Texts.CommandLineDryRunNeedsRemote);
                     return InstallResult.Failed;
                 }
                 problem = Installer.ProbeWrite(dest);
@@ -478,7 +487,7 @@ namespace ReleaseGate
             string m = Installer.ApplyMods(dest, mods ?? Installer.ModsWanted(dest));
             if (m != null) Console.Out.WriteLine(m);
             string c2 = Launcher.DefaultCombatSaves(dest);
-            if (c2 != null) Console.Error.WriteLine("In-mission saves couldn't be turned on: " + c2);
+            if (c2 != null) Console.Error.WriteLine(Texts.CommandLineInMissionSavesCouldnt(reason: c2));
             string o = OfficialMods.Apply(dest, official, null, Installer.Remote != null ? Installer.Remote.Version : null, CancellationToken.None);
             if (o != null) Console.Out.WriteLine(o);
             string b = SaveBackup.Run();

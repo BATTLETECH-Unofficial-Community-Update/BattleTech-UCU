@@ -488,7 +488,9 @@ namespace ModOptions.Core
             var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < candidateDirs.Count; i++)
             {
-                ModOptionsManifest manifest = InspectModFolder(candidateDirs[i], profilesDir, runtimeModSet, runtimeIgnoredKeys);
+                ModOptionsManifest manifest;
+                try { manifest = InspectModFolder(candidateDirs[i], profilesDir, runtimeModSet, runtimeIgnoredKeys); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { continue; }     // a link that leads nowhere, which Directory.Exists still finds: the other mods are listed
                 if (manifest == null || manifest.IgnoreAll || manifest.Options.Count == 0 || !seenIds.Add(manifest.ModId))
                     continue;
                 ModOptionsStore.LoadValues(manifest);

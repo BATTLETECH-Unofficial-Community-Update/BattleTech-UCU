@@ -100,7 +100,7 @@ namespace ReleaseGate
 
         static string Real(string path, int depth)
         {
-            if (depth > 40) throw new IOException("Too many links in " + path);
+            if (depth > 40) throw new IOException(Texts.LauncherTooManyLinksIn(path: path));
             string root = Path.GetPathRoot(path);
             string[] parts = path.Substring(root.Length).Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries);
             string cur = root;

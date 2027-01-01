@@ -336,7 +336,7 @@ namespace ReleaseGate
                 s.ReleaseAsked = before;
                 return null;
             }
-            return "UCU " + Bare(latest) + " is available. You have " + Bare(installed) + ".\n\nUpdate now? Only the files that changed are downloaded; your saves and settings stay.";
+            return Texts.LauncherUcuIsAvailableYou(newVersion: Bare(latest), installedVersion: Bare(installed));
         }
 
         /// <summary>Release pages are shown on the main repository, which carries the notes; the data repository's copy has only files.</summary>
@@ -416,7 +416,7 @@ namespace ReleaseGate
         }
 
         /// <summary>The text under the option, on every system (Sam, 2026-12-21).</summary>
-        public const string CombatSavesAbout = "Modpacks disable combat saves because the original save system was challenging for mods to support and many mods stopped doing so. UCU adds adapters to each of these mods to make combat saves safe again. We recommend enabling this option; even if you find a problem, your out-of-combat saves don't change so the risk is low!";
+        public const string CombatSavesAbout = Texts.LauncherModpacksDisableCombatSaves;
 
         public static bool CombatSavesEnabled(string dest)
         {
@@ -488,7 +488,7 @@ namespace ReleaseGate
         public static string UnixPath(string dos)
         {
             IntPtr p = wine_get_unix_file_name(dos);
-            if (p == IntPtr.Zero) throw new IOException("Wine has no Linux path for " + dos);
+            if (p == IntPtr.Zero) throw new IOException(Texts.LauncherWineHasNoLinux(dos: dos));
             try
             {
                 int n = 0;
@@ -667,22 +667,22 @@ namespace ReleaseGate
                 bool bundledModTek = File.Exists(Path.Combine(support, "ModTek", "lib", "ModTek.Preloader.dll"));
                 string ucuModTek = Path.Combine(mods, "ModTek");
                 if (!File.Exists(Path.Combine(ucuModTek, "lib", "ModTek.Preloader.dll")))
-                    bad.Add(link.Junction && !bundledModTek ? "ModTek can't be reached through the link: the mod pack may have been moved, renamed or uninstalled" : "Mods\\ModTek is missing");
+                    bad.Add(link.Junction && !bundledModTek ? Texts.LauncherModtekCantBeReached : Texts.LauncherModsModtekIsMissing);
                 else if (bundledModTek && (File.GetAttributes(ucuModTek) & FileAttributes.ReparsePoint) != 0)
-                    bad.Add("Mods\\ModTek is linked to the pack's ModTek instead of UCU's ModTek");
+                    bad.Add(Texts.LauncherModsModtekIsLinked);
                 // The release's own loader files: the installer updates ModSupport but leaves the root's copies alone.
                 foreach (string f in Installer.LoaderFiles(support))
                 {
                     string mine = Path.Combine(dest, f), want = Path.Combine(support, f);
                     if (!File.Exists(want)) continue;   // a release with no ModSupport folder: the script used its own payload
-                    if (!File.Exists(mine)) bad.Add(f + " is missing");
-                    else if (!SameBytes(mine, want)) bad.Add(f + " isn't this UCU version's (it differs from ModSupport\\" + f + ")");
+                    if (!File.Exists(mine)) bad.Add(Texts.LauncherIsMissing(file: f));
+                    else if (!SameBytes(mine, want)) bad.Add(Texts.LauncherIsntThisUcuVersions(file: f));
                 }
                 if (!link.Junction || string.IsNullOrEmpty(link.Source)) return bad;
                 string pack = PackMods(link.Source);
                 if (pack == null)
                 {
-                    bad.Add(link.Source + " no longer holds a ModTek pack");
+                    bad.Add(Texts.LauncherNoLongerHoldsA(source: link.Source));
                     return bad;
                 }
                 // What link-mods.ps1 links: every folder of the pack's Mods but the caches and the mods the player skipped.
@@ -695,17 +695,17 @@ namespace ReleaseGate
                 // A junction whose mod the pack no longer has points at nothing; a real folder is a local override and stays.
                 List<string> gone = have.Where(d => (File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0 && !packNames.Contains(Path.GetFileName(d)))
                     .Select(Path.GetFileName).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
-                if (added.Count > 0) bad.Add(added.Count + " mod(s) in the pack aren't linked: " + string.Join(", ", added.Take(5)) + (added.Count > 5 ? ", ..." : ""));
-                if (gone.Count > 0) bad.Add(gone.Count + " linked mod(s) are gone from the pack: " + string.Join(", ", gone.Take(5)) + (gone.Count > 5 ? ", ..." : ""));
+                if (added.Count > 0) bad.Add(Texts.LauncherModInThePack(count: added.Count, list: string.Join(", ", added.Take(5)), andMore: added.Count > 5 ? ", ..." : ""));
+                if (gone.Count > 0) bad.Add(Texts.LauncherLinkedModAreGone(count: gone.Count, list: string.Join(", ", gone.Take(5)), andMore: gone.Count > 5 ? ", ..." : ""));
                 if (!bundledModTek)
                 {
                     string now = ModTekVersion(pack);
-                    if (link.ModTek != null && now != null && now != link.ModTek) bad.Add("the pack's ModTek changed from " + link.ModTek + " to " + now);
+                    if (link.ModTek != null && now != null && now != link.ModTek) bad.Add(Texts.LauncherThePacksModtekChanged(modTek: link.ModTek, now: now));
                 }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
             {
-                bad.Add("the linked mods couldn't be checked: " + e.Message);
+                bad.Add(Texts.LauncherTheLinkedModsCouldnt(reason: e.Message));
             }
             return bad;
         }
@@ -768,7 +768,7 @@ namespace ReleaseGate
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
             {
-                return "The launcher couldn't be copied into the install: " + e.Message;
+                return Texts.LauncherTheLauncherCouldntBeCopied(reason: e.Message);
             }
         }
 
@@ -811,7 +811,7 @@ namespace ReleaseGate
             try
             {
                 Type t = Type.GetTypeFromProgID("WScript.Shell");
-                if (t == null) return "Windows Script Host isn't available, so no shortcut could be made.";
+                if (t == null) return Texts.LauncherWindowsScriptHostIsnt;
                 object shell = Activator.CreateInstance(t);
                 try
                 {
@@ -830,14 +830,14 @@ namespace ReleaseGate
             }
             catch (Exception e) when (e is TargetInvocationException || e is System.Runtime.InteropServices.COMException || e is UnauthorizedAccessException || e is IOException)
             {
-                return "The shortcut couldn't be made: " + (e.InnerException ?? e).Message;
+                return Texts.LauncherTheShortcutCouldntBe(reason: (e.InnerException ?? e).Message);
             }
         }
 
         /// <summary>The name of a shortcut to the launcher, without .lnk.</summary>
         public const string ShortcutName = "BattleTech UCU";
 
-        public const string ShortcutOffer = "UCU is installed.\n\nCreate a shortcut to the launcher on your desktop?";
+        public const string ShortcutOffer = Texts.LauncherUcuIsInstalledCreate;
 
         /// <summary>
         /// True when installing into dest is this line's first install, so the window offers a desktop shortcut after it: not an update,

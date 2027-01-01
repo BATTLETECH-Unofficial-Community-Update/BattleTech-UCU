@@ -8,7 +8,7 @@ namespace ReleaseGate
 {
     static class ReplaceCommand
     {
-        public const string StoreRestoredText = "The store has put the original BATTLETECH back over UCU in this folder.";
+        public const string StoreRestoredText = Texts.ReplaceTheStoreHasPut;
 
         public static void Followed(string retail, string was)
         {
@@ -16,19 +16,19 @@ namespace ReleaseGate
             LauncherSettings s = LauncherSettings.Load();
             ReplaceInstall.Follow(s, retail, was);
             string problem = s.Save();
-            if (problem != null) Console.Error.WriteLine("The launcher's settings couldn't be saved: " + problem);
+            if (problem != null) Console.Error.WriteLine(Texts.SharedSettingsCouldntBeSaved(problem: problem));
         }
 
         /// <summary>A side-by-side install that is up to date takes the original's place, or a conversion that stopped is finished.</summary>
         public static InstallResult Convert(string retail, string dest, string remote, InstallProgress progress, CancellationToken stop)
         {
             string message;
-            if (retail == null) { Console.Error.WriteLine("BATTLETECH was not found. Pass --retail <folder>."); return InstallResult.NoRetail; }
+            if (retail == null) { Console.Error.WriteLine(Texts.SharedPassRetail(gameFile: ReplacedFolder.Exe ?? "BattleTech.app")); return InstallResult.NoRetail; }
             if (ReplacedFolder.Is(retail) && !ReplacedFolder.StoreRestored(retail))
             {
                 // Stopped partway: the swap only goes forward.
                 bool finished = ReplaceInstall.Finish(retail, progress, out message);
-                (finished ? Console.Out : Console.Error).WriteLine(message ?? "UCU already replaced the original there.");
+                (finished ? Console.Out : Console.Error).WriteLine(message ?? Texts.ReplaceUcuAlreadyReplacedThe);
                 if (finished && message != null) Followed(retail, dest);
                 return finished ? InstallResult.Installed : InstallResult.Failed;
             }
@@ -38,7 +38,7 @@ namespace ReleaseGate
                 RemotePackage p;
                 try { p = Remote.Open(remote, stop); }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Console.Error.WriteLine(e.Message); return InstallResult.Failed; }
-                if (p.NeedsNewerInstaller) { Console.Error.WriteLine("Release " + p.Version + " needs a newer installer. Update UCU first."); return InstallResult.Failed; }
+                if (p.NeedsNewerInstaller) { Console.Error.WriteLine(Texts.SharedReleaseNeedsANewerInstaller(version: p.Version)); return InstallResult.Failed; }
                 Installer.UseRemote(p);
             }
             RetailCheck c = Installer.Check(retail);
@@ -54,7 +54,7 @@ namespace ReleaseGate
         /// <summary>UCU leaves the original's folder; the store then downloads the original again.</summary>
         public static InstallResult GoBack(string dest)
         {
-            string message = ReplacedFolder.Is(dest) ? Uninstaller.Refusal(dest) : dest + " is not a UCU install that replaced the original BATTLETECH.";
+            string message = ReplacedFolder.Is(dest) ? Uninstaller.Refusal(dest) : Texts.ReplaceIsNotAUcu(installFolder: dest);
             if (message != null) { Console.Error.WriteLine(message); return InstallResult.Failed; }
             Uninstaller.Plan plan = Uninstaller.Read(dest);
             bool done = Uninstaller.Run(plan, new InstallProgress(), out message);
@@ -66,9 +66,9 @@ namespace ReleaseGate
         /// <summary>"on" puts the original's exe and mods in place for a mod pack's own installer; "off" puts UCU back.</summary>
         public static InstallResult OriginalExe(string dest, string to)
         {
-            if (to != "on" && to != "off") { Console.Error.WriteLine("The original's exe goes on or off."); return InstallResult.Failed; }
+            if (to != "on" && to != "off") { Console.Error.WriteLine(Texts.ReplaceTheOriginalsExeGoes); return InstallResult.Failed; }
             string problem = to == "on" ? ReplaceInstall.PreparePackUpdate(dest) : ReplaceInstall.FinishPackUpdate(dest);
-            (problem == null ? Console.Out : Console.Error).WriteLine(problem ?? (to == "on" ? "The original's exe and mods are in place. Run the mod pack's installer, then this again with off." : "UCU is back in place."));
+            (problem == null ? Console.Out : Console.Error).WriteLine(problem ?? (to == "on" ? Texts.ReplaceTheOriginalsExeAnd : Texts.ReplaceUcuIsBackIn));
             return problem == null ? InstallResult.Installed : InstallResult.Failed;
         }
     }

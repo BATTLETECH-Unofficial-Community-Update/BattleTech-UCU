@@ -34,18 +34,18 @@ namespace ReleaseGate
         /// <summary>Why this checked original can't be replaced, or null. Reads only.</summary>
         public static string Refusal(RetailCheck c)
         {
-            if (c.Replaced != null) return "UCU already replaced the original in that folder.";
-            if (c.Originals == null) return "This release can't replace the original BATTLETECH. Keep it and install UCU beside it, or wait for a newer release.";
+            if (c.Replaced != null) return Texts.ReplaceUcuAlreadyReplacedThe;
+            if (c.Originals == null) return Texts.ReplaceThisReleaseCantReplace;
             string retail = Full(c.Folder), staging = StagingFor(retail);
-            if (Path.GetPathRoot(retail).TrimEnd('\\', '/') == retail) return "BATTLETECH is at the root of a drive, so it can't be replaced there.";
-            if (Uninstaller.IsLink(retail)) return "Your BATTLETECH folder is a link. Choose the real folder.";
+            if (Path.GetPathRoot(retail).TrimEnd('\\', '/') == retail) return Texts.ReplaceBattletechIsAtThe;
+            if (Uninstaller.IsLink(retail)) return Texts.ReplaceYourBattletechFolderIs;
             foreach (string rel in c.Entries.Select(e => e.Path).Concat(c.Originals.Select(f => f.Path)))
-                if (!Uninstaller.SafeRelative(retail, rel)) return "This package lists a file outside its own folder. Nothing was changed.";
+                if (!Uninstaller.SafeRelative(retail, rel)) return Texts.SharedThisPackageListsA;
             foreach (string dir in c.Entries.Select(e => Path.GetDirectoryName(e.Path)).Distinct(StringComparer.OrdinalIgnoreCase).Where(d => d.Length > 0))
-                if (Uninstaller.ThroughLink(retail, dir + "/x")) return "Inside your BATTLETECH folder, " + dir + " is a link. Replace it with a real folder first.";
+                if (Uninstaller.ThroughLink(retail, dir + "/x")) return Texts.ReplaceInsideYourBattletechFolder(dir: dir);
             if (Directory.Exists(staging) && Directory.EnumerateFileSystemEntries(staging).Any() && !File.Exists(Path.Combine(staging, Installer.RecordName)) && !Installer.Unfinished(staging))
-                return staging + " is in the way. Move it somewhere else first.";
-            if (GameRunning(retail)) return "The game is running. Close it, then try again.";
+                return Texts.ReplaceIsInTheWay(staging: staging);
+            if (GameRunning(retail)) return Texts.SharedTheGameIsRunning;
             return null;
         }
 
@@ -70,16 +70,16 @@ namespace ReleaseGate
         public static string ConvertRefusal(RetailCheck c, string ucu)
         {
             string retail = Full(c.Folder);
-            if (ReplacedFolder.Is(ucu)) return "UCU already replaced the original there.";
-            if (!Launcher.HasInstall(ucu) || Lines.Of(ucu) != Lines.Three) return ucu + " holds no UCU 3.x install.";
-            if (Uninstaller.IsLink(ucu)) return "The UCU folder is a link. Open the launcher in the real folder.";
+            if (ReplacedFolder.Is(ucu)) return Texts.ReplaceUcuAlreadyReplacedThe;
+            if (!Launcher.HasInstall(ucu) || Lines.Of(ucu) != Lines.Three) return Texts.ReplaceHoldsNoUcuInstall(ucu: ucu);
+            if (Uninstaller.IsLink(ucu)) return Texts.SharedTheUcuFolderIs;
             if ((ucu + Path.DirectorySeparatorChar).StartsWith(retail + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                || (retail + Path.DirectorySeparatorChar).StartsWith(ucu + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return "One of the two folders is inside the other.";
-            if (GameRunning(ucu)) return "The game is running. Close it, then try again.";
+                || (retail + Path.DirectorySeparatorChar).StartsWith(ucu + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return Texts.ReplaceOneOfTheTwo;
+            if (GameRunning(ucu)) return Texts.SharedTheGameIsRunning;
             string refusal = Refusal(c);
             if (refusal != null) return refusal;
             Installer.Plan left = Installer.PlanInstall(c, ucu);
-            return left.Files > 0 || left.Remove > 0 || Installer.Unfinished(ucu) ? "UCU has to be complete and up to date first. Use Repair / update, then try again." : null;
+            return left.Files > 0 || left.Remove > 0 || Installer.Unfinished(ucu) ? Texts.ReplaceUcuHasToBe : null;
         }
 
         /// <summary>
@@ -100,12 +100,12 @@ namespace ReleaseGate
                 {
                     if (Directory.Exists(staging) && Directory.EnumerateFileSystemEntries(staging).Any() && !File.Exists(Path.Combine(staging, CopyingName)))
                     {
-                        message = staging + " is in the way: a replacement that didn't finish left it. Delete it, then try again.";
+                        message = Texts.ReplaceIsInTheWayA(staging: staging);
                         return false;
                     }
                     long need = FolderBytes(ucu), free = new DriveInfo(Path.GetPathRoot(retail)).AvailableFreeSpace;
                     if (Directory.Exists(staging)) need -= FolderBytes(staging);
-                    if (free < need) { message = string.Format("The drive with BATTLETECH needs {0:F1} GiB free to copy UCU there first, and has {1:F1} GiB. Nothing was changed.", need / 1073741824.0, free / 1073741824.0); return false; }
+                    if (free < need) { message = Texts.ReplaceTheDriveWithBattletech(size: string.Format("{0:F1}", need / 1073741824.0), free: string.Format("{0:F1}", free / 1073741824.0)); return false; }
                     progress.Done = 0;
                     progress.Total = need;
                     Directory.CreateDirectory(staging);
@@ -116,8 +116,8 @@ namespace ReleaseGate
                     File.Delete(Path.Combine(staging, CopyingName));
                 }
             }
-            catch (OperationCanceledException) { message = "Stopped. Nothing was changed; the next try goes on from here."; return false; }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { message = "Nothing was changed: " + e.Message; return false; }
+            catch (OperationCanceledException) { message = Texts.ReplaceStoppedNothingWasChanged; return false; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { message = Texts.ReplaceNothingWasChanged2(reason: e.Message); return false; }
             return Swap(c, staging, ucu, progress, stop, out message);
         }
 
@@ -169,7 +169,7 @@ namespace ReleaseGate
 #if UCU_MAC
             File.CreateSymbolicLink(to, new FileInfo(from).LinkTarget);
 #else
-            throw new IOException(from + " is a link. Remove it or put the real folder there, then try again.");
+            throw new IOException(Texts.ReplaceIsALinkRemove(from: from));
 #endif
         }
 
@@ -203,7 +203,7 @@ namespace ReleaseGate
             if (message != null) return false;
             string staging = StagingFor(c.Folder);
             Installer.Plan left = Installer.PlanInstall(c, staging);
-            if (left.Files > 0 || Installer.Unfinished(staging)) { message = "UCU isn't complete in " + staging + " yet (" + left.Files + " files to go). Nothing was changed."; return false; }
+            if (left.Files > 0 || Installer.Unfinished(staging)) { message = Texts.ReplaceUcuIsntCompleteIn(staging: staging, files: left.Files); return false; }
             return Swap(c, staging, null, progress, stop, out message);
         }
 
@@ -241,11 +241,11 @@ namespace ReleaseGate
                 ReplacedFolder.Write(retail, m);
                 if (before != null) File.Delete(ReplacedFolder.SavedFile(before.Id));
             }
-            catch (OperationCanceledException) { Undo(retail, m, kept); message = "Stopped. Your original BATTLETECH wasn't changed."; return false; }
+            catch (OperationCanceledException) { Undo(retail, m, kept); message = Texts.ReplaceStoppedYourOriginalBattletech; return false; }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is CryptographicException || e is InvalidDataException)
             {
                 Undo(retail, m, kept);
-                message = "Your original BATTLETECH wasn't changed: " + e.Message;
+                message = Texts.ReplaceYourOriginalBattletechWasntChanged(reason: e.Message);
                 return false;
             }
             return Finish(retail, progress, out message);
@@ -276,7 +276,7 @@ namespace ReleaseGate
             if (exe == null) return;
             string keep = Path.Combine(retail, ReplacedFolder.KeepName);
             File.Copy(Path.Combine(retail, ReplacedFolder.Exe), Path.Combine(keep, ReplacedFolder.Exe), true);
-            if (!Same(Path.Combine(keep, ReplacedFolder.Exe), exe)) throw new IOException("the original " + ReplacedFolder.Exe + " isn't the one this release knows");
+            if (!Same(Path.Combine(keep, ReplacedFolder.Exe), exe)) throw new IOException(Texts.ReplaceTheOriginalIsntThe(gameFile: ReplacedFolder.Exe));
         }
 
         /// <summary>Finishes a swap that started, from any point it stopped at. The package isn't needed. A null message: there was nothing to finish.</summary>
@@ -290,7 +290,7 @@ namespace ReleaseGate
                 if (m == null || (m.State != ReplacedFolder.Swapping && m.From == null)) return true;
                 if (m.State == ReplacedFolder.Swapping)
                 {
-                    if (GameRunning(retail)) { message = "The game is running. Close it, then try again."; return false; }
+                    if (GameRunning(retail)) { message = Texts.SharedTheGameIsRunning; return false; }
                     var original = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
                     var gone = new List<string>();
                     foreach (string line in File.ReadAllLines(Path.Combine(retail, ListName)))
@@ -315,7 +315,7 @@ namespace ReleaseGate
                         string record = Path.Combine(m.Staging, Installer.RecordName), to = Path.Combine(retail, Installer.RecordName);
                         if (File.Exists(record)) { File.Delete(to); File.Move(record, to); }
                     }
-                    if (!File.Exists(Path.Combine(retail, Installer.RecordName))) throw new IOException(m.Staging + " is gone, so the replacement can't be finished");
+                    if (!File.Exists(Path.Combine(retail, Installer.RecordName))) throw new IOException(Texts.ReplaceIsGoneSoThe(staging: m.Staging));
 #if UCU_MAC
                     NameCodebook(retail);
 #endif
@@ -338,12 +338,12 @@ namespace ReleaseGate
                     m.From = null;
                     ReplacedFolder.Write(retail, m);
                 }
-                message = "UCU replaced your original BATTLETECH in " + retail + ".";
+                message = Texts.ReplaceUcuReplacedYourOriginal;
                 return true;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidDataException || e is FormatException || e is IndexOutOfRangeException)
             {
-                message = "Replacing the original stopped partway: " + e.Message.TrimEnd('.') + ". Close the game and any program using that folder, then run this again to finish it.";
+                message = Texts.ReplaceReplacingTheOriginalStopped(reason: e.Message.TrimEnd('.'));
                 return false;
             }
         }

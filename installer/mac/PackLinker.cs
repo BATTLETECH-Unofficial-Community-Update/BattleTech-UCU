@@ -41,10 +41,10 @@ namespace ReleaseGate
         /// <summary>Why no pack can be linked to this install, or null.</summary>
         public static string Problem(string dest)
         {
-            if (!Launcher.IsInstall(dest)) return "Install UCU first.";
+            if (!Launcher.IsInstall(dest)) return Texts.SharedInstallUcuFirst;
             string support = Path.Combine(dest, "ModSupport");
             return File.Exists(Path.Combine(support, "ModTek", "lib", "ModTek.Preloader.dll")) && File.Exists(Path.Combine(support, MacMods.BattleHingeConfig))
-                ? null : "This install has no UCU 3.x mod loader in its ModSupport folder: update UCU to link a pack.";
+                ? null : Texts.SharedThisInstallHasNoLoader;
         }
 
         static bool IsLink(string path) { return new FileInfo(path).LinkTarget != null; }
@@ -61,7 +61,7 @@ namespace ReleaseGate
         {
             string problem = Problem(dest);
             if (problem != null) throw new IOException(problem);
-            if (MacLauncher.GameRunning(dest)) throw new IOException("BattleTech is running. Close it and run this again.");
+            if (MacLauncher.GameRunning(dest)) throw new IOException(Texts.SharedTheGameIsRunning);
             string marker = Path.Combine(dest, Launcher.LinkMarker), legacy = Path.Combine(dest, Launcher.LegacyLinkMarker);
             if (!File.Exists(marker) && File.Exists(legacy)) File.Move(legacy, marker);
         }
@@ -73,13 +73,13 @@ namespace ReleaseGate
 
         public static void Link(string dest, string pack, bool copy, bool saves)
         {
-            Step("check", 0, 0, "Checking both installs");
+            Step("check", 0, 0, Texts.ModPacksCheckingBothInstalls);
             CheckReady(dest);
             string root = Root(dest), mods = Path.Combine(root, "Mods"), marker = Path.Combine(dest, Launcher.LinkMarker);
             pack = Path.TrimEndingDirectorySeparator(Path.GetFullPath(pack));
             string packMods = Launcher.PackMods(pack);
-            if (packMods == null) throw new IOException(pack + " holds no ModTek v4 pack. Choose the pack's install, or its Mods folder.");
-            if (Real(packMods) == Real(mods)) throw new IOException(packMods + " is UCU's own Mods folder. Choose the pack's folder in its own install.");
+            if (packMods == null) throw new IOException(Texts.SharedHoldsNoModtekPack(pack: pack));
+            if (Real(packMods) == Real(mods)) throw new IOException(Texts.SharedIsUcusOwnMods(packMods: packMods));
             // The install's own Mods chosen directly is that install: the music and saves beside it are the pack's.
             if (packMods == pack && Path.GetFileName(pack) == "Mods")
             {
@@ -94,8 +94,8 @@ namespace ReleaseGate
             if (before == null)
             {
                 if (Directory.Exists(mods) && (IsLink(mods) || Directory.GetFileSystemEntries(mods).Any(e => !owned(e) && !CacheDirs.Contains(Path.GetFileName(e), Names))))
-                    throw new IOException(mods + " holds mods this launcher didn't put there. Move them aside and link again.");
-                foreach (string d in SideDirs) if (Exists(Path.Combine(root, d))) throw new IOException(Path.Combine(root, d) + " already exists and this launcher didn't make it. Move it aside and link again.");
+                    throw new IOException(Texts.ModPacksHoldsModsThisLauncherDidnt(folder: mods));
+                foreach (string d in SideDirs) if (Exists(Path.Combine(root, d))) throw new IOException(Texts.ModPacksAlreadyExistsAndThis(path: Path.Combine(root, d)));
             }
             if (!copy) ProbeLinks(root, pack);
 
@@ -109,16 +109,16 @@ namespace ReleaseGate
             string[] entries = Directory.GetFileSystemEntries(packMods).Where(e => !CacheDirs.Contains(Path.GetFileName(e), Names) && !owned(Path.Combine(mods, Path.GetFileName(e))) && !Names.Equals(Path.GetFileName(e), "ModTek")).OrderBy(e => e, Names).ToArray();
             if (copy)
             {
-                Step("check", 0, 0, "Measuring the pack");
+                Step("check", 0, 0, Texts.ModPacksMeasuringThePack);
                 modBytes = entries.Sum(Bytes) + sideDirs.Sum(d => Bytes(Path.Combine(packRoot, d)));
             }
             long need = modBytes + saveBytes, free = new DriveInfo(dest).AvailableFreeSpace;
-            if (free < need * 1.05) throw new IOException(string.Format("This needs {0:F1} GiB free for {1}, and {2:F1} GiB is free.", need / 1073741824.0, dest, free / 1073741824.0));
+            if (free < need * 1.05) throw new IOException(Texts.ModPacksThisNeedsGibFree(size: string.Format("{0:F1}", need / 1073741824.0), installFolder: dest, free: string.Format("{0:F1}", free / 1073741824.0)));
 
             Say("Pack: " + pack);
             Say("UCU: " + dest);
-            Say((copy ? "Copying" : "Linking") + string.Format(" the mods. {0:F1} GiB to copy. The pack's folder is only read.", need / 1073741824.0));
-            if (packRoot == null) Say("That is a Mods folder: only its mods are taken, not the music or saves beside it.");
+            Say(Texts.ModPacksTheModsGibTo(linkingOrCopying: copy ? Texts.ModPacksCopying2 : Texts.ModPacksLinking2, size: string.Format("{0:F1}", need / 1073741824.0)));
+            if (packRoot == null) Say(Texts.ModPacksThatIsAMods);
 
             // Incomplete before the first mod and whole at the end, so a link that stops halfway can be run again and the launcher doesn't start
             // the game on it. Until the end a copy's mods count as copies, so the next run replaces them.
@@ -155,28 +155,28 @@ namespace ReleaseGate
                 else if (copy) { if (IsLink(to)) Remove(to); copied.Mirror(from, to); }
                 else { Remove(to); Directory.CreateSymbolicLink(to, from); }
             }
-            Say((copy ? "Copied " : "Linked ") + folders + " mod folders.");
-            if (kept.Count > 0) Say("Kept as local overrides (real folders): " + string.Join(", ", kept));
+            Say(Texts.ModPacksModFolders(count: (copy ? Texts.ModPacksCopied : Texts.ModPacksLinked) + folders));
+            if (kept.Count > 0) Say(Texts.ModPacksKeptAsLocalOverrides(list: string.Join(", ", kept)));
 
-            Step("modtek", 0, 0, "Setting up ModTek");
+            Step("modtek", 0, 0, Texts.ModPacksSettingUpModtek);
             MacMods.Place(dest, root);
             List<string> carried = CarryInjectors(mods, packMods, before, names => WriteMarker(marker, pack, copies, saveDirs.Count > 0, names, true));
-            if (carried.Count > 0) Say("Carried " + carried.Count + " injector file(s) from the pack's ModTek into UCU's: " + string.Join(", ", carried));
+            if (carried.Count > 0) Say(Texts.ModPacksCarriedInjectorFileFrom(count: carried.Count, list: string.Join(", ", carried)));
 
             if (saveDirs.Count > 0)
             {
-                Step("saves", 0, saveBytes, "Copying saves");
+                Step("saves", 0, saveBytes, Texts.ModPacksCopyingSaves);
                 var saver = new Copier("saves", saveBytes);
                 foreach (var s in saveDirs) saver.AddNewer(s.From, s.To);
-                Say("Copied the pack's saves; a save made in UCU since is kept.");
+                Say(Texts.ModPacksCopiedThePacksSaves);
             }
             WriteMarker(marker, pack, copy, saveDirs.Count > 0, carried, false);
             Say("");
-            Say("The pack is " + (copy ? "copied. Run this again after the pack updates." : "linked. Its updates reach UCU on their own; run this again when the pack adds or removes a mod. Both games share the linked mods' settings and logs."));
+            Say(Texts.ModPacksThePackIs(result: copy ? Texts.ModPacksCopiedRunThisAgain : Texts.ModPacksLinkedItsUpdatesReach));
 #if UCU_LINUX
-            if (!MacMods.Native(dest)) Say("Proton loads mods only with this in UCU's Steam launch options: WINEDLLOVERRIDES=\"winhttp=n,b\" %command%");
+            if (!MacMods.Native(dest)) Say(Texts.ModPacksProtonLoadsModsOnly);
 #endif
-            Say("The first start builds ModTek's cache and is slow; later starts are quicker.");
+            Say(Texts.ModPacksTheFirstStartBuilds);
         }
 
         static string Real(string dir)
@@ -195,7 +195,7 @@ namespace ReleaseGate
                 File.CreateSymbolicLink(probe, target);
                 File.Delete(probe);
             }
-            catch (IOException e) { throw new IOException("The drive that holds " + root + " can't hold links (" + e.Message + "). Choose Copy instead.", e); }
+            catch (IOException e) { throw new IOException(Texts.ModPacksTheDriveThatHolds(folder: root, reason: e.Message), e); }
         }
 
         static long Bytes(string path)

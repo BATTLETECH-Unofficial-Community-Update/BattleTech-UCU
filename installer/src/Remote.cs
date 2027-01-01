@@ -131,7 +131,7 @@ namespace ReleaseGate
                 else if (string.Equals(a.Name, PublicManifest.GogFileName, StringComparison.OrdinalIgnoreCase)) gogManifest = a;
                 else if (PartName.IsMatch(a.Name)) { parts.Add(a); p.CanReplace |= Volumes.IsReplacePart(a.Name); }
             }
-            if (vault == null) throw new RemoteRefusedException("Release " + p.Version + " has no " + Gate.VaultName + ".");
+            if (vault == null) throw new RemoteRefusedException(Texts.DownloadReleaseHasNo(version: p.Version, vaultName: Gate.VaultName));
             p.Vault = Whole(p, vault, stop);
             p.NeedsNewerInstaller = !Gate.IsVault(p.Vault);
             if (p.NeedsNewerInstaller) return p;
@@ -139,9 +139,9 @@ namespace ReleaseGate
             // A release of the other platform is refused here, before its manifest or parts are read and before any server is asked.
             try { using (var head = new MemoryStream(p.Vault, false)) Gate.PeekLock(head); }
 #if UCU_LINUX
-            catch (PlatformException e) { throw new RemoteRefusedException("Release " + p.Version + ": " + e.Message + " This tool installs the Linux release only."); }
+            catch (PlatformException e) { throw new RemoteRefusedException(Texts.DownloadReleaseThisToolInstalls(version: p.Version, reason: e.Message, system: "Linux")); }
 #else
-            catch (PlatformException e) { throw new RemoteRefusedException("Release " + p.Version + ": " + e.Message + " This tool installs the macOS release only."); }
+            catch (PlatformException e) { throw new RemoteRefusedException(Texts.DownloadReleaseThisToolInstalls(version: p.Version, reason: e.Message, system: "macOS")); }
 #endif
 #endif
             if (manifest != null) p.Manifest = Whole(p, manifest, stop);
@@ -184,7 +184,7 @@ namespace ReleaseGate
             {
                 Uri u;
                 if (!Uri.TryCreate(source, UriKind.Absolute, out u) || (u.Scheme != Uri.UriSchemeHttps && u.Scheme != Uri.UriSchemeHttp))
-                    throw new RemoteRefusedException("Not a release source: " + source + ". Use github:<owner>/<repo>[@<tag>] or a URL.");
+                    throw new RemoteRefusedException(Texts.DownloadNotAReleaseSource(source: source));
                 return Release(GetJson(source));
             }
             string api = "https://api.github.com/repos/" + m.Groups[1].Value;
@@ -192,7 +192,7 @@ namespace ReleaseGate
             // Not /releases/latest, which skips pre-releases. Drafts aren't listed to anyone without push access. The vault
             // is uploaded last, so a release still being uploaded is passed over.
             Dictionary<string, object> newest = Newest(GetJson(api + "/releases?per_page=30") as object[]);
-            if (newest == null) throw new RemoteRefusedException("No published release was found in " + m.Groups[1].Value + ".");
+            if (newest == null) throw new RemoteRefusedException(Texts.DownloadNoPublishedReleaseWasFound(host: m.Groups[1].Value));
             return newest;
         }
 
@@ -229,7 +229,7 @@ namespace ReleaseGate
         static Dictionary<string, object> Release(object json)
         {
             var d = json as Dictionary<string, object>;
-            if (d == null) throw new RemoteRefusedException("That address didn't return a release.");
+            if (d == null) throw new RemoteRefusedException(Texts.DownloadThatAddressDidntReturn);
             return d;
         }
 
@@ -247,28 +247,28 @@ namespace ReleaseGate
                 using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
                     return Json.DeserializeObject(sr.ReadToEnd());
             }
-            catch (ArgumentException) { throw new RemoteRefusedException(host + " didn't return a release."); }
+            catch (ArgumentException) { throw new RemoteRefusedException(Texts.DownloadDidntReturnARelease(host: host)); }
             catch (WebException e)
             {
                 var resp = e.Response as HttpWebResponse;
-                if (resp == null) throw new IOException("Can't reach " + host + ": " + Unlock.Detail(e), e);
+                if (resp == null) throw new IOException(Texts.SharedCantReach(host: host, reason: Unlock.Detail(e)), e);
                 int code = (int)resp.StatusCode;
                 string why = code + " " + resp.StatusDescription;
                 resp.Close();
-                if (code == 404) throw new RemoteRefusedException("No published release was found at " + host + ".");
-                if (code == 403 || code == 429) throw new IOException(host + " refused the request (" + why + "). Try again later.");
-                throw new IOException(host + " answered " + why + ".");
+                if (code == 404) throw new RemoteRefusedException(Texts.DownloadNoPublishedReleaseWasFound(host: host));
+                if (code == 403 || code == 429) throw new IOException(Texts.DownloadRefusedTheRequestTry(host: host, why: why));
+                throw new IOException(Texts.SharedAnswered(host: host, why: why));
             }
         }
 
         static byte[] Whole(RemotePackage p, RemoteAsset a, CancellationToken stop)
         {
-            if (a.Size > int.MaxValue) throw new RemoteRefusedException(a.Name + " is too large to read into memory.");
+            if (a.Size > int.MaxValue) throw new RemoteRefusedException(Texts.DownloadIsTooLargeTo(name: a.Name));
             byte[] b = Read(p, a, 0, a.Size, stop);
             if (a.Sha256 != null)
                 using (var sha = Gate.NewSha())
                     if (!string.Equals(Gate.Hex(sha.ComputeHash(b)), a.Sha256, StringComparison.OrdinalIgnoreCase))
-                        throw new IOException(a.Name + " failed its check. Try again.");
+                        throw new IOException(Texts.DownloadFailedItsCheckTry(name: a.Name));
             return b;
         }
 
@@ -289,7 +289,7 @@ namespace ReleaseGate
                         int n;
                         while (got < count && (n = s.Read(b, got, (int)Math.Min(count - got, 1 << 20))) > 0) got += n;
                     }
-                    if (got < count) throw new IOException("The download of " + a.Name + " ended early.");
+                    if (got < count) throw new IOException(Texts.DownloadTheDownloadOfEnded(name: a.Name));
                 }
                 catch (Exception e) { Pause(e, ref failures, stop); }
             }
@@ -324,7 +324,7 @@ namespace ReleaseGate
                 {
                     string location = resp.Headers[HttpResponseHeader.Location];
                     resp.Close();
-                    if (location == null || hop >= 5) throw new RemoteRefusedException(a.Name + ": too many redirects.");
+                    if (location == null || hop >= 5) throw new RemoteRefusedException(Texts.DownloadTooManyRedirects(name: a.Name));
                     a.Signed = new Uri(new Uri(url), location).AbsoluteUri;
                     continue;
                 }
@@ -333,7 +333,7 @@ namespace ReleaseGate
                     string range = resp.Headers[HttpResponseHeader.ContentRange] ?? "";
                     if (range.StartsWith("bytes " + from + "-", StringComparison.Ordinal)) return resp;
                     resp.Close();
-                    throw new IOException(a.Name + ": the server sent the wrong part of the file.");
+                    throw new IOException(Texts.DownloadTheServerSentThe(name: a.Name));
                 }
                 if (code == 200 && from == 0 && to == a.Size - 1) return resp;
                 string why = code + " " + resp.StatusDescription;
@@ -344,7 +344,7 @@ namespace ReleaseGate
                     a.Signed = null;
                     continue;
                 }
-                if (code == 200) throw new RemoteRefusedException("The download server doesn't support partial downloads.");
+                if (code == 200) throw new RemoteRefusedException(Texts.DownloadTheDownloadServerDoesnt);
                 if (code == 408 || code == 429 || code >= 500) throw new IOException(a.Name + ": " + why);
                 throw new RemoteRefusedException(a.Name + ": " + why);
             }
@@ -382,33 +382,33 @@ namespace ReleaseGate
             int eocd = -1;
             for (int i = t.Length - 22; i >= 0; i--)
                 if (BitConverter.ToUInt32(t, i) == 0x06054b50u) { eocd = i; break; }
-            if (eocd < 0) throw new RemoteRefusedException(a.Name + " isn't a zip.");
+            if (eocd < 0) throw new RemoteRefusedException(Texts.DownloadIsntAZip(name: a.Name));
             long count = BitConverter.ToUInt16(t, eocd + 10);
             long cdSize = BitConverter.ToUInt32(t, eocd + 12);
             long cdAt = BitConverter.ToUInt32(t, eocd + 16);
             if (count == 0xffff || cdSize == 0xffffffffL || cdAt == 0xffffffffL)
             {
-                if (eocd < 20 || BitConverter.ToUInt32(t, eocd - 20) != 0x07064b50u) throw new RemoteRefusedException(a.Name + ": Zip64 locator missing.");
+                if (eocd < 20 || BitConverter.ToUInt32(t, eocd - 20) != 0x07064b50u) throw new RemoteRefusedException(Texts.DownloadZipLocatorMissing(name: a.Name));
                 byte[] z = Read(p, a, BitConverter.ToInt64(t, eocd - 12), 56, stop);
-                if (BitConverter.ToUInt32(z, 0) != 0x06064b50u) throw new RemoteRefusedException(a.Name + ": bad Zip64 end record.");
+                if (BitConverter.ToUInt32(z, 0) != 0x06064b50u) throw new RemoteRefusedException(Texts.DownloadBadZipEndRecord(name: a.Name));
                 count = BitConverter.ToInt64(z, 32);
                 cdSize = BitConverter.ToInt64(z, 40);
                 cdAt = BitConverter.ToInt64(z, 48);
             }
-            if (cdSize > int.MaxValue || cdAt + cdSize > a.Size) throw new RemoteRefusedException(a.Name + ": bad zip directory.");
+            if (cdSize > int.MaxValue || cdAt + cdSize > a.Size) throw new RemoteRefusedException(Texts.DownloadBadZipDirectory(name: a.Name));
             byte[] cd = Read(p, a, cdAt, cdSize, stop);
             // Every entry, in file order, so each one's end is where the next begins; package files carry a blob.
             var all = new List<Tuple<long, string, RemoteBlob>>();
             int at = 0;
             for (long i = 0; i < count; i++)
             {
-                if (at + 46 > cd.Length || BitConverter.ToUInt32(cd, at) != 0x02014b50u) throw new RemoteRefusedException(a.Name + ": bad zip directory.");
+                if (at + 46 > cd.Length || BitConverter.ToUInt32(cd, at) != 0x02014b50u) throw new RemoteRefusedException(Texts.DownloadBadZipDirectory(name: a.Name));
                 int flags = BitConverter.ToUInt16(cd, at + 8), method = BitConverter.ToUInt16(cd, at + 10);
                 uint crc = BitConverter.ToUInt32(cd, at + 16);
                 long csize = BitConverter.ToUInt32(cd, at + 20), usize = BitConverter.ToUInt32(cd, at + 24);
                 int n = BitConverter.ToUInt16(cd, at + 28), x = BitConverter.ToUInt16(cd, at + 30), c = BitConverter.ToUInt16(cd, at + 32);
                 long local = BitConverter.ToUInt32(cd, at + 42);
-                if (at + 46 + n + x + c > cd.Length) throw new RemoteRefusedException(a.Name + ": bad zip directory.");
+                if (at + 46 + n + x + c > cd.Length) throw new RemoteRefusedException(Texts.DownloadBadZipDirectory(name: a.Name));
                 string name = ((flags & 0x800) != 0 ? Encoding.UTF8 : Encoding.ASCII).GetString(cd, at + 46, n);
                 // Zip64 extra field: 64-bit values for whichever of these were 0xffffffff, in this order.
                 for (int e = at + 46 + n, end = e + x; e + 4 <= end; )
@@ -434,7 +434,7 @@ namespace ReleaseGate
                     RemoteBlob b = all[i].Item3;
                     if (b == null) continue;
                     b.End = i + 1 < all.Count ? all[i + 1].Item1 : cdAt;
-                    if (b.End - b.Local < 30 + b.Length) throw new RemoteRefusedException(a.Name + ": entries overlap.");
+                    if (b.End - b.Local < 30 + b.Length) throw new RemoteRefusedException(Texts.DownloadEntriesOverlap(name: a.Name));
                     p.Blobs[all[i].Item2] = b;
                 }
         }
@@ -489,7 +489,7 @@ namespace ReleaseGate
                             RemoteBlob b = run[i].Value;
                             Skip(s, b.Local - at, buf);
                             byte[] h = Exactly(s, 30);
-                            if (BitConverter.ToUInt32(h, 0) != 0x04034b50u) throw new RemoteRefusedException(a.Name + ": no zip entry where " + run[i].Key + " should be.");
+                            if (BitConverter.ToUInt32(h, 0) != 0x04034b50u) throw new RemoteRefusedException(Texts.DownloadNoZipEntryWhere(name: a.Name, key: run[i].Key));
                             int n = BitConverter.ToUInt16(h, 26), x = BitConverter.ToUInt16(h, 28);
                             Skip(s, n + x, buf);
                             Save(s, b, Path.Combine(folder, run[i].Key), progress, stop, buf);
@@ -529,7 +529,7 @@ namespace ReleaseGate
                     }
                     while (window.Read(buf, 0, buf.Length) > 0) { }
                 }
-                if ((crc ^ 0xffffffffu) != b.Crc || size != b.Size) throw new IOException(Path.GetFileName(path) + " arrived damaged.");
+                if ((crc ^ 0xffffffffu) != b.Crc || size != b.Size) throw new IOException(Texts.DownloadArrivedDamaged(file: Path.GetFileName(path)));
                 if (File.Exists(path)) File.Delete(path);
                 File.Move(part, path);
             }
@@ -543,11 +543,11 @@ namespace ReleaseGate
 
         static void Skip(Stream s, long count, byte[] buf)
         {
-            if (count < 0) throw new RemoteRefusedException("Zip entries overlap.");
+            if (count < 0) throw new RemoteRefusedException(Texts.DownloadZipEntriesOverlap);
             while (count > 0)
             {
                 int n = s.Read(buf, 0, (int)Math.Min(count, buf.Length));
-                if (n == 0) throw new IOException("The download ended early.");
+                if (n == 0) throw new IOException(Texts.DownloadTheDownloadEndedEarly);
                 count -= n;
             }
         }
@@ -558,7 +558,7 @@ namespace ReleaseGate
             for (int got = 0; got < count; )
             {
                 int n = s.Read(b, got, count - got);
-                if (n == 0) throw new IOException("The download ended early.");
+                if (n == 0) throw new IOException(Texts.DownloadTheDownloadEndedEarly);
                 got += n;
             }
             return b;
@@ -640,7 +640,7 @@ namespace ReleaseGate
             File.WriteAllBytes(zip, Whole(new RemotePackage(), asset, stop));
             Tool("/usr/bin/ditto", "-x", "-k", zip, folder);
             string app = Path.Combine(folder, AppInZip);
-            if (!File.Exists(Path.Combine(app, "Contents", "MacOS", "ucu"))) throw new IOException(asset.Name + " holds no " + AppInZip + " with ucu in it.");
+            if (!File.Exists(Path.Combine(app, "Contents", "MacOS", "ucu"))) throw new IOException(Texts.DownloadHoldsNoWithUcu(name: asset.Name, appInZip: AppInZip));
             CheckSeal(app);
             return app;
         }
@@ -656,7 +656,7 @@ namespace ReleaseGate
             {
                 string said = p.StandardError.ReadToEnd();
                 p.WaitForExit();
-                if (p.ExitCode != 0) throw new IOException(Path.GetFileName(file) + " failed: " + said.Trim());
+                if (p.ExitCode != 0) throw new IOException(Texts.DownloadFailed(file: Path.GetFileName(file), said: said.Trim()));
             }
         }
 #endif
@@ -673,7 +673,7 @@ namespace ReleaseGate
         /// </summary>
         public static Process StartNewerInstaller(RemotePackage p, string arguments, bool relay, CancellationToken stop)
         {
-            if (p.Installer == null) throw new RemoteRefusedException("Release " + p.Version + " needs a newer installer and has none to download.");
+            if (p.Installer == null) throw new RemoteRefusedException(Texts.DownloadReleaseNeedsANewer(version: p.Version));
             byte[] exe = Whole(p, p.Installer, stop);
             string folder = Path.Combine(Path.GetTempPath(), "BattleTechUCUSetup-" + string.Concat(p.Version.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch)));
             Directory.CreateDirectory(folder);
@@ -711,7 +711,7 @@ namespace ReleaseGate
             {
                 if (_left <= 0) return 0;
                 int n = _s.Read(buffer, offset, (int)Math.Min(count, _left));
-                if (n == 0) throw new IOException("The download ended early.");
+                if (n == 0) throw new IOException(Texts.DownloadTheDownloadEndedEarly);
                 _left -= n;
                 _read(n);
                 return n;

@@ -59,7 +59,7 @@ if ($Window) {
 if (Test-Path $Root) { throw "Root exists: $Root" }
 $gate = Split-Path $PSScriptRoot; $link = Join-Path (Split-Path $gate) 'mod-link'
 New-Item -ItemType Directory -Force "$Root\src", "$Root\mod-link", "$Root\feed", "$Root\list", "$Root\shots", (Split-Path $ini), "$w\Managed", "$w\BattleTech_Data" | Out-Null
-Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"; Copy-Item "$link\link-mods.ps1", "$link\link-mods.sh" "$Root\mod-link\"
+Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\localization" "$Root\src\localization" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"; Copy-Item "$link\link-mods.ps1", "$link\link-mods.sh" "$Root\mod-link\"
 function Swap([string]$file, [string]$pattern, [string]$with) {
     $t = [IO.File]::ReadAllText("$Root\src\src\$file"); $n = $t -replace $pattern, $with
     if ($n -eq $t) { throw "$pattern wasn't found in $file" }

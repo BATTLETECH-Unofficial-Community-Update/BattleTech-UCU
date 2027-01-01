@@ -111,7 +111,7 @@ foreach ($s in 'steam', 'gog') {
     Remove-Item "$copy\own.bin"
     Setup "$Root\p1" (@('--dest', $copy) + $saved); Check "$s`: a ranged file is repaired from its supplement ($code)" ($code -eq 0 -and (Holds $copy $v1))
     Remove-Item "$copy\BattleTech_Data\resources.assets"
-    Setup "$Root\p1" (@('--dest', $copy) + $saved); Check "$s`: a lost file only the original has names the way out ($code)" ($code -ne 0 -and $last -match 'only the original BATTLETECH has')
+    Setup "$Root\p1" (@('--dest', $copy) + $saved); Check "$s`: a lost file only the original has names the way out ($code)" ($code -ne 0 -and $last -match 'only the retail game has')
 
     # The store's Verify puts the original's files back: told, then replaced again.
     $r = "$Root\restored-$s"; Copy-Item -Recurse $g $r; Rand "$r\Mods\Mine\a.json" 50 31; Copy-Item -Recurse -Force "$o\*" $r
@@ -125,7 +125,7 @@ foreach ($s in 'steam', 'gog') {
     $u = "$Root\pack-$s"; Copy-Item -Recurse $g $u; Rand "$u\Mods\Mine\a.json" 50 31; $ucu = Tree $u
     Setup "$Root\p2" (@('--dest', $u, '--original-exe', 'on') + $saved); Check "$s`: the pack's installer finds the original's exe and mods ($code)" ($code -eq 0 -and (Sha "$u\BattleTech.exe") -eq $exe -and (Test-Path "$u\Mods\MyMod\mod.json") -and -not (Test-Path "$u\Mods\Mine"))
     Setup "$Root\p2" (@('--dest', $u, '--original-exe', 'on') + $saved); Check "$s`: preparing twice changes nothing ($code)" ($code -eq 0 -and (Test-Path "$u\Mods\MyMod\mod.json"))
-    Setup "$Root\p2" (@('--dest', $u) + $saved); Check "$s`: no UCU update meanwhile ($code)" ($code -ne 0 -and $last -match 'Finish the mod pack update')
+    Setup "$Root\p2" (@('--dest', $u) + $saved); Check "$s`: no UCU update meanwhile ($code)" ($code -ne 0 -and $last -match 'Finish the modpack update')
     Rand "$u\Mods\NewMod\mod.json" 60 33; Remove-Item -Recurse "$u\Mods\MyMod"; Rand "$u\winhttp.dll" 3100 34
     Setup "$Root\p2" (@('--dest', $u, '--original-exe', 'off') + $saved)
     $now = Tree $u; $diff = @($ucu.Keys | Where-Object { $now[$_] -ne $ucu[$_] }) | Sort-Object

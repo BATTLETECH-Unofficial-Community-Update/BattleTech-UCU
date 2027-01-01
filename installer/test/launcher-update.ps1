@@ -28,6 +28,7 @@ function Build([string]$version, [string]$gate = $script:gate) {
     $d = "$Root\src-$version"
     New-Item -ItemType Directory -Force $d | Out-Null
     Copy-Item "$gate\src" $d -Recurse
+    if (Test-Path "$gate\localization") { Copy-Item "$gate\localization" $d -Recurse }   # an -OldGate may be older than that folder
     Copy-Item "$gate\build.ps1" $d
     # build.ps1 embeds ..\mod-link's link scripts (7db667fc0b); a copied source tree needs it beside src-<version>
     New-Item -ItemType Directory -Force "$Root\mod-link" | Out-Null; Copy-Item (Join-Path (Split-Path $gate) 'mod-link\link-mods.ps1'), (Join-Path (Split-Path $gate) 'mod-link\link-mods.sh') "$Root\mod-link\" -Force

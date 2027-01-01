@@ -35,11 +35,19 @@ namespace ReleaseGate
         /// <summary>Turns mod support on or off. Null when the install's ModSupport folder lacks this system's loader.</summary>
         public static string Apply(string dest, bool on)
         {
+            bool failed;
+            return Apply(dest, on, out failed);
+        }
+
+        /// <summary>The same; failed says whether the change went wrong, which the returned line explains.</summary>
+        public static string Apply(string dest, bool on, out bool failed)
+        {
+            failed = false;
             string src = Path.Combine(dest, "ModSupport"), res = Path.Combine(dest, Resources);
 #if UCU_LINUX
-            return Native(dest) && File.Exists(Path.Combine(src, BattleHinge)) ? ApplyCoreClr(dest, on, src, res) : null;
+            return Native(dest) && File.Exists(Path.Combine(src, BattleHinge)) ? ApplyCoreClr(dest, on, src, res, out failed) : null;
 #endif
-            if (File.Exists(Path.Combine(src, BattleHinge))) return ApplyCoreClr(dest, on, src, res);
+            if (File.Exists(Path.Combine(src, BattleHinge))) return ApplyCoreClr(dest, on, src, res, out failed);
             if (!new[] { Boot, Dylib, Launcher }.All(f => File.Exists(Path.Combine(src, f))) || !Directory.Exists(res)) return null;
             string off = Path.Combine(dest, Installer.ModsOffName), link = Path.Combine(res, DataLink);
             string boot = Path.Combine(res, Boot), launcher = Path.Combine(dest, Launcher);
@@ -53,7 +61,7 @@ namespace ReleaseGate
                     string note = "";
                     string target = new FileInfo(link).LinkTarget;   // a link's own text, dangling or not
                     if (target == null && !File.Exists(link) && !Directory.Exists(link)) File.CreateSymbolicLink(link, "Data");
-                    else if (target != "Data") note = " " + Resources + "/" + DataLink + " already exists and isn't UCU's link to Data; it was kept.";
+                    else if (target != "Data") note = Texts.ModPacksAlreadyExistsAndIsnt(resources: Resources, dataLink: DataLink);
                     string prep = Path.Combine(src, "MechPainterPrep");
                     string prepSh = Path.Combine(prep, "mech-painter-prep.sh");
                     if (File.Exists(prepSh)) MacPlatform.SetMode(prepSh, true);
@@ -61,30 +69,32 @@ namespace ReleaseGate
                     InstallBundledPaintPacks(res, prep);
                     PreparePaintTargets(dest, res);
                     if (File.Exists(off)) File.Delete(off);
-                    return "Mod support is on. Put ModTek's Mods folder in " + res + HowToPlay(launcher) + note;
+                    return Texts.ModPacksModSupportIsOn(folder: res, howToPlay: HowToPlay(launcher), note: note);
                 }
                 foreach (var p in new[] { Tuple.Create(boot, Boot), Tuple.Create(launcher, Launcher) })
                     if (File.Exists(p.Item1) && File.ReadAllBytes(p.Item1).SequenceEqual(File.ReadAllBytes(Path.Combine(src, p.Item2)))) File.Delete(p.Item1);
                 if (new FileInfo(link).LinkTarget == "Data") File.Delete(link);   // the link itself, never through it
-                File.WriteAllText(off, "Mod support was turned off with ucu mods off. Run ucu mods on to turn it on.\n");
-                return "Mod support is off. The Mods folder in " + Resources + " was kept.";
+                File.WriteAllText(off, Texts.ModPacksModSupportWasTurned);
+                return Texts.ModPacksModSupportIsOffYour(modsPlace: Resources + "/Mods");
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                return "Mod support couldn't be changed: " + e.Message;
+                failed = true;
+                return Texts.InstallModSupportCouldntBe(reason: e.Message, blockedHint: "");
             }
         }
 
         // In the launcher window Play already starts the game through Launcher, so only the command line names that file.
         static string HowToPlay(string launcher)
         {
-            return Avalonia.Application.Current != null ? ", then press Play." : ". To play with mods, press Play in the launcher or run \"" + launcher + "\".";
+            return Avalonia.Application.Current != null ? Texts.ModPacksThenPressPlay : Texts.ModPacksToPlayWithMods(launcher: launcher);
         }
 
         // 3.x: on installs ModSupport/ModTek as Resources/Mods/ModTek and the launcher beside the app; off removes the launcher, the config and
         // our link and keeps Mods (UCU's ModTek in it stays, as on Windows, where off leaves Mods\ModTek).
-        static string ApplyCoreClr(string dest, bool on, string src, string res)
+        static string ApplyCoreClr(string dest, bool on, string src, string res, out bool failed)
         {
+            failed = false;
             string modTek = Path.Combine(src, "ModTek");
             string config = Path.Combine(res, BattleHingeConfig), ourConfig = Path.Combine(src, BattleHingeConfig);
             if (!File.Exists(Path.Combine(src, Launcher)) || !File.Exists(ourConfig) || !File.Exists(Path.Combine(modTek, "lib", "ModTek.Preloader.dll")) || !Directory.Exists(res)) return null;
@@ -95,17 +105,18 @@ namespace ReleaseGate
                 {
                     string note = Place(dest, res);
                     PreparePaintTargets(dest, res);
-                    return "Mod support is on. Put your mods in " + Path.Combine(res, "Mods") + HowToPlay(launcher) + note;
+                    return Texts.ModPacksModSupportIsOnPut(folder: Path.Combine(res, "Mods"), howToPlay: HowToPlay(launcher), note: note);
                 }
                 foreach (var p in new[] { Tuple.Create(launcher, Path.Combine(src, Launcher)), Tuple.Create(config, ourConfig) })
                     if (File.Exists(p.Item1) && File.ReadAllBytes(p.Item1).SequenceEqual(File.ReadAllBytes(p.Item2))) File.Delete(p.Item1);
                 if (new FileInfo(link).LinkTarget == "Data") File.Delete(link);
-                File.WriteAllText(off, "Mod support was turned off with ucu mods off. Run ucu mods on to turn it on.\n");
-                return "Mod support is off. Your " + ModsPlace + " folder was kept.";
+                File.WriteAllText(off, Texts.ModPacksModSupportWasTurned);
+                return Texts.ModPacksModSupportIsOffYour(modsPlace: ModsPlace);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                return "Mod support couldn't be changed: " + e.Message;
+                failed = true;
+                return Texts.InstallModSupportCouldntBe(reason: e.Message, blockedHint: "");
             }
         }
 
@@ -131,7 +142,7 @@ namespace ReleaseGate
             MacPlatform.SetMode(launcher, true);
             string target = new FileInfo(link).LinkTarget;
             if (target == null && !File.Exists(link) && !Directory.Exists(link)) File.CreateSymbolicLink(link, "Data");
-            else if (target != "Data") note = " " + Resources + "/" + DataLink + " already exists and isn't UCU's link to Data; it was kept.";
+            else if (target != "Data") note = Texts.ModPacksAlreadyExistsAndIsnt(resources: Resources, dataLink: DataLink);
 #endif
             string prepSh = Path.Combine(prep, "mech-painter-prep.sh");
             if (File.Exists(prepSh)) MacPlatform.SetMode(prepSh, true);

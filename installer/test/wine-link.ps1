@@ -43,7 +43,7 @@ try {
     Check 'exit code' ($code -eq 3)
     Check 'all lines' ($script:got.Count -eq 3)
     Check 'split character' ($script:got[1] -eq "Mods of J$([char]0xE9)r$([char]0xF4)me")
-    Check 'terminal advice replaced' ($script:got[2] -eq 'To play without the pack, choose No external mod pack beside Play.')
+    Check 'terminal advice replaced' ($script:got[2] -eq 'To play without the pack, choose No external modpack beside Play.')
     Remove-Item $log, $status
     $script:got = New-Object Collections.Generic.List[string]
     $code = $link.Follow($log, $status, [Action[string]] { param($line) $script:got.Add($line) }, [TimeSpan]::FromMilliseconds(300))

@@ -81,7 +81,7 @@ $t = Texts
 Check "step 2 offers only the update of that 2.x folder: $(Dest) ($([bool](Button 'Update to UCU 3.x')))" ((Dest) -eq $TwoOffer -and [bool](Button 'Update to UCU 3.x') -and $t -match 'UCU 2\.x is here and will be replaced by UCU 3\.x' -and $t -notmatch 'Keep UCU 2\.x|Install 3\.x over' -and $t -cnotmatch 'Version:')
 [Win]::Click((Button 'Update to UCU 3.x'))
 $q = Answer '*No' 'confirm-2x-to-3x'
-Check "it asks once, plainly: $($q -replace '\s+', ' ')" ($q -match 'Update UCU 2\.x to UCU 3\.x' -and $q -match "replaced and can't be played from there any more" -and $q -match 'mods, a linked mod pack and the saves in that folder stay' -and $q -match "BATTLETECH isn't changed" -and $q -match 'ModTek from UCU 2\.x')
+Check "it asks once, plainly: $($q -replace '\s+', ' ')" ($q -match 'Update UCU 2\.x to UCU 3\.x' -and $q -match 'in that folder is replaced' -and $q -match 'mods, a linked modpack and the saves in that folder will be preserved')
 Check '  No changes nothing (2.x still there, no 3.x manifest)' ((Test-Path "$TwoOffer\ucu-manifest.tsv") -and -not (Test-Path "$TwoOffer\ucu-manifest-u7.tsv") -and -not (Test-Path "$TwoOffer\.btu6-updating"))
 [Win]::Click((Button 'Update to UCU 3.x')); $null = Answer '*Yes'
 $done = WaitFor { (Test-Path "$TwoOffer\ucu-manifest-u7.tsv") -and -not (Test-Path "$TwoOffer\ucu-manifest.tsv") -and -not (Test-Path "$TwoOffer\.btu6-updating") } 90
@@ -100,6 +100,6 @@ Press '*Next*'
 if (-not (WaitFor { $b = Button '*Install*'; $b -and [Win]::IsWindowEnabled($b) } 60)) { Shot 'stuck'; throw 'Install stays disabled' }
 Shot 'step2-neither'
 $t = Texts
-Check "neither installed: step 2 is the 3.x flow in UCU 3.x's default folder: $(Dest)" ((Dest) -eq "$Root\game\BATTLETECH-UCU-U7" -and [bool](Button '*Install*') -and -not [bool](Button 'Update to UCU 3.x') -and $t -notmatch 'UCU 2\.x|Keep UCU 2\.x|Install 3\.x over' -and $t -cnotmatch 'Version:')
+Check "neither installed: step 2 is the 3.x flow in UCU 3.x's default folder: $(Dest)" ((Dest) -eq "$Root\game\BATTLETECH-UCU" -and [bool](Button '*Install*') -and -not [bool](Button 'Update to UCU 3.x') -and $t -notmatch 'UCU 2\.x|Keep UCU 2\.x|Install 3\.x over' -and $t -cnotmatch 'Version:')
 Quit
 if ($script:fail) { exit 1 } else { exit 0 }

@@ -45,7 +45,7 @@ namespace ReleaseGate
         static T Call<T>(string name) where T : Delegate
         {
             IntPtr f;
-            if (!NativeLibrary.TryGetExport(_lib, name, out f)) throw new UnlockException("UCU's Steam library has no " + name + ", which this launcher needs. Update the launcher.");
+            if (!NativeLibrary.TryGetExport(_lib, name, out f)) throw new UnlockException(Texts.UnlockUcusSteamLibraryHas(name: name));
             return Marshal.GetDelegateForFunctionPointer<T>(f);
         }
 
@@ -60,21 +60,21 @@ namespace ReleaseGate
                     setenv("SteamAppId", AppId.ToString(), 1);
                     setenv("SteamGameId", AppId.ToString(), 1);
                     string file = Path.Combine(folder ?? "", Library);
-                    if (!File.Exists(file)) throw new UnlockException("UCU's Steam library wasn't found in " + folder + ". Verify BATTLETECH's files in Steam to bring the original back, then replace it again.");
+                    if (!File.Exists(file)) throw new UnlockException(Texts.UnlockUcusSteamLibraryWasnt(folder: folder));
                     try { _lib = NativeLibrary.Load(file); }
-                    catch (Exception e) when (e is DllNotFoundException || e is BadImageFormatException) { throw new UnlockException("UCU's Steam library couldn't be loaded: " + e.Message); }
+                    catch (Exception e) when (e is DllNotFoundException || e is BadImageFormatException) { throw new UnlockException(Texts.UnlockUcusSteamLibraryCouldnt(reason: e.Message)); }
                 }
                 IntPtr error = Marshal.AllocHGlobal(1024);
                 int started;
                 try { started = Call<InitFlat>("SteamAPI_InitFlat")(error); }
                 finally { Marshal.FreeHGlobal(error); }
-                if (started == NoSteamClient) throw new UnlockException("Steam isn't running. Start Steam, sign in to the account that owns BATTLETECH, and try again.");
-                if (started != 0) throw new UnlockException("Steam didn't confirm that this Steam account owns BATTLETECH. Sign in to the account that owns it, and try again.");
+                if (started == NoSteamClient) throw new UnlockException(Texts.UnlockSteamIsntRunningStart);
+                if (started != 0) throw new UnlockException(Texts.UnlockSteamDidntConfirmThatThisSteam);
                 try
                 {
                     int pipe = Call<PipeOf>("SteamAPI_GetHSteamPipe")();
                     IntPtr user = Call<UserOf>("SteamAPI_SteamUser_v023")();
-                    if (user == IntPtr.Zero || Call<LoggedOn>("SteamAPI_ISteamUser_BLoggedOn")(user) == 0) throw new UnlockException("Steam is offline. Connect Steam to the internet, then try again.");
+                    if (user == IntPtr.Zero || Call<LoggedOn>("SteamAPI_ISteamUser_BLoggedOn")(user) == 0) throw new UnlockException(Texts.UnlockSteamIsOfflineConnect);
                     Call<Plain>("SteamAPI_ManualDispatch_Init")();
                     var frame = Call<OnPipe>("SteamAPI_ManualDispatch_RunFrame");
                     var next = Call<NextCallback>("SteamAPI_ManualDispatch_GetNextCallback");
@@ -98,7 +98,7 @@ namespace ReleaseGate
                                     if (m.Callback == CbWebApiTicket && handle != 0 && (uint)Marshal.ReadInt32(m.Param) == handle)
                                     {
                                         int result = Marshal.ReadInt32(m.Param, 4), n = Marshal.ReadInt32(m.Param, 8);
-                                        if (result != 1 || n <= 0 || n > 2560) throw new UnlockException("Steam refused a sign-in ticket (result " + result + "). Try again.");
+                                        if (result != 1 || n <= 0 || n > 2560) throw new UnlockException(Texts.UnlockSteamRefusedASign(result: result));
                                         var b = new byte[n];
                                         Marshal.Copy(m.Param + 12, b, 0, n);
                                         hex = Gate.Hex(b);
@@ -109,7 +109,7 @@ namespace ReleaseGate
                             }
                             Thread.Sleep(50);
                         }
-                        throw new UnlockException("Steam took too long to give a sign-in ticket. Try again.");
+                        throw new UnlockException(Texts.UnlockSteamTookTooLong);
                     }
                     finally { if (handle != 0) Call<CancelTicket>("SteamAPI_ISteamUser_CancelAuthTicket")(user, handle); }
                 }

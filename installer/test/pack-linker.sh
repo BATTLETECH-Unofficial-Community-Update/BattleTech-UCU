@@ -93,7 +93,7 @@ if [ "$KIND" = native ]; then
 fi
 rm -r "$S/ModTek"
 run link --dest "$D" --pack "$P"
-chk "refuses an install without the UCU 3.x mod loader ($CODE)" '[ $CODE = 1 ] && grep -q "no UCU 3.x mod loader" <<<"$OUT"'
+chk "refuses an install without the UCU 3.x mod loader ($CODE)" '[ $CODE = 1 ] && grep -q "no mod loader for this system" <<<"$OUT"'
 
 if [ $fail = 0 ]; then echo "ALL OK"; else echo "FAILED: $fail check(s)"; fi
 exit $fail

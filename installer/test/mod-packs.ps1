@@ -17,7 +17,7 @@ function Tree([string]$d) { (Get-ChildItem -LiteralPath $d -Recurse -File -Force
 
 # The build under test, with its settings under -Root and no network.
 New-Item -ItemType Directory -Force "$Root\src", "$Root\mod-link", "$Root\profile" | Out-Null
-Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"; Copy-Item "$link\link-mods.ps1", "$link\link-mods.sh" "$Root\mod-link\"
+Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\localization" "$Root\src\localization" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"; Copy-Item "$link\link-mods.ps1", "$link\link-mods.sh" "$Root\mod-link\"
 foreach ($s in 'Launcher.cs', 'Unlock.cs') {
     $f = "$Root\src\src\$s"; $t = [IO.File]::ReadAllText($f)
     $n = $t.Replace('Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)', "@`"$Root\profile`"")
@@ -152,7 +152,7 @@ Put "$game\BattleTech.exe" 'game'; Put "$game\BattleTech_Data\test" 'data'
 Check 'picker: loader alone warns' ($MP::SourceWarning($game) -like '*No installed mods*')
 Put "$game\Mods\Group\Example\mod.json" '{"Name":"Example"}'
 Check 'picker: original game and Mods are accepted without warnings' (-not $MP::SourceProblem($ucu,$game) -and -not $MP::SourceWarning($game) -and -not $MP::SourceWarning("$game\Mods"))
-Check 'picker: missing loader gives directions' ($MP::SourceProblem($ucu,"$game\Mods\Group") -like '*original BATTLETECH*')
+Check 'picker: missing loader gives directions' ($MP::SourceProblem($ucu,"$game\Mods\Group") -like '*retail install*')
 Check 'picker: cannot link destination to itself' ($MP::SourceProblem($game,"$game\Mods") -like "*UCU's own*" -and $MP::SourceProblem($game,$game) -like "*UCU's own*")
 Check 'picker: pack metadata permits standalone installs' (-not $MP::SourceWarning($beta))
 Check 'picker: nonstandard source identifies the resolved folder' ($MP::SourceWarning($alpha).Contains("$alpha\Mods"))
@@ -250,7 +250,7 @@ Check "moved: the list says so ($($MP::Status($s, $ucu, $b)))" ($MP::Status($s, 
 $null = Go $b
 Check 'moved: a switch to it is refused and Alpha stays whole' ($code -eq 1 -and $MP::Linked($s, $ucu) -eq $a -and -not $MP::NeedsSwitch($s, $ucu, $a) -and (Mods) -eq '.modtek,alpha.xml,ModA,Music,Shared')
 $runs = Runs
-Check 'moved: pointed at the new folder, refused at another pack''s' ($MP::Move($s, $b, $alpha) -match 'Alpha' -and $MP::Move($s, $b, "$Root\packs") -match 'No mod pack' -and -not $MP::Move($s, $b, "$Root\packs\Beta moved"))
+Check 'moved: pointed at the new folder, refused at another pack''s' ($MP::Move($s, $b, $alpha) -match 'Alpha' -and $MP::Move($s, $b, "$Root\packs") -match 'No modpack' -and -not $MP::Move($s, $b, "$Root\packs\Beta moved"))
 $null = Go $b
 Check 'moved: linked from there with nothing set up again' ($code -eq 0 -and (Marker).source -eq "$Root\packs\Beta moved" -and (Test-Path "$mods\ModB\mod.json") -and (Runs) -eq $runs -and -not [Drive]::BroughtSaves)
 Move-Item -LiteralPath "$Root\packs\Beta moved" $beta
@@ -317,5 +317,23 @@ $threw = $false; try { $MP::Remove($s, $ucu, $b) } catch { $threw = $true }
 $MP::Remove($s, $ucu, $a)
 Check 'remove: not the linked one; the other leaves the list and the install, never its own folder' ($threw -and -not $MP::At($s, $alpha) -and $s.Packs.Count -eq 3 -and -not (Test-Path "$ucu\.ucu-packs\alpha") -and (Mods) -eq 'ModB,ModB2,Shared')
 PacksSame 'everything'
+
+# 10. REPLACED: UCU, linked to the original's mods, has moved into the original's folder. Those went to "Original mods", so each link names itself
+# until Play links again (public issue 222).
+$orig = "$Root\packs\Orig"; $side = "$Root\Side"; $kept = "$orig\Original mods"
+Put "$orig\Mods\ModTek\lib\ModTek.Preloader.dll" 'packs'; Put "$orig\Mods\ModO\mod.json" '{ "Name": "ModO", "Settings": { "a": 1 } }'
+New-Install $side; Put "$side\Mods\UCU Official Mods\Off\mod.json" '{ "Name": "Off", "Settings": { "b": 1 } }'
+$o = $MP::Add($s, $orig, $false); $code = [Drive]::Switch($s, $side, $o, $false); $script:out = @([Drive]::Lines)
+Check 'replaced: linked beside the original first' ($code -eq 0 -and (IsLink "$side\Mods\ModO"))
+$null = New-Item -ItemType Directory $kept; [IO.Directory]::Move("$orig\Mods", "$kept\Mods")
+foreach ($e in [IO.Directory]::GetFileSystemEntries($side)) { [IO.Directory]::Move($e, (Join-Path $orig (Split-Path $e -Leaf))) }
+[ReleaseGate.ReplaceInstall]::Follow($s, $orig, $null)
+$threw = ''; try { [void][IO.Directory]::GetFiles("$orig\Mods\ModO") } catch { $threw = $_.Exception.InnerException.Message }
+Check "replaced: the link leads nowhere ($threw)" ((IsLink "$orig\Mods\ModO") -and $threw)
+function Listed { try { ([ModOptions.Core.ModOptionsDiscovery]::ScanMods("$orig\Mods", $null, $null, $null) | ForEach-Object { $_.ModId }) -join ',' } catch { "threw: $($_.Exception.InnerException.Message)" } }
+$l = Listed; Check "replaced: Mod Options lists the other mods ($l)" ($l -eq 'Off')
+Check 'replaced: Play has to link first' ($o.Folder -eq $kept -and $MP::NeedsSwitch($s, $orig, $o))
+$code = [Drive]::Switch($s, $orig, $o, $false); $script:out = @([Drive]::Lines); $l = Listed
+Check "replaced: then the pack's mods are there ($l)" ($code -eq 0 -and $l -eq 'ModO,Off' -and -not $MP::NeedsSwitch($s, $orig, $o) -and (Test-Path "$kept\Mods\ModO\mod.json"))
 
 if ($fail) { "FAILED $fail"; exit 1 } else { 'ALL OK'; exit 0 }

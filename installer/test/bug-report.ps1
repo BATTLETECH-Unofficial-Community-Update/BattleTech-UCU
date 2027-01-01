@@ -11,7 +11,7 @@ $fail = 0
 function Check([string]$what, [bool]$ok) { if ($ok) { "ok   $what" } else { "FAIL $what"; $script:fail++ } }
 function Put([string]$path, [string]$text) { New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null; [IO.File]::WriteAllText($path, $text) }
 
-Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"
+Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\localization" "$Root\src\localization" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"
 Copy-Item (Join-Path (Split-Path $gate) 'mod-link\link-mods.ps1'), (Join-Path (Split-Path $gate) 'mod-link\link-mods.sh') "$Root\mod-link\"
 foreach ($s in @{ File = 'Launcher.cs'; Folders = @{ ApplicationData = 'Roaming' } }, @{ File = 'BugReport.cs'; Folders = @{ LocalApplicationData = 'Local' } }) {
     $f = "$Root\src\src\$($s.File)"; $t = [IO.File]::ReadAllText($f)

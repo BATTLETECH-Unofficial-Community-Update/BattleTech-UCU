@@ -93,7 +93,7 @@ namespace ReleaseGate
             string code = Gate.U7 ? Normalize(Code ?? LoadSaved()) : "";
             if (code.Length > 0)
             {
-                if (code.Length != CodeLength) throw new UnlockException("An access code has " + CodeLength + " letters and digits (dashes don't count).");
+                if (code.Length != CodeLength) throw new UnlockException(Texts.UnlockAnAccessCodeHas(codeLength: CodeLength));
                 string codeKey = lk.Id + "|code|" + code;
                 lock (Cache)
                 {
@@ -122,7 +122,7 @@ namespace ReleaseGate
 #else
             if (ShareOverride != null) { LastRoute = "share"; return ShareOverride; }
             string code = Normalize(Code);
-            if (code.Length > 0 && code.Length != CodeLength) throw new UnlockException("An access code has " + CodeLength + " letters and digits (dashes don't count).");
+            if (code.Length > 0 && code.Length != CodeLength) throw new UnlockException(Texts.UnlockAnAccessCodeHas(codeLength: CodeLength));
             bool gog = code.Length == 0 && Retail != null && (SavedStore ?? Gate.StoreOf(Retail)) == Gate.Gog;
             string route = code.Length > 0 ? "code" : gog ? "gog" : "steam";
             string cacheKey = lk.Id + "|" + (code.Length > 0 ? code : route);
@@ -183,7 +183,7 @@ namespace ReleaseGate
             try { answer = Post(url, body, out status); }
             catch (WebException e) when (e.Response == null)
             {
-                throw new UnlockException("Couldn't reach the unlock server (" + Detail(e) + "). Check your internet connection and try again.");
+                throw new UnlockException(Texts.UnlockCouldntReachTheUnlock(detail: Detail(e)));
             }
             object v;
             string error = answer != null && answer.TryGetValue("error", out v) ? v as string : null;
@@ -193,34 +193,34 @@ namespace ReleaseGate
                 byte[] share;
                 try { share = Gate.FromHex((string)v); }
                 catch (Exception e) when (e is FormatException || e is ArgumentException) { share = null; }
-                if (share == null || share.Length != 32) throw new UnlockException("The unlock server's answer couldn't be read.");
+                if (share == null || share.Length != 32) throw new UnlockException(Texts.UnlockTheUnlockServersAnswer);
                 return share;
             }
-            if (error == "code") throw new UnlockException("This access code isn't valid, or it was revoked.");
-            if (error == "steam") throw new UnlockException((message ?? "Steam didn't confirm that you own BATTLETECH.") + " If you were given an access code, enter it instead.");
-            if (error == "steam-borrowed") throw new UnlockException("This copy of BATTLETECH is borrowed through Steam Family Sharing. Sign in to the account that owns it, or enter an access code.");
-            if (error == "steam-blocked") throw new UnlockException("This Steam account can't unlock releases. If you think that's a mistake, ask for an access code.");
-            if (error == "steam-off") throw new UnlockException(string.IsNullOrEmpty(message) ? "Unlocking through Steam is switched off for now. Enter an access code instead." : message);
-            if (error == "steam-down") throw new UnlockException("Steam couldn't be asked to confirm your copy right now. Try again later.");
+            if (error == "code") throw new UnlockException(Texts.UnlockThisAccessCodeIsnt);
+            if (error == "steam") throw new UnlockException(Texts.UnlockIfYouWereGiven(reason: message ?? Texts.UnlockSteamDidntConfirmThat));
+            if (error == "steam-borrowed") throw new UnlockException(Texts.UnlockThisCopyOfBattletech);
+            if (error == "steam-blocked") throw new UnlockException(Texts.UnlockThisSteamAccountCant);
+            if (error == "steam-off") throw new UnlockException(string.IsNullOrEmpty(message) ? Texts.UnlockUnlockingThroughSteamIs : message);
+            if (error == "steam-down") throw new UnlockException(Texts.UnlockSteamCouldntBeAsked);
 #if UCU_LINUX
-            if (error == "linux") throw new UnlockException("The unlock server didn't accept this Linux install of BATTLETECH. It needs the Steam or GOG version for Linux, unmodified: verify the game's files in Steam, or reinstall it from GOG, and try again.");
-            if (error == "linux-off") throw new UnlockException(string.IsNullOrEmpty(message) ? "Unlocking is switched off for now. Try again later." : message);
+            if (error == "linux") throw new UnlockException(Texts.UnlockTheUnlockServerDidnt(system: "Linux"));
+            if (error == "linux-off") throw new UnlockException(string.IsNullOrEmpty(message) ? Texts.UnlockUnlockingIsSwitchedOff : message);
             // A server from before the Linux route reads the request as a code and says it is badly formed.
-            if (status == 400 && error == "bad-request") throw new UnlockException("The unlock server doesn't unlock Linux installs yet. Try again later, or download this tool again.");
+            if (status == 400 && error == "bad-request") throw new UnlockException(Texts.UnlockTheUnlockServerDoesnt(system: "Linux"));
 #elif UCU_MAC
-            if (error == "mac") throw new UnlockException("The unlock server didn't accept this Mac install of BATTLETECH. It needs the Steam or GOG version, unmodified: verify the game's files in Steam, or reinstall it from GOG, and try again.");
-            if (error == "mac-off") throw new UnlockException(string.IsNullOrEmpty(message) ? "Unlocking is switched off for now. Try again later." : message);
+            if (error == "mac") throw new UnlockException(Texts.UnlockTheUnlockServerDidnt(system: "Mac"));
+            if (error == "mac-off") throw new UnlockException(string.IsNullOrEmpty(message) ? Texts.UnlockUnlockingIsSwitchedOff : message);
             // A server from before the Mac route reads the request as a code and says it is badly formed.
-            if (status == 400 && error == "bad-request") throw new UnlockException("The unlock server doesn't unlock Mac installs yet. Try again later, or download this tool again.");
+            if (status == 400 && error == "bad-request") throw new UnlockException(Texts.UnlockTheUnlockServerDoesnt(system: "Mac"));
 #else
-            if (error == "gog") throw new UnlockException("The unlock server didn't accept this GOG install of BATTLETECH. If you were given an access code, enter it instead.");
-            if (error == "gog-off") throw new UnlockException(string.IsNullOrEmpty(message) ? "Unlocking GOG installs is switched off for now. Enter an access code instead." : message);
+            if (error == "gog") throw new UnlockException(Texts.UnlockTheUnlockServerDidntAcceptThis);
+            if (error == "gog-off") throw new UnlockException(string.IsNullOrEmpty(message) ? Texts.UnlockUnlockingGogInstallsIs : message);
 #endif
-            if (error == "release") throw new UnlockException("This release has been withdrawn. Look for a newer one.");
-            if (error == "dev-only") throw new UnlockException(string.IsNullOrEmpty(message) ? "This preview release requires a developer access code." : message);
-            if (error == "closed") throw new UnlockException(string.IsNullOrEmpty(message) ? "Installing is switched off for now." : message);
-            if (error == "slow-down") throw new UnlockException("Too many tries. Wait a while and try again.");
-            throw new UnlockException("The unlock server answered " + status + (message != null ? ": " + message : "") + ". Try again later.");
+            if (error == "release") throw new UnlockException(Texts.UnlockThisReleaseHasBeen);
+            if (error == "dev-only") throw new UnlockException(string.IsNullOrEmpty(message) ? Texts.UnlockThisPreviewReleaseRequires : message);
+            if (error == "closed") throw new UnlockException(string.IsNullOrEmpty(message) ? Texts.UnlockInstallingIsSwitchedOff : message);
+            if (error == "slow-down") throw new UnlockException(Texts.UnlockTooManyTriesWait);
+            throw new UnlockException(Texts.UnlockTheUnlockServerAnswered(status: status, detail: message != null ? ": " + message : ""));
         }
 
         /// <summary>

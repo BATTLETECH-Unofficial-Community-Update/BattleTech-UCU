@@ -95,7 +95,7 @@ namespace ReleaseGate
                     else if (real[i] == "--backup-root" && i + 1 < real.Length) SaveBackup.BackupRootOverride = Path.GetFullPath(real[++i]);
                     else if (real[i] == "--official-mods-source" && i + 1 < real.Length) OfficialMods.Source = SourceArg(real[++i]);
                     else if (real[i] == "--tool-feed" && i + 1 < real.Length) Remote.ToolFeed = real[++i];
-                    else return Fail("Usage: ucu launcher [--dest <folder>]", Usage);
+                    else return Fail(Texts.CommandLineUsageUcuLauncherDest, Usage);
                 }
                 // An Intel Mac can't run 3.x: its window manages an existing 2.x install and says 3.x needs Apple silicon.
                 if (Lines.IntelMac) want = Lines.Two;
@@ -141,25 +141,25 @@ namespace ReleaseGate
             int first = 1;
             if (cmd == "original-exe")
             {
-                if (a.Length < 2) return Fail("Usage: ucu original-exe on|off --dest <folder>", Usage);
+                if (a.Length < 2) return Fail(Texts.CommandLineUsageUcuOriginalExe, Usage);
                 originalExe = a[1];
                 first = 2;
             }
             if (cmd == "mods")
             {
-                if (a.Length < 2 || (a[1] != "on" && a[1] != "off")) return Fail("Usage: ucu mods on|off --dest <folder>", Usage);
+                if (a.Length < 2 || (a[1] != "on" && a[1] != "off")) return Fail(Texts.CommandLineUsageUcuModsOn, Usage);
                 mods = a[1] == "on";
                 first = 2;
             }
             if (cmd == "switch")
             {
-                if (a.Length < 2 || a[1].StartsWith("--", StringComparison.Ordinal)) return Fail("Usage: ucu switch <id>|none --dest <folder>", Usage);
+                if (a.Length < 2 || a[1].StartsWith("--", StringComparison.Ordinal)) return Fail(Texts.CommandLineUsageUcuSwitchId, Usage);
                 pack = a[1];
                 first = 2;
             }
             if (cmd == "official-mods")
             {
-                if (a.Length < 2 || a[1].StartsWith("--", StringComparison.Ordinal)) return Fail("Usage: ucu official-mods <id,id,...>|none --dest <folder>", Usage);
+                if (a.Length < 2 || a[1].StartsWith("--", StringComparison.Ordinal)) return Fail(Texts.CommandLineUsageUcuOfficialMods, Usage);
                 official = OfficialIds(a[1]);
                 first = 2;
             }
@@ -187,11 +187,11 @@ namespace ReleaseGate
                 else if (a[i] == "--pack" && i + 1 < a.Length && cmd == "link") pack = a[++i];
                 else if (a[i] == "--copy" && cmd == "link") copy = true;
                 else if (a[i] == "--no-saves" && cmd == "link") saves = false;
-                else return Fail("Unknown option " + a[i] + ".", Usage);
+                else return Fail(Texts.CommandLineUnknownOption(option: a[i]), Usage);
             }
             if (replace)
             {
-                if (dest != null) return Fail("--replace-original installs into the BATTLETECH folder, so it takes no --dest. Name that folder with --retail.", Usage);
+                if (dest != null) return Fail(Texts.CommandLineReplaceOriginalInstallsInto, Usage);
                 retail = retail ?? Gate.FindRetail();
                 if (retail != null) dest = Path.GetFullPath(Installer.TidyRetail(retail));
             }
@@ -199,16 +199,16 @@ namespace ReleaseGate
             if (line == 0 && dest != null && (cmd != "install" || Installer.Unfinished(Path.GetFullPath(dest)))) line = Lines.Of(Path.GetFullPath(dest));
             if (line != 0 && line != Lines.Current) Lines.Use(line);
             Lines.Over2x = over2x;
-            if (codeOption != null && !Gate.U7) return Fail("Unknown option " + codeOption + ".", Usage);
+            if (codeOption != null && !Gate.U7) return Fail(Texts.CommandLineUnknownOption(option: codeOption), Usage);
             if (codeFile != null) Unlock.Code = File.ReadAllText(codeFile).Trim();
             if (cmd == "uninstall")
             {
-                if (dest == null) return Fail("Usage: ucu uninstall --dest <folder> [--dry-run]", Usage);
+                if (dest == null) return Fail(Texts.CommandLineUsageUcuUninstallDest, Usage);
                 return Uninstall(Path.GetFullPath(dest), dryRun);
             }
             if (new[] { "convert", "original-exe", "restore" }.Contains(cmd))
             {
-                if (dest == null) return Fail("Usage: ucu convert --dest <folder> [--retail <folder>], ucu original-exe on|off --dest <folder>, or ucu restore --dest <folder>", Usage);
+                if (dest == null) return Fail(Texts.CommandLineUsageUcuConvertDest, Usage);
                 dest = Path.GetFullPath(dest);
                 if (cmd == "original-exe") return (int)ReplaceCommand.OriginalExe(dest, originalExe);
                 if (cmd == "restore") return (int)ReplaceCommand.GoBack(dest);
@@ -216,15 +216,15 @@ namespace ReleaseGate
             }
             if (new[] { "link", "unlink", "switch", "packs" }.Contains(cmd))
             {
-                if (dest == null || cmd == "link" && pack == null) return Fail("Usage: ucu link --dest <folder> --pack <folder> [--copy] [--no-saves], ucu unlink --dest <folder>, ucu switch <id>|none --dest <folder>, or ucu packs --dest <folder>", Usage);
+                if (dest == null || cmd == "link" && pack == null) return Fail(Texts.CommandLineUsageUcuLinkDest, Usage);
                 return Packs(cmd, Path.GetFullPath(dest), pack, copy, saves);
             }
 #if UCU_LINUX
-            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu install --replace-original [--retail <folder>], ucu convert --dest <folder> [--retail <folder>], ucu original-exe on|off --dest <folder>, ucu restore --dest <folder>, ucu mods on|off --dest <folder>, ucu official-mods <id,id,...>|none --dest <folder>, ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, ucu switch <id>|none --dest <folder>, ucu packs --dest <folder>, ucu uninstall --dest <folder>, ucu launcher [--dest <folder>], or ucu check-report --retail <folder> --report <file>", Usage);
+            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail(Texts.CommandLineUsageUcuInstallUpdate, Usage);
 #else
-            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail("Usage: ucu install|update|verify|repair --dest <folder> [--retail <folder>] [--remote [<source>]] [--mods|--no-mods] [--official-mods <id,id,...>|none], ucu install --replace-original [--retail <folder>], ucu convert --dest <folder> [--retail <folder>], ucu original-exe on|off --dest <folder>, ucu restore --dest <folder>, ucu mods on|off --dest <folder>, ucu official-mods <id,id,...>|none --dest <folder>, ucu link --dest <folder> --pack <folder>, ucu unlink --dest <folder>, ucu switch <id>|none --dest <folder>, ucu packs --dest <folder>, or ucu uninstall --dest <folder>", Usage);
+            if (new[] { "install", "update", "verify", "repair", "mods", "official-mods" }.All(c => c != cmd)) return Fail(Texts.CommandLineUsageUcuInstallUpdateVerify, Usage);
 #endif
-            if (dest == null && !replace) return Fail("Give the folder with --dest <folder>.", Usage);
+            if (dest == null && !replace) return Fail(Texts.CommandLineGiveTheFolderWith, Usage);
             if (dest != null) dest = Path.GetFullPath(dest);
             string blocked = ReplaceInstall.Blocked(dest);
             if (blocked != null && !(replace && ReplacedFolder.StoreRestored(dest))) return Fail(blocked, (int)InstallResult.Failed);
@@ -246,38 +246,39 @@ namespace ReleaseGate
             switch (cmd)
             {
                 case "mods":
-                    string m = MacMods.Apply(dest, mods.Value);
-                    if (m == null) return Fail("This install has no mod loader for this system in " + Path.Combine(dest, "ModSupport") + ": update UCU, then try again.", (int)InstallResult.Failed);
-                    bool changed = !m.StartsWith("Mod support couldn't", StringComparison.Ordinal);
+                    bool problemMods;
+                    string m = MacMods.Apply(dest, mods.Value, out problemMods);
+                    if (m == null) return Fail(Texts.SharedThisInstallHasNoLoader, (int)InstallResult.Failed);
+                    bool changed = !problemMods;
                     (changed ? Console.Out : Console.Error).WriteLine(m);
                     return changed ? 0 : (int)InstallResult.Failed;
                 case "official-mods":
-                    if (!Installer.HasRecord(dest)) return Fail(dest + " holds no install made by this tool: run install.", (int)InstallResult.Failed);
+                    if (!Installer.HasRecord(dest)) return Fail(Texts.CommandLineHoldsNoInstallMade(installFolder: dest), (int)InstallResult.Failed);
                     List<OfficialMod> list = null;
-                    string o = OfficialMods.Apply(dest, official, ref list, null, Stop);
-                    bool failed = o != null && o.Contains("couldn't");
-                    (failed ? Console.Error : Console.Out).WriteLine(o ?? "Official mods: nothing to change.");
+                    bool failed;
+                    string o = OfficialMods.Apply(dest, official, ref list, null, Stop, out failed);
+                    (failed ? Console.Error : Console.Out).WriteLine(o ?? Texts.CommandLineOfficialModsNothingTo);
                     NoteNewOfficial(list, official);
                     return failed ? (int)InstallResult.Failed : 0;
                 case "verify": return Verify(dest);
                 case "repair":
-                    if (!Installer.HasRecord(dest)) return Fail(dest + (Installer.Unfinished(dest) ? " holds an install that stopped before it wrote anything down: run install again." : " holds no install made by this tool: run install."), (int)InstallResult.Failed);
+                    if (!Installer.HasRecord(dest)) return Fail(Installer.Unfinished(dest) ? Texts.CommandLineHoldsAnInstallThat(installFolder: dest) : Texts.CommandLineHoldsNoInstallMade(installFolder: dest), (int)InstallResult.Failed);
                     bool editedSettings;
                     int v = Verify(dest, out editedSettings);
                     if (v == (int)InstallResult.Installed && !editedSettings)
                     {
                         string placed = MacLauncher.PlaceBundle(dest);   // the launcher is outside the manifest, so verify says nothing of it
                         if (placed != null) Console.Error.WriteLine(placed);
-                        Console.Out.WriteLine("Nothing to repair.");
+                        Console.Out.WriteLine(Texts.CommandLineNothingToRepair);
                         return 0;
                     }
                     if (v != (int)InstallResult.Damaged && !(v == (int)InstallResult.Installed && editedSettings)) return v;
                     break;
                 case "update":
-                    if (!Installer.HasRecord(dest)) return Fail(dest + (Installer.Unfinished(dest) ? " holds an install that stopped before it wrote anything down: run install again." : " holds no install made by this tool: run install."), (int)InstallResult.Failed);
+                    if (!Installer.HasRecord(dest)) return Fail(Installer.Unfinished(dest) ? Texts.CommandLineHoldsAnInstallThat(installFolder: dest) : Texts.CommandLineHoldsNoInstallMade(installFolder: dest), (int)InstallResult.Failed);
                     break;
                 case "install":
-                    if (!replace && Installer.HasRecord(dest) && !Installer.Unfinished(dest) && Lines.Fits(dest)) return Fail(dest + " already holds an install: run update, or repair.", (int)InstallResult.Failed);
+                    if (!replace && Installer.HasRecord(dest) && !Installer.Unfinished(dest) && Lines.Fits(dest)) return Fail(Texts.CommandLineAlreadyHoldsAnInstall(installFolder: dest), (int)InstallResult.Failed);
                     break;
             }
             if (Gate.U7 && Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
@@ -291,7 +292,7 @@ namespace ReleaseGate
                 string m = MacMods.Apply(dest, mods ?? Installer.ModsWanted(dest));
                 if (m != null) Console.Out.WriteLine(m);
                 string c = ReleaseGate.Launcher.DefaultCombatSaves(dest);
-                if (c != null) Console.Error.WriteLine("In-mission saves couldn't be turned on: " + c);
+                if (c != null) Console.Error.WriteLine(Texts.CommandLineInMissionSavesCouldnt(reason: c));
                 string ucu = Installer.Remote != null ? Installer.Remote.Version : null;
                 string o;
                 if (UseOfficialPref)
@@ -340,12 +341,12 @@ namespace ReleaseGate
             {
                 if (a[i] == "--retail" && i + 1 < a.Length) retail = a[++i];
                 else if (a[i] == "--report" && i + 1 < a.Length) report = a[++i];
-                else return Fail("Unknown option " + a[i] + ".", Usage);
+                else return Fail(Texts.CommandLineUnknownOption(option: a[i]), Usage);
             }
-            if (retail == null || report == null) return Fail("Usage: ucu check-report --retail <folder> --report <file>", Usage);
+            if (retail == null || report == null) return Fail(Texts.CommandLineUsageUcuCheckReport, Usage);
             retail = Path.GetFullPath(Installer.TidyRetail(retail));
-            if (!Directory.Exists(retail) || Layout.Of(retail) != Layout.Linux) return Fail(retail + " is not a Linux BATTLETECH install (no BattleTech beside BattleTech_Data).", (int)InstallResult.NoRetail);
-            if (!File.Exists(report)) return Fail("The report " + report + " wasn't found.", Usage);
+            if (!Directory.Exists(retail) || Layout.Of(retail) != Layout.Linux) return Fail(Texts.CommandLineIsNotALinux(originalFolder: retail), (int)InstallResult.NoRetail);
+            if (!File.Exists(report)) return Fail(Texts.CommandLineTheReportWasntFound(report: report), Usage);
             try
             {
                 bool equal;
@@ -353,7 +354,7 @@ namespace ReleaseGate
                 (equal ? Console.Out : Console.Error).WriteLine(text);
                 return equal ? 0 : (int)InstallResult.Failed;
             }
-            catch (FileNotFoundException e) { return Fail("That isn't a complete BATTLETECH install: " + e.FileName + " is missing.", (int)InstallResult.RetailRefused); }
+            catch (FileNotFoundException e) { return Fail(Texts.SharedThatIsntAComplete(fileName: e.FileName), (int)InstallResult.RetailRefused); }
         }
 
 #endif
@@ -364,7 +365,7 @@ namespace ReleaseGate
             if (problem != null) return Fail(problem, (int)InstallResult.Failed);
             LauncherSettings s = LauncherSettings.Load();
             problem = ModPacks.Sync(s, dest);
-            if (problem != null) return Fail("The list of mod packs couldn't be saved: " + problem, (int)InstallResult.Failed);
+            if (problem != null) return Fail(Texts.SharedTheListOfMod(problem: problem), (int)InstallResult.Failed);
             if (cmd == "packs")
             {
                 foreach (ModPack x in s.Packs) Console.Out.WriteLine(string.Join("\t", x.Id, ModPacks.Status(s, dest, x) + (x.Id == s.PackSelected ? ", chosen" : ""), x.Name, ModPacks.ReadInfo(x.Folder).Version ?? "", x.Folder));
@@ -374,8 +375,8 @@ namespace ReleaseGate
             if (cmd == "link")
             {
                 pack = Path.GetFullPath(pack);
-                if (ReleaseGate.Launcher.PackMods(pack) == null) return Fail(pack + " holds no ModTek v4 pack. Choose the pack's install, or its Mods folder.", (int)InstallResult.Failed);
-                if (ModPacks.IsOwnMods(dest, pack)) return Fail(pack + " is UCU's own Mods folder. Choose the pack's folder in its own install.", (int)InstallResult.Failed);
+                if (ReleaseGate.Launcher.PackMods(pack) == null) return Fail(Texts.SharedHoldsNoModtekPack(pack: pack), (int)InstallResult.Failed);
+                if (ModPacks.IsOwnMods(dest, pack)) return Fail(Texts.SharedIsUcusOwnMods(packMods: pack), (int)InstallResult.Failed);
                 p = ModPacks.Add(s, pack, false);
                 p.Copy = copy;
                 p.NoSaves = !saves;
@@ -383,15 +384,15 @@ namespace ReleaseGate
             else if (cmd == "switch" && pack != ModPacks.None)
             {
                 p = ModPacks.Find(s, pack);
-                if (p == null) return Fail("No mod pack on the list has the id " + pack + ": see ucu packs.", (int)InstallResult.Failed);
+                if (p == null) return Fail(Texts.CommandLineNoModPackOn(pack: pack), (int)InstallResult.Failed);
             }
-            else if (cmd == "unlink" && ReleaseGate.Launcher.ReadLink(dest) == null) return Fail("No mod pack is linked to " + dest + ".", (int)InstallResult.Failed);
+            else if (cmd == "unlink" && ReleaseGate.Launcher.ReadLink(dest) == null) return Fail(Texts.CommandLineNoModPackIs(installFolder: dest), (int)InstallResult.Failed);
             if (p != null) p.Unconfirmed = false;     // the player named it
             string warning = p == null ? null : ModPacks.Incomplete(p.Folder);
             if (warning != null) Console.Error.WriteLine(warning);
             s.PackSelected = p == null ? "" : p.Id;
             problem = s.Save();
-            if (problem != null) return Fail("The list of mod packs couldn't be saved: " + problem, (int)InstallResult.Failed);
+            if (problem != null) return Fail(Texts.SharedTheListOfMod(problem: problem), (int)InstallResult.Failed);
             return ModPacks.Switch(s, dest, p, cmd == "link", (x, withSaves, line) => { PackLinker.Link(dest, x.Folder, x.Copy, withSaves); return 0; }, line =>
             {
                 const string error = "ERROR: ";
@@ -408,7 +409,7 @@ namespace ReleaseGate
         {
             if (UseOfficialPref || list == null || Console.IsOutputRedirected || Console.IsErrorRedirected) return;
             List<OfficialMod> fresh = OfficialMods.TakeNew(LauncherSettings.Load(), list).Where(m => named == null || !named.Contains(m.Id)).ToList();
-            if (fresh.Count > 0) Console.Out.WriteLine("New official mods: " + string.Join(", ", fresh.Select(m => m.Name + " (" + m.Id + ")")) + ". Choose the ones you want in the launcher window, or with ucu official-mods.");
+            if (fresh.Count > 0) Console.Out.WriteLine(Texts.CommandLineNewOfficialModsChoose(list: string.Join(", ", fresh.Select(m => m.Name + " (" + m.Id + ")"))));
         }
 
         static HashSet<string> OfficialIds(string list)
@@ -445,7 +446,7 @@ namespace ReleaseGate
             if (Gate.U7) Lines.Use(Lines.Two);
             Uninstaller.Plan plan;
             try { plan = Uninstaller.Read(dest); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return Fail("That folder can't be read: " + e.Message + " Nothing was removed.", (int)InstallResult.Failed); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return Fail(Texts.SharedThatFolderCantBe(reason: e.Message), (int)InstallResult.Failed); }
             if (dryRun) { Console.Out.WriteLine(Uninstaller.Describe(plan)); return 0; }
             string message;
             bool done = Uninstaller.Run(plan, Progress, out message);
@@ -459,7 +460,7 @@ namespace ReleaseGate
         {
             if (!ReplacedFolder.Is(retail) || ReplacedFolder.StoreRestored(retail))
             {
-                if (!Installer.HasRecord(dest)) return Fail(dest + " holds no install made by this tool.", (int)InstallResult.Failed);
+                if (!Installer.HasRecord(dest)) return Fail(Texts.SharedHoldsNoUcuInstall(folder: dest), (int)InstallResult.Failed);
                 if (Unlock.Code == null) Unlock.Code = Unlock.LoadSaved();
                 int r = Install(ref dest, retail, remote, false, false, false, false);
                 if (r != 0) return r;
@@ -478,11 +479,11 @@ namespace ReleaseGate
             {
                 string windowsCopy;
                 Gate.FindSteam(out windowsCopy);
-                return Fail(windowsCopy != null ? "Steam has only the Windows version of BATTLETECH (" + windowsCopy + "). " + Gate.GetLinuxVersion
-                    : "The Linux BATTLETECH wasn't found in your Steam libraries or in GOG Games. Pass --retail <the folder that holds BattleTech and BattleTech_Data>.", (int)InstallResult.NoRetail);
+                return Fail(windowsCopy != null ? Texts.SharedSteamHasOnlyThe(windowsCopy: windowsCopy, linuxVersion: Gate.GetLinuxVersion)
+                    : Texts.SharedPassRetail(gameFile: "BattleTech_Data"), (int)InstallResult.NoRetail);
             }
 #else
-            if (retail == null) return Fail("BATTLETECH wasn't found in your Steam libraries or in Applications (GOG). Pass --retail <the folder that holds BattleTech.app>.", (int)InstallResult.NoRetail);
+            if (retail == null) return Fail(Texts.SharedPassRetail(gameFile: "BattleTech.app"), (int)InstallResult.NoRetail);
 #endif
             // Before any server is asked. BATTLETECH itself looks like 2.x, so its own refusals come before the line's.
             if (replace) dest = ReplaceInstall.StagingFor(Installer.TidyRetail(retail));
@@ -494,13 +495,13 @@ namespace ReleaseGate
             if (remote == null && !Installer.HasPackage) remote = Remote.DefaultSource;
             if (remote != null)
             {
-                Console.Out.WriteLine("Reading " + remote + "...");
+                Console.Out.WriteLine(Texts.SharedReading(installFolder: remote));
                 RemotePackage p;
                 try { p = Remote.Open(remote, Stop); }
                 catch (IOException e) { return Fail(e.Message, (int)InstallResult.Failed); }
-                if (p.NeedsNewerInstaller) return Fail("Release " + p.Version + " needs a newer version of this tool. Download the tool again.", (int)InstallResult.Failed);
+                if (p.NeedsNewerInstaller) return Fail(Texts.CommandLineReleaseNeedsANewerVersion(version: p.Version), (int)InstallResult.Failed);
                 Installer.UseRemote(p);
-                Console.Out.WriteLine(string.Format("Release {0}: {1} package files in {2} data parts.", p.Version, p.Blobs.Count, p.Blobs.Values.Select(b => b.Part).Distinct().Count()));
+                Console.Out.WriteLine(Texts.CommandLineReleasePackageFilesIn(version: p.Version, count: p.Blobs.Count, parts: p.Blobs.Values.Select(b => b.Part).Distinct().Count()));
             }
             RetailCheck c = Installer.Check(retail);
             if (c.Problem != null) return Fail(c.Problem, (int)InstallResult.RetailRefused);
@@ -514,15 +515,15 @@ namespace ReleaseGate
             Installer.Plan plan = checkedPlan ?? Installer.PlanInstall(c, dest, null, repair);
             if (remote != null)
             {
-                Console.Out.WriteLine(string.Format("{0} files to write ({1:F2} GiB), {2} up to date, {3} to remove; {4} package files to download ({5:F2} GiB).",
-                    plan.Files, plan.WriteBytes / 1073741824.0, plan.Same, plan.Remove, plan.Fetch.Count, plan.FetchBytes / 1073741824.0));
+                Console.Out.WriteLine(Texts.CommandLineFilesToWriteGib(files: plan.Files, size: string.Format("{0:F2}", plan.WriteBytes / 1073741824.0), same: plan.Same, remove: plan.Remove, packageFiles: plan.Fetch.Count, downloadSize: string.Format("{0:F2}", plan.FetchBytes / 1073741824.0)));
                 if (dryRun) return (int)InstallResult.Installed;
             }
-            else if (dryRun) return Fail("--dry-run needs --remote.", Usage);
+            else if (dryRun) return Fail(Texts.CommandLineDryRunNeedsRemote, Usage);
             // The saves first, and nothing is written if they can't be backed up: BATTLETECH and UCU share one Steam Cloud folder.
-            string saves = SaveBackup.Run();
+            bool unsaved;
+            string saves = SaveBackup.Run(out unsaved);
             if (saves != null) Console.Out.WriteLine(saves);
-            if (saves != null && saves.Contains("couldn't be backed up")) return Fail("Nothing was installed: the saves backup has to work first.", (int)InstallResult.Failed);
+            if (unsaved) return Fail(Texts.CommandLineNothingWasInstalledThe, (int)InstallResult.Failed);
             problem = Installer.ProbeWrite(dest);
             if (problem != null) return Fail(problem, (int)InstallResult.Failed);
             string message;

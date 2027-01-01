@@ -61,25 +61,23 @@ namespace ReleaseGate
         {
             if (Gate.U7)
             {
-                _mods.Text = "Mod support: install ModTek and load mods from UCU's Mods folder";
-                _modsOn.Text = "Mod support: use UCU's ModTek to load mods from UCU's Mods folder";
+                _mods.Text = Texts.SharedModSupportInstallModtek;
                 foreach (Control c in _twoOnly) c.Visible = false;
                 foreach (Control c in _threeOnly) c.Visible = true;
             }
             else
             {
-                _mods.Text = "Mod support: load ModTek mods from the Mods folder";
-                _modsOn.Text = "Mod support: load ModTek mods from the install's Mods folder";
+                _mods.Text = Texts.SharedModSupportLoadModtek;
                 foreach (Control c in _twoOnly) c.Visible = true;
                 foreach (Control c in _threeOnly) c.Visible = false;
             }
             if (!_lineNoted)
             {
                 _lineNoted = true;      // once, so a save problem shown there isn't wiped by the next refresh
-                Show(_settingsNote, "Settings of " + Lines.Name(Lines.Current) + " are kept for this Windows user in " + LauncherSettings.FilePath + ". The game's own options (resolution, sound, controls) stay in its options menu.", SystemColors.ControlText);
+                Show(_settingsNote, Texts.VersionsSettingsOfAreKept(name: Lines.Name(Lines.Current), filePath: LauncherSettings.FilePath), SystemColors.ControlText);
             }
             string two = Gate.U7 ? LeftoverTwo(CurrentInstall()) : (Lines.ExistingTwo(CurrentInstall()) ? CurrentInstall() : KnownInstall(Lines.Two));
-            Show(_homeOther, Gate.U7 && two != null ? "UCU 2.x is still in " + two + " and can be removed from the Tools tab." : "", SystemColors.GrayText);
+            Show(_homeOther, Gate.U7 && two != null ? Texts.VersionsUcuIsStillIn(two: two) : "", SystemColors.GrayText);
             if (_removeTitle != null)
             {
                 bool show = two != null;
@@ -94,32 +92,32 @@ namespace ReleaseGate
             string dest = Gate.U7 ? LeftoverTwo(CurrentInstall()) : CurrentInstall();
             if (dest == null)
             {
-                Show(_toolsStatus, "No UCU 2.x install was found.", Bad);
+                Show(_toolsStatus, Texts.VersionsNoUcuInstallWas, Bad);
                 return;
             }
             string refusal = Uninstaller.Refusal(dest);
-            if (_applying) refusal = "Official mods are being applied. Try again when that is done.";
+            if (_applying) refusal = Texts.VersionsOfficialModsAreBeing;
             if (refusal != null) { Show(_toolsStatus, refusal, Bad); return; }
             _installing = _uninstalling = true;
             SetInputs(false);
             SetLauncherInputs(false);
-            Show(_toolsStatus, "Reading " + dest + "...", SystemColors.ControlText);
+            Show(_toolsStatus, Texts.SharedReading(installFolder: dest), SystemColors.ControlText);
             Task.Run(() => Uninstaller.Read(dest)).ContinueWith(t =>
             {
                 if (IsDisposed) return;
-                if (t.IsFaulted) { UninstallEnded("That folder can't be read: " + t.Exception.GetBaseException().Message + " Nothing was removed.", false); return; }
+                if (t.IsFaulted) { UninstallEnded(Texts.SharedThatFolderCantBe(reason: t.Exception.GetBaseException().Message), false); return; }
                 Uninstaller.Plan plan = t.Result;
                 if (MessageBox.Show(this, Uninstaller.Describe(plan), Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 {
-                    UninstallEnded("Nothing was removed.", true);
+                    UninstallEnded(Texts.VersionsNothingWasRemoved, true);
                     return;
                 }
-                Show(_toolsStatus, "Uninstalling UCU 2.x...", SystemColors.ControlText);
+                Show(_toolsStatus, Texts.VersionsUninstallingUcu, SystemColors.ControlText);
                 string message = null;
                 Task.Run(() => Uninstaller.Run(plan, new InstallProgress(), out message)).ContinueWith(r =>
                 {
                     if (IsDisposed) return;
-                    if (r.IsFaulted || !r.Result) { UninstallEnded(r.IsFaulted ? "The uninstall stopped: " + r.Exception.GetBaseException().Message + " Run it again to finish." : message, false); return; }
+                    if (r.IsFaulted || !r.Result) { UninstallEnded(r.IsFaulted ? Texts.VersionsTheUninstallStoppedRun(reason: r.Exception.GetBaseException().Message) : message, false); return; }
                     if (Uninstaller.SelfInside(plan)) LeaveUninstalled(plan, message);
                     else
                     {
@@ -147,12 +145,12 @@ namespace ReleaseGate
         {
             string three = LauncherSettings.SavedInstall(Lines.Three), open = three == null ? null : Path.Combine(three, Launcher.FileName);
             if (open != null && !File.Exists(open)) open = null;
-            MessageBox.Show(this, message + "\n\nThis launcher was in that folder, so it closes now and removes itself." + (open != null ? " The UCU 3.x launcher opens next." : ""), Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Texts.VersionsThisLauncherWasIn(message: message, nextNote: open != null ? Texts.VersionsTheUcuLauncherOpens : ""), Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
             _installing = _uninstalling = false;
             try { Uninstaller.FinishAfterExit(plan, open); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception)
             {
-                MessageBox.Show(this, "The launcher couldn't remove itself: " + e.Message + "\n\nDelete the launcher in " + plan.Dest + " by hand.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Texts.SharedTheLauncherCouldntRemove(reason: e.Message, folder: plan.Dest), Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             Close();
         }

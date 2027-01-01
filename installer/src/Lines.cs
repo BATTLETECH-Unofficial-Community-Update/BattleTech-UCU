@@ -14,7 +14,7 @@ namespace ReleaseGate
         /// <summary>The line this process works on: UCU 3.x unless --line 2 manages an existing UCU 2.x install.</summary>
         public static int Current { get { return Gate.U7 ? Three : Two; } }
 
-        public static string Name(int line) { return line == Three ? "UCU 3.x" : "UCU 2.x"; }
+        public static string Name(int line) { return line == Three ? Texts.VersionsUcu : Texts.VersionsUcu2; }
 
         /// <summary>The player agreed to replace the UCU 2.x install in the folder: --over-2x, or the window's confirmation.</summary>
         public static bool Over2x;
@@ -147,8 +147,8 @@ namespace ReleaseGate
         /// <summary>The platform-independent form of NotHere, so the tests can check the Intel Mac and Linux cases.</summary>
         public static string NotHereFor(int line, bool mac, bool linux, bool intel)
         {
-            if (linux) return line == Two ? "UCU 2.x has no Linux version, so it can't be installed here. Nothing was changed." : null;
-            if (mac && line == Three && intel) return "UCU 3.x needs a Mac with Apple silicon.";
+            if (linux) return line == Two ? Texts.VersionsUcuHasNoLinux : null;
+            if (mac && line == Three && intel) return Texts.VersionsUcuNeedsAMac;
             return null;
         }
 
@@ -171,6 +171,16 @@ namespace ReleaseGate
         }
 
         /// <summary>
+        /// UCU 3.x's folder beside BATTLETECH, in parent: BATTLETECH-UCU. UCU 2.x used that name too, and 3.x replaces
+        /// it there. Up to 3.3.5-4B the folder was BATTLETECH-UCU-U7: a 3.x install there, finished or not, stays where it is.
+        /// </summary>
+        public static string DefaultFolder(string parent)
+        {
+            string dest = Path.Combine(parent, "BATTLETECH-UCU"), old = Path.Combine(parent, "BATTLETECH-UCU-U7");
+            return Of(dest) != Three && Of(old) == Three ? old : dest;
+        }
+
+        /// <summary>
         /// Why this line can't be installed into the folder, or null. 3.x goes over an existing 2.x install only when the player agreed
         /// (--over-2x, or the window's own confirmation). 2.x never goes over 3.x and can't be installed new: --line 2 only manages or
         /// uninstalls an existing 2.x install. The window, the command line and Installer.Install all ask.
@@ -183,16 +193,16 @@ namespace ReleaseGate
             if (Current == Two)
             {
                 if (Of(dest) == Three)
-                    return "That folder holds " + Name(Three) + ". " + Name(Two) + " can't be installed over it. Nothing was changed.";
+                    return Texts.VersionsThatFolderHoldsCant(name: Name(Three), newVersion: Name(Two));
                 if (!ExistingTwo(dest))
-                    return "That folder holds no existing " + Name(Two) + " install. " + Name(Two) + " can't be installed any more; install " + Name(Three) + " instead. Nothing was changed.";
+                    return Texts.VersionsThatFolderHoldsNo(name: Name(Two), newVersion: Name(Three));
                 return null;
             }
             // BATTLETECH's own files read as 2.x too. Without a UCU record it is the player's game, and --over-2x doesn't change that.
             if (Of(dest) == Two && !ExistingTwo(dest))
-                return "That folder holds a copy of BATTLETECH that UCU didn't install. Choose another folder. Nothing was changed.";
+                return Texts.VersionsThatFolderHoldsA;
             if (Of(dest) == Two && !Over2x && !allowReplaceOffer)
-                return "That folder holds " + Name(Two) + ". Choose another folder to install " + Name(Three) + ", or pass --over-2x to replace " + Name(Two) + " there. Nothing was changed.";
+                return Texts.VersionsThatFolderHoldsChoose(name: Name(Two), newVersion: Name(Three));
             return null;
         }
     }

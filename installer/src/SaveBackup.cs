@@ -81,11 +81,19 @@ namespace ReleaseGate
         /// </summary>
         public static string Run()
         {
+            bool failed;
+            return Run(out failed);
+        }
+
+        /// <summary>The same; anyFailed says whether a backup failed.</summary>
+        public static string Run(out bool anyFailed)
+        {
+            anyFailed = false;
             string steam = SteamRoot();
             if (steam == null || !Directory.Exists(steam)) return null;
             List<KeyValuePair<string, string>> sources;
             try { sources = Sources(steam); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return "Your BATTLETECH saves couldn't be backed up: " + e.Message; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { anyFailed = true; return Texts.InstallYourBattletechSavesCouldnt(reason: e.Message); }
             string root = BackupRoot;
             var done = new List<string>();
             var failed = new List<string>();
@@ -100,8 +108,9 @@ namespace ReleaseGate
             }
             var m = new StringBuilder();
             if (done.Count > 0)
-                m.AppendFormat("Your BATTLETECH saves and settings were backed up ({0} file{1}, {2:F0} MB) to {3}.", files, files == 1 ? "" : "s", bytes / 1048576.0, root);
-            foreach (string f in failed) m.Append(m.Length > 0 ? " " : "").Append("Your BATTLETECH saves couldn't be backed up: ").Append(f);
+                m.Append(Texts.InstallYourBattletechSavesAnd(files: files, plural: files == 1 ? "" : "s", size: string.Format("{0:F0}", bytes / 1048576.0), folder: root));
+            foreach (string f in failed) m.Append(m.Length > 0 ? " " : "").Append(Texts.InstallYourBattletechSavesCouldnt(reason: f));
+            anyFailed = failed.Count > 0;
             return m.Length > 0 ? m.ToString() : null;
         }
 
@@ -122,7 +131,7 @@ namespace ReleaseGate
                 if (free < need + (need / 10) + 64L * 1048576)
                 {
                     Directory.Delete(part, true);
-                    return string.Format("{0:F0} MB needed and only {1:F0} MB free on that drive.", need / 1048576.0, free / 1048576.0);
+                    return Texts.InstallMbNeededAndOnly(size: string.Format("{0:F0}", need / 1048576.0), free: string.Format("{0:F0}", free / 1048576.0));
                 }
                 var index = new StringBuilder();
                 using (var sha = SHA256.Create())
@@ -139,22 +148,11 @@ namespace ReleaseGate
                         File.SetLastWriteTimeUtc(to, File.GetLastWriteTimeUtc(f));
                         string a = Hash(sha, f), b = Hash(sha, to);
                         long len = new FileInfo(to).Length;
-                        if (a != b || len != new FileInfo(f).Length) throw new IOException("the copy of " + rel + " doesn't match the original");
+                        if (a != b || len != new FileInfo(f).Length) throw new IOException(Texts.InstallTheCopyOfDoesnt(file: rel));
                         index.Append(rel).Append('\t').Append(len).Append('\t').Append(b).Append("\r\n");
                     }
                 File.WriteAllText(Path.Combine(part, "files.tsv"), index.ToString());
-                File.WriteAllText(Path.Combine(part, "README.txt"), string.Format(
-                    "BATTLETECH save backup, made by the BattleTech UCU installer on {0:yyyy-MM-dd HH:mm}, the first time it\r\n" +
-                    "installed or updated BattleTech UCU for this Steam account on this PC.\r\n" +
-                    "\r\n" +
-                    "BATTLETECH and BattleTech UCU share one Steam Cloud folder for saves and settings. This is a copy of it:\r\n" +
-                    "  {1}\r\n" +
-                    "{2} files, {3:F0} MB; files.tsv lists each file with its size and SHA-256.\r\n" +
-                    "\r\n" +
-                    "To put it back: quit the game and Steam, copy the contents of the remote folder here over the folder above,\r\n" +
-                    "then start Steam. Steam Cloud may ask which copy to keep: choose the one on this computer.\r\n" +
-                    "The installer makes this copy once and never changes it.\r\n",
-                    DateTime.Now, remote, all.Length, need / 1048576.0));
+                File.WriteAllText(Path.Combine(part, "README.txt"), Texts.InstallBattletechSaveBackupMade(now: string.Format("{0:yyyy-MM-dd HH:mm}", DateTime.Now), remote: remote, count: all.Length, number: string.Format("{0:F0}", need / 1048576.0)));
                 Directory.Move(part, final);
                 files += all.Length;
                 bytes += need;

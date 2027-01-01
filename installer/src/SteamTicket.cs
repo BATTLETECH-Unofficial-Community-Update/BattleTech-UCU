@@ -64,9 +64,8 @@ namespace ReleaseGate
                 if (!Start())
                 {
                     if (Process.GetProcessesByName("steam").Length == 0)
-                        throw new UnlockException("Steam isn't running. Start Steam, sign in to the account that owns BATTLETECH, and try again.");
-                    throw new UnlockException("Steam didn't confirm that this Steam account owns BATTLETECH. Sign in to the account that owns it, " +
-                        "and try again. If you were given an access code, enter it instead.");
+                        throw new UnlockException(Texts.UnlockSteamIsntRunningStart);
+                    throw new UnlockException(Texts.UnlockIfYouWereGiven(reason: Texts.UnlockSteamDidntConfirmThatThisSteam));
                 }
                 try
                 {
@@ -74,10 +73,10 @@ namespace ReleaseGate
                     IntPtr client = SteamClient();
                     IntPtr user20 = SteamAPI_ISteamClient_GetISteamUser(client, hUser, hPipe, "SteamUser020");
                     if (user20 == IntPtr.Zero || !SteamAPI_ISteamUser_BLoggedOn(user20))
-                        throw new UnlockException("Steam is offline. Connect Steam to the internet, then try again.");
+                        throw new UnlockException(Texts.UnlockSteamIsOfflineConnect);
                     IntPtr sc = GetModuleHandle("steamclient64.dll");
                     IntPtr pGet = GetProcAddress(sc, "Steam_BGetCallback"), pFree = GetProcAddress(sc, "Steam_FreeLastCallback");
-                    if (pGet == IntPtr.Zero || pFree == IntPtr.Zero) throw new UnlockException("This version of Steam can't be asked for a sign-in ticket. Update Steam and try again.");
+                    if (pGet == IntPtr.Zero || pFree == IntPtr.Zero) throw new UnlockException(Texts.UnlockThisVersionOfSteam);
                     var getCallback = (BGetCallbackFn)Marshal.GetDelegateForFunctionPointer(pGet, typeof(BGetCallbackFn));
                     var freeCallback = (FreeLastCallbackFn)Marshal.GetDelegateForFunctionPointer(pFree, typeof(FreeLastCallbackFn));
 
@@ -100,7 +99,7 @@ namespace ReleaseGate
                         Array.Copy(buf, session, (int)size);
                         ticket.Kind = "session";
                     }
-                    if (handle == 0) throw new UnlockException("Steam didn't give a sign-in ticket. Try again.");
+                    if (handle == 0) throw new UnlockException(Texts.UnlockSteamDidntGiveA);
                     try
                     {
                         // Wait for Steam to register the ticket (and, for the web ticket, to hand over its bytes).
@@ -116,7 +115,7 @@ namespace ReleaseGate
                                     if (m.Callback == CbWebApiTicket && ticket.Kind == "webapi" && (uint)Marshal.ReadInt32(m.Param) == handle)
                                     {
                                         int result = Marshal.ReadInt32(m.Param, 4), n = Marshal.ReadInt32(m.Param, 8);
-                                        if (result != 1 || n <= 0 || n > 2560) throw new UnlockException("Steam refused a sign-in ticket (result " + result + "). Try again.");
+                                        if (result != 1 || n <= 0 || n > 2560) throw new UnlockException(Texts.UnlockSteamRefusedASign(result: result));
                                         var b = new byte[n];
                                         Marshal.Copy(m.Param + 12, b, 0, n);
                                         ticket.Hex = Hex(b);
@@ -124,7 +123,7 @@ namespace ReleaseGate
                                     else if (m.Callback == CbSessionTicket && ticket.Kind == "session" && (uint)Marshal.ReadInt32(m.Param) == handle)
                                     {
                                         int result = Marshal.ReadInt32(m.Param, 4);
-                                        if (result != 1) throw new UnlockException("Steam refused a sign-in ticket (result " + result + "). Try again.");
+                                        if (result != 1) throw new UnlockException(Texts.UnlockSteamRefusedASign(result: result));
                                         ticket.Hex = Hex(session);
                                     }
                                 }
@@ -132,7 +131,7 @@ namespace ReleaseGate
                             }
                             if (ticket.Hex == null) Thread.Sleep(50);
                         }
-                        if (ticket.Hex == null) throw new UnlockException("Steam took too long to give a sign-in ticket. Try again.");
+                        if (ticket.Hex == null) throw new UnlockException(Texts.UnlockSteamTookTooLong);
                         return use(ticket);
                     }
                     finally
@@ -163,7 +162,7 @@ namespace ReleaseGate
             if (_loadedFrom != null) return;
             string dll = Path.Combine(retail ?? "", "BattleTech_Data", "Plugins", "steam_api64.dll");
             if (!File.Exists(dll)) dll = Path.Combine(retail ?? "", "BattleTech_Data", "Plugins", "x86_64", "steam_api64.dll");    // UCU's, in an install that replaced the original
-            if (!File.Exists(dll)) throw new UnlockException("Steam's library wasn't found in your BATTLETECH folder. Verify the game's files in Steam and try again.");
+            if (!File.Exists(dll)) throw new UnlockException(Texts.UnlockSteamsLibraryWasntFound);
             // From a copy: a loaded DLL can't be removed, and this folder's own goes when UCU replaces the original or updates itself there.
             string copy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BattleTechUCU", "steam", Gate.HashFile(dll).Substring(0, 16), "steam_api64.dll");
             if (!File.Exists(copy) || Gate.HashFile(copy) != Gate.HashFile(dll))
@@ -171,7 +170,7 @@ namespace ReleaseGate
                 Directory.CreateDirectory(Path.GetDirectoryName(copy));
                 File.Copy(dll, copy, true);
             }
-            if (LoadLibrary(copy) == IntPtr.Zero) throw new UnlockException("Steam's library in your BATTLETECH folder couldn't be loaded (error " + Marshal.GetLastWin32Error() + ").");
+            if (LoadLibrary(copy) == IntPtr.Zero) throw new UnlockException(Texts.UnlockSteamsLibraryInYour(lastWin32Error: Marshal.GetLastWin32Error()));
             _loadedFrom = dll;
         }
 

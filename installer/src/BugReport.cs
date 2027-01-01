@@ -64,7 +64,7 @@ namespace ReleaseGate
             List<string> installs = known.Concat(new[] { LauncherSettings.SavedInstall(Lines.Three), LauncherSettings.SavedInstall(Lines.Two) })
                 .Concat(played.Keys).Select(Clean).Where(d => d != null && Launcher.HasInstall(d)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-            var t = new Pick { Line = Lines.Current, Settings = shown, Why = "no UCU install found" };
+            var t = new Pick { Line = Lines.Current, Settings = shown, Why = Texts.BugReportNoUcuInstallFound };
             DateTime newest = DateTime.MinValue;
             foreach (string dir in installs)
             {
@@ -73,12 +73,12 @@ namespace ReleaseGate
                 if (at <= newest) continue;
                 newest = at;
                 t.Install = dir;
-                t.Why = "the game last ran from it, " + at.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+                t.Why = Texts.BugReportTheGameLastRan(time: at.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
             }
             if (t.Install == null && installs.Count > 0)
             {
                 t.Install = installs.FirstOrDefault(d => Lines.Of(d) == Lines.Three) ?? installs[0];
-                t.Why = "no run of the game was found; a 3.x install is preferred";
+                t.Why = Texts.BugReportNoRunOfThe;
             }
             if (t.Install != null && Lines.Of(t.Install) != 0) t.Line = Lines.Of(t.Install);
             if (t.Line != Lines.Current) t.Settings = LauncherSettings.ForLine(t.Line);
@@ -163,8 +163,7 @@ namespace ReleaseGate
                         if (src.Mod) modBytes += added;
                     }
                     if (pass > 0)
-                        lines.Insert(0, "Trimmed to fit GitHub's 25 MB limit: each file keeps its last " + (fileCap / MB) + " MB, mod logs " + (modCap / MB) +
-                            " MB in all" + (modsLeftOut ? " (later mod logs left out)" : "") + ".");
+                        lines.Insert(0, Texts.BugReportTrimmedToFitGithubs(size: fileCap / MB, modLogsSize: modCap / MB, leftOutNote: modsLeftOut ? Texts.BugReportLaterModLogsLeft : ""));
                     WriteSystem(zip, target, lines);
                 }
                 if (new FileInfo(zipPath).Length <= Target || pass == Passes.Length - 1) return zipPath;
@@ -213,7 +212,7 @@ namespace ReleaseGate
             list.Add(new Source { Path = Path.Combine(LauncherSettings.FolderFor(target.Line == Lines.Three), "launcher.ini"), Entry = "launcher/launcher.ini" });
             if (Launcher.HasInstall(install))
             {
-                if (Installer.Unfinished(install)) notes.Add("The last install or update of this folder didn't finish (" + Installer.PendingName + " is there).");
+                if (Installer.Unfinished(install)) notes.Add(Texts.BugReportTheLastInstallOr(pendingName: Installer.PendingName));
                 foreach (string f in new[] { "BattleTechPortBootstrap.log", "doorstop_config.ini", "battlehinge_config.ini", "battlehinge.log", "UcuCoreClrBootstrap.log", Installer.LauncherLogName, Launcher.LinkMarker, Launcher.LegacyLinkMarker, "build-label.txt" })
                     list.Add(new Source { Path = Path.Combine(install, f), Entry = "install/" + f });
 #if UCU_MAC
@@ -257,19 +256,18 @@ namespace ReleaseGate
             sys.AppendLine("Install: " + (install ?? "(none)") + " (" + target.Why + ")");
             if (Launcher.HasInstall(install))
             {
-                sys.AppendLine("Installed version: " + (Launcher.InstalledVersion(install) ?? "unknown"));
+                sys.AppendLine(Texts.SharedInstalledVersion(installed: Launcher.InstalledVersion(install) ?? "unknown"));
                 int modRetail = Installer.ModifiedRetailCount(install);
                 if (modRetail > 0) sys.AppendLine("Modified retail files accepted at install: " + modRetail);
                 sys.AppendLine("Mod support: " + (Installer.ModsWanted(install) ? "on" : "off"));
                 PackLink link = Launcher.ReadLink(install);
-                sys.AppendLine("Mod pack: " + (link == null ? "none linked" : (link.Junction ? "linked to " : "copied from ") + link.Source));
+                sys.AppendLine("Mod pack: " + (link == null ? Texts.BugReportNoneLinked : (link.Junction ? Texts.BugReportLinkedTo : Texts.BugReportCopiedFrom) + link.Source));
             }
 #if UCU_MAC
             sys.AppendLine("AI thinking: " + settings.AiThinking + " ms; weighted hit numbers: " + (settings.WeightedHitNumbers ? "true" : "false") + "; extra arguments: " + (settings.ExtraArgs ?? ""));
-            sys.AppendLine("macOS: " + Environment.OSVersion.VersionString + "; " + System.Runtime.InteropServices.RuntimeInformation.OSArchitecture
-                + " (this tool " + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture + ")");
+            sys.AppendLine(Texts.BugReportMacosThisTool(versionString: Environment.OSVersion.VersionString, oSArchitecture: System.Runtime.InteropServices.RuntimeInformation.OSArchitecture, processArchitecture: System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture));
 #else
-            sys.AppendLine((target.Line == Lines.Three ? "UCU 3.x; " : "UCU 2.x; ") + "Graphics API setting: " + settings.GraphicsApi + (settings.ApiChosen ? " (chosen)" : " (default)") + "; AI thinking: " + settings.AiThinking + " ms; weighted hit numbers: " + (settings.WeightedHitNumbers ? "true" : "false") + "; extra arguments: " + (settings.ExtraArgs ?? ""));
+            sys.AppendLine(Lines.Name(target.Line) + "; Graphics API setting: " + settings.GraphicsApi + (settings.ApiChosen ? " (chosen)" : " (default)") + "; AI thinking: " + settings.AiThinking + " ms; weighted hit numbers: " + (settings.WeightedHitNumbers ? "true" : "false") + "; extra arguments: " + (settings.ExtraArgs ?? ""));
             sys.AppendLine("Windows: " + Environment.OSVersion.VersionString + (Environment.Is64BitOperatingSystem ? " (64-bit)" : " (32-bit)"));
 #endif
             sys.AppendLine("Processors: " + Environment.ProcessorCount + "; culture: " + System.Globalization.CultureInfo.CurrentCulture.Name);
@@ -310,7 +308,7 @@ namespace ReleaseGate
                 {
                     long len = s.Length;
                     bool cut = len > cap;
-                    if (cut && !isText) { lines.Add(entry + ": left out, " + (len / MB) + " MB"); return 0; }
+                    if (cut && !isText) { lines.Add(Texts.BugReportLeftOutMb(entry: entry, size: len / MB)); return 0; }
                     using (Stream z = zip.CreateEntry(entry, CompressionLevel.Optimal).Open())
                     {
                         if (!isText) { s.CopyTo(z); lines.Add(entry); return len; }
@@ -321,18 +319,18 @@ namespace ReleaseGate
                             if (cut)
                             {
                                 r.ReadLine();   // the partial first line: no path is split at the cut and missed by Redact
-                                w.Write("[first part cut: this is the last " + Math.Max(1, cap / MB) + " MB]\n");
+                                w.Write(Texts.BugReportFirstPartCutThis(size: Math.Max(1, cap / MB)));
                             }
                             for (string line; (line = r.ReadLine()) != null; ) { w.Write(Redact(line)); w.Write('\n'); }
                         }
                     }
-                    lines.Add(entry + (cut ? " (last " + Math.Max(1, cap / MB) + " MB of " + (len / MB) + " MB)" : ""));
+                    lines.Add(entry + (cut ? Texts.BugReportLastMbOfMb(size: Math.Max(1, cap / MB), fullSize: len / MB) : ""));
                     return cut ? cap : len;
                 }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                lines.Add(entry + ": not readable (" + e.Message + ")");
+                lines.Add(Texts.BugReportNotReadable(entry: entry, reason: e.Message));
                 return 0;
             }
         }

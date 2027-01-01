@@ -43,7 +43,7 @@ run "$UCU" check-report --retail "$RETAIL" --report "$W/does-not-exist.txt"
 chk "control: a report that isn't there: exit nonzero ($CODE), said" "[ $CODE != 0 ] && has 'wasn'"
 mkdir -p "$W/win-like"; : > "$W/win-like/BattleTech.exe"
 run "$UCU" check-report --retail "$W/win-like" --report "$REF"
-chk "control: a Windows-layout folder is refused as not a Linux install ($CODE)" "[ $CODE != 0 ] && has 'not a Linux BATTLETECH install'"
+chk "control: a Windows-layout folder is refused as not a Linux install ($CODE)" "[ $CODE != 0 ] && has 't a Linux BATTLETECH install'"
 
 # 3. the flip copy: the executable and the six sampled files, copied, then one byte changed
 cp "$RETAIL/BattleTech" "$W/flip/BattleTech"
@@ -136,10 +136,10 @@ if [ -n "$FIX" ]; then
         T="$W/tool-$kind"; mkdir -p "$T"; cp "$UCU" "$T/ucu"
         if [ $kind = mac ]; then cp "$FIX/pkg/package-mac.vault" "$T/package-linux.vault"; else cp "$FIX/win/pkg/package.vault" "$T/package-linux.vault"; fi
         run "$T/ucu" install --retail "$W/win-like" --dest "$W/inst-$kind-a" --unlock-url http://127.0.0.1:9 --steam-root "$W/nosteam" --backup-root "$W/nobackup"
-        chk "install from a Windows-layout folder ($kind package beside the tool): refused as not a Linux install ($CODE), nothing written" "[ $CODE != 0 ] && has 'not a Linux BATTLETECH install' && [ ! -e '$W/inst-$kind-a' ]"
+        chk "install from a Windows-layout folder ($kind package beside the tool): refused as not a Linux install ($CODE), nothing written" "[ $CODE != 0 ] && has 't a Linux BATTLETECH install' && [ ! -e '$W/inst-$kind-a' ]"
         run "$T/ucu" install --retail "$RETAIL" --dest "$W/inst-$kind" --unlock-url http://127.0.0.1:9 --steam-root "$W/nosteam" --backup-root "$W/nobackup"
         if [ $kind = mac ]; then want='for macOS'; else want='for Windows'; fi
-        chk "install on the depot with a $kind package beside the tool: exit 3 ($CODE), '$want' and 'Linux release only' said, nothing written, no unlock request" "[ $CODE = 3 ] && has '$want' && has 'Linux release only' && [ ! -e '$W/inst-$kind' ] && ! has 'unlock server'"
+        chk "install on the depot with a $kind package beside the tool: exit 3 ($CODE), '$want' and 'only installs the Linux release' said, nothing written, no unlock request" "[ $CODE = 3 ] && has '$want' && has 'only installs the Linux release' && [ ! -e '$W/inst-$kind' ] && ! has 'unlock server'"
     done
 else
     echo "info: no fixtures folder given: the install-refuses-other-platforms checks were not run"

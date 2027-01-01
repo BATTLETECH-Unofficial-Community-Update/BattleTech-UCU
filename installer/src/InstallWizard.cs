@@ -12,7 +12,7 @@ namespace ReleaseGate
     sealed partial class SetupForm
     {
         enum Step { Confirm, Options, Install, ModPack }
-        static readonly string[] StepNames = { "Find your original BATTLETECH game", "Options", "Install", "Mod pack" };
+        static readonly string[] StepNames = { Texts.InstallFindYourOriginalBattletech, Texts.InstallOptions, Texts.SharedInstall, Texts.InstallModPack };
 
         readonly Panel _wizard = new Panel { Name = "Wizard", Dock = DockStyle.Fill, BackColor = PageColor };
         readonly FlowLayoutPanel _stepper = new FlowLayoutPanel { Name = "Steps", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(14, 10, 14, 0), WrapContents = true };
@@ -20,21 +20,21 @@ namespace ReleaseGate
         readonly Panel _body = new Panel { Name = "StepBody", Dock = DockStyle.Fill, AutoScroll = true };
         readonly TableLayoutPanel[] _pages = new TableLayoutPanel[StepNames.Length];
 
-        readonly Button _next = new UcuButton(UcuButton.Look.Primary) { Name = "Next", Text = "Next", Enabled = false };
-        readonly Button _back = new UcuButton { Name = "Back", Text = "Back" };
+        readonly Button _next = new UcuButton(UcuButton.Look.Primary) { Name = "Next", Text = Texts.InstallNext, Enabled = false };
+        readonly Button _back = new UcuButton { Name = "Back", Text = Texts.InstallBack };
         // Back to Home when an install exists: "Cancel" while choosing (Tools, Install again), "Done" after a check on step 3.
-        readonly Button _toHome = new UcuButton { Name = "ToHome", Text = "Cancel" };
-        readonly Button _notes = new UcuButton { Name = "UpdateNotes", Text = "Release notes" };
+        readonly Button _toHome = new UcuButton { Name = "ToHome", Text = Texts.SharedCancel };
+        readonly Button _notes = new UcuButton { Name = "UpdateNotes", Text = Texts.SharedReleaseNotes };
 
-        readonly CheckBox _showManifest = new CheckBox { Text = "Show release verification details", AutoSize = true };
+        readonly CheckBox _showManifest = new CheckBox { Text = Texts.InstallShowReleaseVerificationDetails, AutoSize = true };
         readonly Label _manifestNote = Note("ManifestNote");
         readonly Label _releaseNote = new Label { Name = "ReleaseNote", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 10, 3, 3) };
         readonly Label _workTitle = StepHeading("");
-        readonly CheckBox _showCheck = new CheckBox { Text = "Show file check details", AutoSize = true, Visible = false };
+        readonly CheckBox _showCheck = new CheckBox { Text = Texts.InstallShowFileCheckDetails, AutoSize = true, Visible = false };
         readonly Label _checkDetails = Note("CheckDetails");
         readonly Label _workNote = Note("WorkNote");
         readonly RadioButton _noPack = new RadioButton { Name = "NoPack", Text = NoPackName, AutoSize = true, Checked = true, Margin = new Padding(3, 2, 3, 2) };
-        readonly RadioButton _wantPack = new RadioButton { Name = "WantPack", Text = "Use a mod pack I already installed for BATTLETECH", AutoSize = true, Margin = new Padding(3, 2, 3, 8) };
+        readonly RadioButton _wantPack = new RadioButton { Name = "WantPack", Text = Texts.InstallUseAModPack, AutoSize = true, Margin = new Padding(3, 2, 3, 8) };
         readonly TableLayoutPanel _wizPackSlot = Slot("WizardPackSlot");
         readonly Label _wizPackState = Note("WizardPackState");
 
@@ -75,14 +75,14 @@ namespace ReleaseGate
 
             // 1: confirm the copy of BATTLETECH (and the access code, for a locked package).
             TableLayoutPanel p = _pages[0] = StepPage();
-            Span(p, StepHeading("Find your original BATTLETECH game"));
-            Span(p, Wrapping(new Label { Text = "UCU is made with files from your original BATTLETECH game. Next, choose where UCU goes. If you enable mod support, you can add an existing pack and copy its saves.\n\nIf the folder below is missing or incorrect, select the folder containing BattleTech.exe.", AutoSize = true, Margin = new Padding(3, 0, 3, 12) }));
-            AddRow(p, "BATTLETECH folder", _retail, _browseRetail, _retailNote);
+            Span(p, StepHeading(Texts.InstallFindYourOriginalBattletech));
+            Span(p, Wrapping(new Label { Text = Texts.InstallUcuUsesFilesFrom(gameFile: "BattleTech.exe"), AutoSize = true, Margin = new Padding(3, 0, 3, 12) }));
+            AddRow(p, Texts.InstallBattletechFolder, _retail, _browseRetail, _retailNote);
             foreach (Control c in new Control[] { _codeCaption, _code, _codeNote }) Span(p, c);
 
             // 2: where to install, and with which options.
             p = _pages[1] = StepPage();
-            Span(p, StepHeading("Choose how to install UCU"));
+            Span(p, StepHeading(Texts.InstallChooseHowToInstall));
             BuildChoice(p);
             Span(p, _mods);
             if (Installer.SmartAppControl) Span(p, Wrapping(new Label { Name = "SmartAppControlNote", Text = Installer.SmartAppControlNote, ForeColor = Bad, AutoSize = true, Margin = new Padding(3, 0, 3, 8) }));
@@ -106,8 +106,8 @@ namespace ReleaseGate
 
             // 4: a mod pack, for a new install with mod support on.
             p = _pages[3] = StepPage();
-            Span(p, StepHeading("Use a mod pack?"));
-            Span(p, Wrapping(new Label { Text = "Choose the Mods folder in your original BATTLETECH installation (usually BATTLETECH\\Mods). In Steam, right-click BATTLETECH and choose Manage > Browse local files, then open Mods. For a separate ModTek pack, choose its installed folder.", AutoSize = true, Margin = new Padding(3, 0, 3, 10) }));
+            Span(p, StepHeading(Texts.InstallUseAModPack2));
+            Span(p, Wrapping(new Label { Text = Texts.InstallChooseTheModsFolder, AutoSize = true, Margin = new Padding(3, 0, 3, 10) }));
             Span(p, _noPack);
             Span(p, _wantPack);
             Span(p, _wizPackSlot);
@@ -203,8 +203,8 @@ namespace ReleaseGate
             if (ReplacedFolder.Is(dest)) _retail.Text = dest;       // UCU is the game there
             _maintaining = true;
             _repairMode = repair;
-            _workTitle.Text = repair ? "Repairing UCU" : "Updating UCU";
-            Show(_workNote, "In " + dest + ". Only the files that changed are downloaded; your saves and settings stay.", SystemColors.ControlText);
+            _workTitle.Text = repair ? Texts.InstallRepairingUcu : Texts.InstallUpdatingUcu;
+            Show(_workNote, Texts.InstallInOnlyTheFiles(installFolder: dest), SystemColors.ControlText);
             ShowStep(Step.Install);
             _upToDateStops = !repair;
             StartRepair(dest);
@@ -247,16 +247,16 @@ namespace ReleaseGate
             _go.Visible = !work && _step == Step.Options;
             _next.Visible = !work && (_step == Step.Confirm || _step == Step.ModPack);
             _toHome.Visible = !work && _step != Step.ModPack && (Launcher.IsInstall(CurrentInstall()) || Launcher.IsInstall(_settings.Install));
-            _toHome.Text = _step == Step.Install ? "Done" : "Cancel";
+            _toHome.Text = _step == Step.Install ? Texts.SharedDone : Texts.SharedCancel;
             if (_updates.Visible && work) _updates.Visible = false;
             switch (_step)
             {
                 case Step.Confirm:
-                    _next.Text = "Next";
+                    _next.Text = Texts.InstallNext;
                     _next.Enabled = _check != null && _check.Problem == null && !_opening;
                     break;
                 case Step.ModPack:
-                    _next.Text = _wantPack.Checked ? "Link pack" : "Continue";
+                    _next.Text = _wantPack.Checked ? Texts.InstallLinkPack : Texts.SharedContinue;
                     _next.Enabled = !_linking && (!_wantPack.Checked || PackReady());
                     break;
             }
@@ -276,17 +276,17 @@ namespace ReleaseGate
                     {
                         _settings.PackSelected = "";
                         SaveSettings();
-                        FinishToHome("UCU is installed.");
+                        FinishToHome(Texts.SharedUcuIsInstalled);
                         break;
                     }
                     if (!AddPack()) break;
                     _linking = true;
-                    Show(_wizPackState, "Linking...", SystemColors.ControlText);
+                    Show(_wizPackState, Texts.ModPacksLinking2 + "...", SystemColors.ControlText);
                     ShowFooter();
                     RunSwitch(ModPacks.Selected(_settings), false, code =>
                     {
                         _linking = false;
-                        if (code == 0) FinishToHome("UCU is installed and your mod pack is linked.");
+                        if (code == 0) FinishToHome(Texts.InstallUcuIsInstalledAnd);
                         else if (code == LinkDeclined)
                         {
                             Show(_wizPackState, "", Good);
@@ -294,7 +294,7 @@ namespace ReleaseGate
                         }
                         else
                         {
-                            Show(_wizPackState, "UCU is installed, but the mod pack did not link (error " + code + "). Check the folder and try again, or choose No external mod pack and Continue. You can add the pack later on the Mods tab.", Bad);
+                            Show(_wizPackState, Texts.InstallUcuIsInstalledBut(code: code), Bad);
                             ShowFooter();
                         }
                     });
@@ -310,7 +310,7 @@ namespace ReleaseGate
             if (_convert) { AskConvert(); return; }
             bool offerPack = !_maintaining && _mods.Checked && Launcher.CanLink(dest) && Launcher.ReadLink(dest) == null;
             if (offerPack) ShowStep(Step.ModPack);
-            else FinishToHome(_maintaining ? (version != null ? "UCU is updated to " + version + "." : "UCU is updated.") : "UCU is installed.");
+            else FinishToHome(_maintaining ? (version != null ? Texts.InstallUcuIsUpdatedTo(version: version) : Texts.InstallUcuIsUpdated) : Texts.SharedUcuIsInstalled);
         }
 
         void UpToDate(string version)
@@ -319,7 +319,7 @@ namespace ReleaseGate
             _repairMode = false;
             _installed = true;
             if (_convert) { AskConvert(); return; }
-            FinishToHome("UCU is up to date: release " + version + " is installed, so there was nothing to download.");
+            FinishToHome(Texts.InstallUcuIsUpToDate(version: version));
         }
 
         /// <summary>The flow is done: Home, with Play, says what happened. From here the window is the tabs.</summary>
@@ -328,7 +328,7 @@ namespace ReleaseGate
             // Only a Steam copy needs Steam running; a GOG copy needs neither Steam nor Galaxy.
             bool steam = _check != null && _check.Store == Gate.Steam;
             ShowLauncher(_homeTab);
-            Show(_homeStatus, headline + (steam ? " Steam must be running when you play." : ""), Good);
+            Show(_homeStatus, headline + (steam ? Texts.InstallSteamMustBeRunning : ""), Good);
         }
 
         TableLayoutPanel _packSlot;     // the Mods tab's holder for _packPanel

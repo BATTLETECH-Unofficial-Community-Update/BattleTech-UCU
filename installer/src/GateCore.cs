@@ -61,10 +61,10 @@ namespace ReleaseGate
         public readonly string Package;   // the package's platform; null for a Windows package
 #if UCU_LINUX
         public PlatformException(string package, string reader)
-            : base(package == null ? "This package is for Windows." : package == Gate.MacPlatform ? "This package is for macOS (" + package + ")." : "This package is for Linux (" + package + ").") { Package = package; }
+            : base(Texts.FilesThisPackageIsFor(system: package == null ? "Windows" : (package == Gate.MacPlatform ? "macOS (" : "Linux (") + package + ")")) { Package = package; }
 #else
         public PlatformException(string package, string reader)
-            : base(package == null ? "This package is for Windows." : "This package is for macOS (" + package + ").") { Package = package; }
+            : base(Texts.FilesThisPackageIsFor(system: package == null ? "Windows" : "macOS (" + package + ")")) { Package = package; }
 #endif
     }
 
@@ -318,7 +318,7 @@ namespace ReleaseGate
 #endif
                     return null;
                 }
-                if (!v4 && !IsV3(magic)) throw new InvalidDataException("Not a package vault");
+                if (!v4 && !IsV3(magic)) throw new InvalidDataException(Texts.FilesNotAPackageVault);
 #if UCU_MAC
                 var peeked = new VaultLock { ReleaseId = r.ReadBytes(16), Url = r.ReadString() };
                 if (mac) peeked.Platform = r.ReadString();
@@ -379,13 +379,13 @@ namespace ReleaseGate
                 foreach (string rel in WholeFiles)
                 {
                     string p = Path.Combine(retail, rel);
-                    if (!File.Exists(p)) throw new FileNotFoundException("Retail file not found", rel);
+                    if (!File.Exists(p)) throw new FileNotFoundException(Texts.FilesRetailFileNotFound, rel);
                     Add(ms, rel, h.ComputeHash(File.ReadAllBytes(p)));
                 }
                 foreach (string rel in SampledFiles)
                 {
                     string p = Path.Combine(retail, rel);
-                    if (!File.Exists(p)) throw new FileNotFoundException("Retail file not found", rel);
+                    if (!File.Exists(p)) throw new FileNotFoundException(Texts.FilesRetailFileNotFound, rel);
                     using (var f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.Read))
                     {
                         long len = f.Length;
@@ -631,7 +631,7 @@ namespace ReleaseGate
                 bool mac = Starts(magic, MagicMac4);
                 v4 = v4 || mac;
 #endif
-                if (!v4 && !IsV3(magic) && !Starts(magic, Magic) && !Starts(magic, MagicR)) throw new InvalidDataException("Not a package vault");
+                if (!v4 && !IsV3(magic) && !Starts(magic, Magic) && !Starts(magic, MagicR)) throw new InvalidDataException(Texts.FilesNotAPackageVault);
                 bool locked = v4 ? r.ReadBoolean() : IsV3(magic);
                 // Each version seals under its own labels, so nothing in a v4 vault opens as another version. v2 and v3 share
                 // the unnumbered ones.
@@ -663,35 +663,35 @@ namespace ReleaseGate
                 byte[] manifestKey = key;
                 if (locked)
                 {
-                    if (share == null) throw new UnlockException("This package needs an access code.");
+                    if (share == null) throw new UnlockException(Texts.FilesThisPackageNeedsAn);
                     byte[] s = share(lk);
                     key = Open(slot, Concat(fingerprint, s), "slot" + own);
-                    if (key == null) throw new UnlockException("The unlock server's answer doesn't fit this release (release " + lk.Id + ").");
+                    if (key == null) throw new UnlockException(Texts.FilesTheUnlockServersAnswer(id: lk.Id));
                     manifestKey = Derive(key, s, "manifest" + own);
                 }
                 if (key == null) return null;
                 byte[] m = Open(r.ReadBytes(r.ReadInt32()), manifestKey, "manifest" + any);
-                if (m == null) throw new InvalidDataException("Package manifest failed its check");
+                if (m == null) throw new InvalidDataException(Texts.FilesPackageFailedItsCheck);
                 entries = ReadManifest(Encoding.UTF8.GetString(m), v4);
                 if (store == null) return key;
                 int mark;
                 try { mark = r.ReadInt32(); }
                 catch (EndOfStreamException) { return key; }
-                if (mark != StoresMark) throw new InvalidDataException("Unknown section after the package manifest");
+                if (mark != StoresMark) throw new InvalidDataException(Texts.FilesUnknownSectionAfterThe);
                 for (int n = r.ReadInt32(); n > 0; n--)
                 {
                     string name = r.ReadString();
                     byte[] b = r.ReadBytes(r.ReadInt32());
                     if (name != store) continue;
                     byte[] s = Open(b, manifestKey, "store" + any + "|" + name);
-                    if (s == null) throw new InvalidDataException("Package store section failed its check");
+                    if (s == null) throw new InvalidDataException(Texts.FilesPackageFailedItsCheck);
                     entries = ApplyStore(entries, ReadManifest(Encoding.UTF8.GetString(s), v4));
                 }
                 try { mark = r.ReadInt32(); }
                 catch (EndOfStreamException) { return key; }
                 if (mark != ReplaceMark) return key;    // a later packer's section, which this build has no use for
                 byte[] x = Open(r.ReadBytes(r.ReadInt32()), manifestKey, "replace" + any);
-                if (x == null) throw new InvalidDataException("Package replace section failed its check");
+                if (x == null) throw new InvalidDataException(Texts.FilesPackageFailedItsCheck);
                 replace = ReplaceSection.Read(x);
                 return key;
             }
@@ -720,7 +720,7 @@ namespace ReleaseGate
                 string[] c = line.Split('\t');
                 // The 7th column (pieces) came with retail-range packing; older manifests have 6. The 8th came with v4: the
                 // hash of a ranged entry's residual, empty for any other entry.
-                if (v4 && !GoodRow(c)) throw new InvalidDataException("The package manifest has a bad row: " + c[0]);
+                if (v4 && !GoodRow(c)) throw new InvalidDataException(Texts.FilesThePackageManifestHas(row: c[0]));
                 var e = new Entry { Path = c[0], Size = long.Parse(c[1]), Blob = c[2], BlobSha256 = c[3], RetailPath = c[4], Sha256 = c[5],
                     Pieces = c.Length > 6 ? c[6] : "" };
                 if (v4 && e.Blob.Length > 0) e.BlobPlain = c[7].Length > 0 ? c[7] : e.Sha256;
@@ -763,7 +763,7 @@ namespace ReleaseGate
                     list.Add(new RangePiece { Length = n });
                 else if (c[0] == "R" && c.Length == 4 && Number(c[1], out at) && Number(c[2], out n))
                     list.Add(new RangePiece { Offset = at, Length = n, Path = c[3] });
-                else throw new InvalidDataException("Bad piece in the package manifest: " + p);
+                else throw new InvalidDataException(Texts.FilesBadPieceInThe(path: p));
             }
             return list;
         }
@@ -852,9 +852,9 @@ namespace ReleaseGate
 
 #if UCU_LINUX
         /// <summary>What to do about a Windows copy (Proton's), said wherever one is found instead of the Linux game.</summary>
-        public const string GetLinuxVersion = "UCU needs the native Linux version of BATTLETECH. In Steam, right-click BATTLETECH, choose Properties, then Compatibility, turn off \"Force the use of a specific Steam Play compatibility tool\" and let Steam download the game again. Then start UCU again.";
+        public const string GetLinuxVersion = Texts.FilesUcuNeedsTheNative;
 
-        public const string WindowsCopyRefusal = "That is not a Linux BATTLETECH install but the Windows version. " + GetLinuxVersion;
+        public static readonly string WindowsCopyRefusal = Texts.FilesThatIsNotA(linuxVersion: GetLinuxVersion);
 
         public static bool IsWindowsCopy(string dir) { return File.Exists(Path.Combine(dir, "BattleTech.exe")) && Layout.Of(dir) != Layout.Linux; }
 

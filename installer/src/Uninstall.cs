@@ -35,22 +35,22 @@ namespace ReleaseGate
         /// <summary>Why this folder can't be uninstalled, or null.</summary>
         public static string Refusal(string dest)
         {
-            if (string.IsNullOrEmpty(dest) || !Directory.Exists(dest)) return "That folder doesn't exist.";
+            if (string.IsNullOrEmpty(dest) || !Directory.Exists(dest)) return Texts.SharedThatFolderDoesntExist;
             string full = Path.GetFullPath(dest);
-            if (Path.GetPathRoot(full) == full) return "That is a whole drive, not a UCU folder.";
-            if (IsLink(full.TrimEnd(Path.DirectorySeparatorChar))) return "The install folder is a link. Open the launcher on the real folder.";
-            if (!File.Exists(Path.Combine(full, Installer.RecordName))) return full + " holds no UCU install made by this installer.";
+            if (Path.GetPathRoot(full) == full) return Texts.UninstallThatIsAWhole;
+            if (IsLink(full.TrimEnd(Path.DirectorySeparatorChar))) return Texts.SharedTheUcuFolderIs;
+            if (!File.Exists(Path.Combine(full, Installer.RecordName))) return Texts.SharedHoldsNoUcuInstall(folder: full);
             int line = Lines.Of(full);
             if (ReplacedFolder.Is(full))
             {
                 string state = ReplacedFolder.State(full);
-                return state == ReplacedFolder.Damaged ? ReplacedFolder.DamagedText : state == ReplacedFolder.PackUpdate ? ReplacedFolder.UpdatingPack : state == ReplacedFolder.Swapping ? "Replacing the original there isn't finished. Finish it first."
-                    : Running(full) ? "The game is running. Close it, then try again." : null;
+                return state == ReplacedFolder.Damaged ? ReplacedFolder.DamagedText : state == ReplacedFolder.PackUpdate ? ReplacedFolder.UpdatingPack : state == ReplacedFolder.Swapping ? Texts.SharedReplacingIsntFinished
+                    : Running(full) ? Texts.SharedTheGameIsRunning : null;
             }
-            if (line == Lines.Three) return full + " holds " + Lines.Name(Lines.Three) + ". Only " + Lines.Name(Lines.Two) + " can be uninstalled here.";
-            if (line != Lines.Two) return "It can't be told which version of UCU " + full + " holds, so nothing was removed.";
-            if (Retail(full)) return full + " is BATTLETECH itself, not a UCU install, so nothing was removed.";
-            if (Running(full)) return "The game is running. Close it, then uninstall.";
+            if (line == Lines.Three) return Texts.UninstallHoldsOnlyCanBe(folder: full, name: Lines.Name(Lines.Three), allowed: Lines.Name(Lines.Two));
+            if (line != Lines.Two) return Texts.UninstallItCantBeTold(folder: full);
+            if (Retail(full)) return Texts.UninstallIsBattletechItselfNot(folder: full);
+            if (Running(full)) return Texts.SharedTheGameIsRunning;
             return null;
         }
 
@@ -244,7 +244,7 @@ namespace ReleaseGate
             }
         }
 
-        static string Some(List<string> l) { return string.Join(", ", l.Take(8)) + (l.Count > 8 ? " and " + (l.Count - 8) + " more" : ""); }
+        static string Some(List<string> l) { return string.Join(", ", l.Take(8)) + (l.Count > 8 ? Texts.UninstallAndMore(count: l.Count - 8) : ""); }
 
         static string Size(long b) { return b < 1L << 30 ? string.Format("{0:F0} MiB", b / 1048576.0) : string.Format("{0:F1} GiB", b / 1073741824.0); }
 
@@ -252,14 +252,8 @@ namespace ReleaseGate
         public static string Describe(Plan p)
         {
             if (p.Replaced)
-                return "Remove UCU from " + p.Dest + " and go back to the original BATTLETECH?\n\n" +
-                    "This deletes UCU's files there (about " + Size(p.Bytes) + ") and can't be undone. The store then has to download the original game again. Your saves, mods and other files stay." +
-                    (p.PackCopy ? "\n\nUCU's copy of your mod pack goes too, with any settings you changed in it; the pack itself stays." : "");
-            return "Uninstall " + Lines.Name(p.Line) + " from " + p.Dest + "?\n\n" +
-                "This deletes UCU's files there (about " + Size(p.Bytes) + ") and can't be undone." +
-                (p.PackCopy ? " The mod pack's copy there goes too, with any settings you changed in it; the pack's own install stays." : p.PackLinked ? " The link to your mod pack goes; the pack itself stays." : "") +
-                "\n\nYour BATTLETECH" + " and any " + Lines.Name(Lines.Three) + " install aren't touched, and neither are the saves in your user folder or Steam Cloud." +
-                (p.Kept.Count > 0 ? "\n\nThese stay in the folder: " + Some(p.Kept) + "." : "");
+                return Texts.UninstallRemoveUcuFromAnd(installFolder: p.Dest, size: Size(p.Bytes), notes: p.PackCopy ? Texts.UninstallUcusCopyOfYour : "");
+            return Texts.UninstallUninstallFromThisDeletes(name: Lines.Name(p.Line), installFolder: p.Dest, size: Size(p.Bytes), packNote: p.PackCopy ? Texts.UninstallTheModPacksCopy : p.PackLinked ? Texts.UninstallTheLinkToYour : "", otherName: Lines.Name(Lines.Three), notes: p.Kept.Count > 0 ? Texts.UninstallTheseStayInThe(list: Some(p.Kept)) : "");
         }
 
         /// <summary>
@@ -274,15 +268,15 @@ namespace ReleaseGate
             var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             string id = p.Replaced ? ReplacedFolder.Read(p.Dest).Id : null;
             progress.Total = p.Files.Count + p.Links.Count + p.Trees.Count + p.Last.Count + p.Launcher.Count;
-            try { File.WriteAllText(Path.Combine(p.Dest, Installer.PendingName), "An uninstall of this folder started and hasn't finished. Run it again.\r\nline=" + p.Line + "\r\n"); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { message = "Nothing was removed: " + e.Message; return false; }
+            try { File.WriteAllText(Path.Combine(p.Dest, Installer.PendingName), string.Concat(Texts.UninstallAnUninstallOfThis, "\r\nline=", p.Line, "\r\n")); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { message = Texts.UninstallNothingWasRemoved(reason: e.Message); return false; }
             foreach (string l in p.Links) Try(l, RemoveLink, failed, folders, p.Dest, progress);
             foreach (string t in p.Trees) Try(t, RemoveTree, failed, folders, p.Dest, progress);
             string mods = OfficialMods.ModsDir(p.Dest) + Path.DirectorySeparatorChar;
             foreach (string f in p.Files) Try(f, x => RemoveFile(x, mods), failed, folders, p.Dest, progress);
             if (failed.Count > 0)
             {
-                message = failed.Count + " item(s) couldn't be removed, first " + failed[0] + ". Close the game and any program using that folder, then uninstall again.";
+                message = Texts.UninstallItemCouldntBeRemoved(count: failed.Count, failed: failed[0]);
                 return false;
             }
             if (p.Replaced)
@@ -291,12 +285,12 @@ namespace ReleaseGate
                     foreach (string d in folders.OrderByDescending(d => d.Length)) RemoveEmpty(d);
                     ReplaceInstall.PutBack(p.Dest);
                 }
-                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { message = "Your mods couldn't be put back: " + e.Message + " Close any program using that folder, then try again."; return false; }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { message = Texts.UninstallYourModsCouldntBe(reason: e.Message); return false; }
             // In order, and no further than the first that fails: the record goes last, so another run still finds the install.
             foreach (string f in p.Last.Where(f => Path.GetFileName(f) != Installer.PendingName))
                 if (failed.Count == 0) Try(f, File.Delete, failed, folders, p.Dest, progress);
             if (failed.Count == 0) Try(Path.Combine(p.Dest, Installer.PendingName), File.Delete, failed, folders, p.Dest, progress);
-            if (failed.Count > 0) { message = "Most of UCU's files are gone, but not " + failed[0] + ". Close the game and any program using that folder, then uninstall again to finish."; return false; }
+            if (failed.Count > 0) { message = Texts.UninstallMostOfUcusFiles(failed: failed[0]); return false; }
             string own = OwnCopy();
             var left = new List<string>();
             foreach (string f in p.Launcher)
@@ -308,7 +302,7 @@ namespace ReleaseGate
             bool self = SelfInside(p);
             if (!self) RemoveEmpty(p.Dest);
             List<string> stayed = Directory.Exists(p.Dest) ? p.Kept : new List<string>();
-            message = p.Replaced ? "UCU was removed from " + p.Dest + ". Your BATTLETECH isn't complete until the store has put its files back." : Lines.Name(p.Line) + " was uninstalled." + (stayed.Count > 0 ? " Kept in " + p.Dest + ": " + Some(stayed) + "." : "") + (left.Count > 0 ? " A launcher couldn't be deleted: " + left[0] + ". Close it and delete it by hand." : "");
+            message = p.Replaced ? Texts.UninstallUcuWasRemovedFrom(installFolder: p.Dest) : Texts.UninstallWasUninstalled(name: Lines.Name(p.Line), keptNote: stayed.Count > 0 ? Texts.UninstallKeptIn(installFolder: p.Dest, list: Some(stayed)) : "", launcherNote: left.Count > 0 ? Texts.UninstallLauncherCouldntBeDeleted(left: left[0]) : "");
             return true;
         }
 
@@ -317,7 +311,7 @@ namespace ReleaseGate
             try
             {
                 // Asked again here: the folder may have changed while the question was open.
-                if (ThroughLink(dest, path.Substring(dest.Length + 1))) throw new IOException("a folder above it is a link now");
+                if (ThroughLink(dest, path.Substring(dest.Length + 1))) throw new IOException(Texts.UninstallAFolderAboveIt);
                 if (Exists(path)) remove(path);
                 for (string d = Path.GetDirectoryName(path); d != null && d.Length > dest.Length && folders.Add(d); d = Path.GetDirectoryName(d)) { }
             }
@@ -352,7 +346,7 @@ namespace ReleaseGate
         // .NET Framework's recursive delete is written out here so that a link inside is removed as a link on every system.
         internal static void RemoveTree(string dir)
         {
-            if (IsLink(dir)) throw new IOException("it is a link now");
+            if (IsLink(dir)) throw new IOException(Texts.UninstallItIsALink);
             foreach (string e in Directory.GetFileSystemEntries(dir))
             {
                 if (IsLink(e)) RemoveLink(e);
@@ -415,7 +409,7 @@ namespace ReleaseGate
             foreach (Environment.SpecialFolder s in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs })
             {
                 string l = Path.Combine(Environment.GetFolderPath(s), Launcher.ShortcutName + ".lnk");
-                if (File.Exists(l) && Inside(Launcher.ShortcutTarget(l), from.TrimEnd('\\'))) Launcher.Shortcut(l, Launcher.CopyPath(to), "", to, "BattleTech: Unofficial Community Update (UCU) launcher");
+                if (File.Exists(l) && Inside(Launcher.ShortcutTarget(l), from.TrimEnd('\\'))) Launcher.Shortcut(l, Launcher.CopyPath(to), "", to, Texts.SharedBattletechUnofficialCommunityUpdate);
             }
 #endif
         }

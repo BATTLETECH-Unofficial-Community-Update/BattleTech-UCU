@@ -7,7 +7,7 @@ if (Test-Path $Root) { throw "Root exists: $Root" }
 $Root = [IO.Path]::GetFullPath($Root); $Kit = [IO.Path]::GetFullPath($Kit)
 $gate = Split-Path $PSScriptRoot
 New-Item -ItemType Directory -Force "$Root\src", "$Root\profile", "$Root\none", "$Root\i", "$Root\mod-link" | Out-Null
-Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"
+Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\localization" "$Root\src\localization" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"
 Copy-Item (Join-Path (Split-Path $gate) 'mod-link\link-mods.ps1'), (Join-Path (Split-Path $gate) 'mod-link\link-mods.sh') "$Root\mod-link\"
 [IO.File]::WriteAllText("$Root\steam.cmd", "@echo opened> `"$Root\steam-opened.txt`"`r`n")
 function Swap([string]$file, [string]$old, [string]$new) {

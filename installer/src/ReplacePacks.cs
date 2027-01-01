@@ -18,8 +18,8 @@ namespace ReleaseGate
         /// <summary>Why UCU can't be played, updated or checked in this folder now, or null.</summary>
         public static string Blocked(string folder)
         {
-            return ReplacedFolder.State(folder) == ReplacedFolder.Damaged ? ReplacedFolder.DamagedText : UpdatingPack(folder) ? "Finish the mod pack update first: UCU's own files are set aside until then."
-                : ReplacedFolder.StoreRestored(folder) ? "The store has put the original's files back over UCU. Replace it again or go back to the original." : null;
+            return ReplacedFolder.State(folder) == ReplacedFolder.Damaged ? ReplacedFolder.DamagedText : UpdatingPack(folder) ? Texts.ReplaceFinishTheModPackUpdate
+                : ReplacedFolder.StoreRestored(folder) ? Texts.ReplaceTheStoreHasPut : null;
         }
 
         public static bool UpdatingPack(string folder) { return ReplacedFolder.State(folder) == ReplacedFolder.PackUpdate; }
@@ -37,12 +37,12 @@ namespace ReleaseGate
             {
                 folder = Full(folder);
                 ReplaceMarker m = ReplacedFolder.Read(folder);
-                if (m == null || m.State == ReplacedFolder.Swapping || !CanUpdatePack(folder)) return "Only a finished UCU install that replaced the original BATTLETECH can do this.";
-                if (GameRunning(folder)) return "The game is running. Close it, then try again.";
+                if (m == null || m.State == ReplacedFolder.Swapping || !CanUpdatePack(folder)) return Texts.ReplaceOnlyAFinishedUcu;
+                if (GameRunning(folder)) return Texts.SharedTheGameIsRunning;
                 string exe = Path.Combine(folder, ReplacedFolder.Exe), shelf = Path.Combine(folder, ReplacedFolder.KeepName, UcuShelf), pack = Path.Combine(folder, PackFolder);
                 if (m.State != ReplacedFolder.PackUpdate)
                 {
-                    if (ReplacedFolder.StoreRestored(folder)) return "The store has put the original's files back, so nothing has to be prepared.";
+                    if (ReplacedFolder.StoreRestored(folder)) return Texts.ReplaceTheStoreHasPutTheOriginals;
                     m.State = ReplacedFolder.PackUpdate;
                     m.Shelved = Swapped.Concat(new[] { ReplacedFolder.Exe }).Where(n => ModPacks.Exists(Path.Combine(folder, n))).ToArray();
                     ReplacedFolder.Write(folder, m);
@@ -63,8 +63,8 @@ namespace ReleaseGate
             {
                 folder = Full(folder);
                 ReplaceMarker m = ReplacedFolder.Read(folder);
-                if (m == null || m.State != ReplacedFolder.PackUpdate) return "No mod pack update is being made in " + folder + ".";
-                if (GameRunning(folder)) return "The game is running. Close it, then try again.";
+                if (m == null || m.State != ReplacedFolder.PackUpdate) return Texts.ReplaceNoModPackUpdate(folder: folder);
+                if (GameRunning(folder)) return Texts.SharedTheGameIsRunning;
                 string exe = Path.Combine(folder, ReplacedFolder.Exe), shelf = Path.Combine(folder, ReplacedFolder.KeepName, UcuShelf), pack = Path.Combine(folder, PackFolder);
                 // UCU's name with nothing on the shelf: it never left, or is back already.
                 Func<string, bool> packs = n => ModPacks.Exists(Path.Combine(folder, n)) && (!m.Shelved.Contains(n) || ModPacks.Exists(Path.Combine(shelf, n)));
@@ -85,7 +85,7 @@ namespace ReleaseGate
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidDataException) { return Stopped(e); }
         }
 
-        static string Stopped(Exception e) { return "It stopped partway: " + e.Message.TrimEnd('.') + ". Close the pack's installer and any program using that folder, then try again."; }
+        static string Stopped(Exception e) { return Texts.ReplaceItStoppedPartwayClose(reason: e.Message.TrimEnd('.')); }
 
         // ---- going back ----
 

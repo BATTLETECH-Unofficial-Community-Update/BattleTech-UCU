@@ -17,20 +17,20 @@ namespace ReleaseGate
     sealed partial class MacWindow
     {
         readonly ListBox _modOptList = new ListBox { MinHeight = 200 };
-        readonly Button _modOptRefresh = new Button { Content = "Refresh" };
+        readonly Button _modOptRefresh = new Button { Content = Texts.ModOptionsRefresh };
         readonly TextBlock _modOptHeader = new TextBlock { FontWeight = FontWeight.Bold, FontSize = 15, TextWrapping = TextWrapping.Wrap };
         readonly TextBlock _modOptInfo = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, Margin = new Thickness(0, 2, 0, 6) };
-        readonly CheckBox _modOptOn = new CheckBox { Content = "Load this mod", IsVisible = false };
+        readonly CheckBox _modOptOn = new CheckBox { Content = Texts.ModOptionsLoadThisMod, IsVisible = false };
         readonly ComboBox _modOptLevel = new ComboBox { ItemsSource = ModLogLevels.Labels, Width = 180 };
         readonly StackPanel _modOptLevelRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(20, 0, 0, 0), IsVisible = false };
         List<string> _modOptLoggers = new List<string>();      // the names the selected mod logs under
         readonly StackPanel _modOptFields = new StackPanel { Spacing = 6, Margin = new Thickness(8) };
-        readonly Button _modOptSave = Primary("Save");
-        readonly Button _modOptRevert = new Button { Content = "Revert", IsEnabled = false };
-        readonly Button _modOptDefaults = new Button { Content = "Mod defaults", IsEnabled = false };
-        readonly Button _modOptResetAll = new Button { Content = "Reset all mods", IsEnabled = false };
-        readonly Button _modOptResetLog = new Button { Content = "Reset logging", IsEnabled = false };
-        readonly Button _modOptQuiet = new Button { Content = "Quiet all mods", IsEnabled = false };
+        readonly Button _modOptSave = Primary(Texts.ModOptionsSave);
+        readonly Button _modOptRevert = new Button { Content = Texts.ModOptionsRevert, IsEnabled = false };
+        readonly Button _modOptDefaults = new Button { Content = Texts.ModOptionsModDefaults, IsEnabled = false };
+        readonly Button _modOptResetAll = new Button { Content = Texts.ModOptionsResetAllMods, IsEnabled = false };
+        readonly Button _modOptResetLog = new Button { Content = Texts.ModOptionsResetLogging, IsEnabled = false };
+        readonly Button _modOptQuiet = new Button { Content = Texts.ModOptionsQuietAllMods, IsEnabled = false };
         bool _modOptResetAllArmed;
         bool _modOptRefreshing;   // the list or the tick is being refilled: its events are not the player's
         List<ModEntry> _modOptMods = new List<ModEntry>();      // the list's rows
@@ -52,7 +52,7 @@ namespace ReleaseGate
             };
 
             var left = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 6 };
-            var leftTop = Row(Heading("Mods"), _modOptRefresh);
+            var leftTop = Row(Heading(Texts.SharedMods), _modOptRefresh);
             leftTop.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetRow(_modOptList, 1);
             left.Children.Add(leftTop);
@@ -69,7 +69,7 @@ namespace ReleaseGate
                 BorderBrush = Brushes.Gray,
                 BorderThickness = new Thickness(1)
             };
-            _modOptLevelRow.Children.AddRange(new Control[] { new TextBlock { Text = "Log level", VerticalAlignment = VerticalAlignment.Center }, _modOptLevel });
+            _modOptLevelRow.Children.AddRange(new Control[] { new TextBlock { Text = Texts.ModOptionsLogLevel, VerticalAlignment = VerticalAlignment.Center }, _modOptLevel });
             StackPanel onRow = Row(_modOptOn, _modOptLevelRow);
             Grid.SetRow(onRow, 2);
             Grid.SetRow(scroll, 3);
@@ -121,8 +121,8 @@ namespace ReleaseGate
             string dest = CurrentInstall();
             if (string.IsNullOrEmpty(dest) || !Directory.Exists(dest))
             {
-                _modOptHeader.Text = "No UCU install selected";
-                Show(_modOptInfo, "Choose an installed UCU folder on the Install / Update tab first.", Plain);
+                _modOptHeader.Text = Texts.ModOptionsNoUcuInstallSelected;
+                Show(_modOptInfo, Texts.SharedChooseAnInstalledUcu, Plain);
                 Show(_modOptStatus, "", Plain);
                 return;
             }
@@ -142,16 +142,19 @@ namespace ReleaseGate
                 // A Mods folder the launcher can't list (macOS privacy limits) or a mod folder it can't make sense of must not
                 // end the launcher: say what went wrong on the tab instead.
                 _modOptManifests = new List<ModOptionsManifest>();
-                _modOptHeader.Text = "Mod Options couldn't read the Mods folder";
+                _modOptHeader.Text = Texts.ModOptionsModOptionsCouldntRead;
                 Show(_modOptInfo, modsDir + ": " + e.Message, Bad);
                 Show(_modOptStatus, "", Plain);
                 return;
             }
+            // Until Play links the chosen pack, its mods aren't here: after UCU moved into the original's folder their links lead nowhere.
+            ModPack chosen = ModPacks.Selected(_settings);
+            string waits = chosen != null && ModPacks.NeedsSwitch(_settings, dest, chosen) ? Texts.ModPacksPlayLinksFirst(name: chosen.Name).Trim() : "";
             if (_modOptMods.Count == 0)
             {
-                _modOptHeader.Text = "No mods found";
-                Show(_modOptInfo, "Looked in " + modsDir + ".", Plain);
-                Show(_modOptStatus, "", Plain);
+                _modOptHeader.Text = Texts.ModOptionsNoModsFound;
+                Show(_modOptInfo, Texts.ModOptionsLookedIn(modsDir: modsDir), Plain);
+                Show(_modOptStatus, waits, Plain);
                 return;
             }
 
@@ -165,6 +168,7 @@ namespace ReleaseGate
             finally { _modOptRefreshing = false; }
 
             _modOptList.SelectedIndex = 0;
+            if (waits.Length > 0) Show(_modOptStatus, waits, Plain);
         }
 
         void SelectModOptionIndex(int index)
@@ -186,12 +190,12 @@ namespace ReleaseGate
                 if (Gate.U7) _modOptLoggers = ModLogLevels.Loggers(mod, CurrentInstall());
                 _modOptLevel.SelectedIndex = ModLogLevels.Get(mod, OfficialMods.ModsDir(CurrentInstall()));
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, "This mod's logging couldn't be read: " + e.Message, Bad); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, Texts.ModOptionsThisModsLoggingCouldnt(reason: e.Message), Bad); }
             _modOptLevelRow.IsVisible = _modOptLoggers.Count > 0;
             _modOptRefreshing = false;
             if (_modOptSelected == null)
             {
-                Show(_modOptInfo, (string.IsNullOrWhiteSpace(mod.Description) ? "" : mod.Description + "  |  ") + "No settings to change here.", Plain);
+                Show(_modOptInfo, Texts.ModOptionsNoSettingsToChange(note: string.IsNullOrWhiteSpace(mod.Description) ? "" : mod.Description + "  |  "), Plain);
                 RebuildModOptionFields();
                 return;
             }
@@ -209,10 +213,10 @@ namespace ReleaseGate
             ModEntry mod = _modOptMods[i];
             try
             {
-                if (MacLauncher.GameRunning(CurrentInstall())) Show(_modOptStatus, "Close the game first.", Bad);
+                if (MacLauncher.GameRunning(CurrentInstall())) Show(_modOptStatus, Texts.SharedTheGameIsRunning, Bad);
                 else Show(_modOptStatus, ModStates.Set(mod, _modOptOn.IsChecked == true, _modOptMods), Good);
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, "Couldn't change " + mod.Name + ": " + e.Message, Bad); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, Texts.ModOptionsCouldntChange(name: mod.Name, reason: e.Message), Bad); }
             _modOptRefreshing = true;
             _modOptOn.IsChecked = mod.Enabled;
             _modOptList.Items[i] = mod.Title;
@@ -234,7 +238,7 @@ namespace ReleaseGate
                     section = opt.Section;
                     _modOptFields.Children.Add(new TextBlock
                     {
-                        Text = section ?? "General",
+                        Text = section ?? Texts.ModOptionsGeneral,
                         FontWeight = FontWeight.Bold,
                         Margin = new Thickness(0, 6, 0, 2)
                     });
@@ -314,11 +318,11 @@ namespace ReleaseGate
                 ModOptionsStore.SaveValues(_modOptSelected, validated);
                 _modOptEdits.Clear();
                 _modOptSave.IsEnabled = _modOptRevert.IsEnabled = false;
-                Show(_modOptStatus, "Saved " + validated.Count + " setting(s) to " + _modOptSelected.SettingsFile + ".", Good);
+                Show(_modOptStatus, Texts.ModOptionsSavedSettingTo(count: validated.Count, settingsFile: _modOptSelected.SettingsFile), Good);
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
             {
-                Show(_modOptStatus, "Couldn't save: " + ex.Message, Bad);
+                Show(_modOptStatus, Texts.ModOptionsCouldntSave(reason: ex.Message), Bad);
             }
         }
 
@@ -329,7 +333,7 @@ namespace ReleaseGate
             ModOptionsStore.LoadValues(_modOptSelected);
             RebuildModOptionFields();
             _modOptSave.IsEnabled = _modOptRevert.IsEnabled = false;
-            Show(_modOptStatus, "Reverted unsaved changes.", Plain);
+            Show(_modOptStatus, Texts.ModOptionsRevertedUnsavedChanges, Plain);
         }
 
         // Fills the selected mod's defaults in as unsaved edits, so Save writes them and Revert drops them.
@@ -342,8 +346,8 @@ namespace ReleaseGate
             RebuildModOptionFields();
             _modOptSave.IsEnabled = _modOptRevert.IsEnabled = _modOptEdits.Count > 0;
             Show(_modOptStatus, defaults.Count == 0
-                ? "Already at this mod's defaults."
-                : "Set " + defaults.Count + " option(s) to default. Save to keep them or Revert to undo.", Plain);
+                ? Texts.ModOptionsAlreadyAtThisMods
+                : Texts.ModOptionsSetOptionToDefault(count: defaults.Count), Plain);
         }
 
         /// <summary>Sets the selected mod's level in the game's own log, at once.</summary>
@@ -355,10 +359,10 @@ namespace ReleaseGate
             ModEntry mod = _modOptMods[i];
             try
             {
-                if (MacLauncher.GameRunning(dest)) Show(_modOptStatus, "Close the game first.", Bad);
+                if (MacLauncher.GameRunning(dest)) Show(_modOptStatus, Texts.SharedTheGameIsRunning, Bad);
                 else Show(_modOptStatus, ModLogLevels.Set(mod, _modOptLevel.SelectedIndex, _modOptLoggers, mods), Good);
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, "Couldn't change the log level: " + e.Message, Bad); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, Texts.ModOptionsCouldntChangeTheLog(reason: e.Message), Bad); }
             _modOptRefreshing = true;
             _modOptLevel.SelectedIndex = ModLogLevels.Get(mod, mods);
             _modOptRefreshing = false;
@@ -368,27 +372,27 @@ namespace ReleaseGate
         void QuietAllMods()
         {
             string dest = CurrentInstall();
-            if (MacLauncher.GameRunning(dest)) { Show(_modOptStatus, "Close the game first.", Bad); return; }
+            if (MacLauncher.GameRunning(dest)) { Show(_modOptStatus, Texts.SharedTheGameIsRunning, Bad); return; }
             try
             {
                 int n = ModLogLevels.QuietAll(_modOptMods, dest);
                 SelectModOptionIndex(_modOptList.SelectedIndex);
-                Show(_modOptStatus, n == 0 ? "No mod here writes to the game's log." : "Set " + n + " mod(s) to log at Normal from the next time the game starts. Reset logging undoes this.", Good);
+                Show(_modOptStatus, n == 0 ? Texts.ModOptionsNoModHereWrites : Texts.ModOptionsSetModToLog(count: n), Good);
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, "Couldn't change the log levels: " + e.Message, Bad); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, Texts.ModOptionsCouldntChangeTheLog(reason: e.Message), Bad); }
         }
 
         /// <summary>Puts every mod's logging back at once; nothing else changes.</summary>
         void ResetLogging()
         {
-            if (MacLauncher.GameRunning(CurrentInstall())) { Show(_modOptStatus, "Close the game first.", Bad); return; }
+            if (MacLauncher.GameRunning(CurrentInstall())) { Show(_modOptStatus, Texts.SharedTheGameIsRunning, Bad); return; }
             try
             {
                 int n = ModLogging.Reset(_modOptManifests) + ModLogLevels.Reset(OfficialMods.ModsDir(CurrentInstall()));
                 SelectModOptionIndex(_modOptList.SelectedIndex);
-                Show(_modOptStatus, n == 0 ? "Every mod's logging is already at its default." : "Reset " + n + " logging setting(s) to their defaults.", Good);
+                Show(_modOptStatus, n == 0 ? Texts.ModOptionsEveryModsLoggingIs : Texts.ModOptionsResetLoggingSettingTo(count: n), Good);
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, "Couldn't reset logging: " + e.Message, Bad); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Show(_modOptStatus, Texts.ModOptionsCouldntResetLogging(reason: e.Message), Bad); }
         }
 
         // First click arms the button for five seconds; a second click saves every mod's defaults.
@@ -398,7 +402,7 @@ namespace ReleaseGate
             if (!_modOptResetAllArmed)
             {
                 _modOptResetAllArmed = true;
-                Show(_modOptStatus, "Restores default values for all mods. Click 'Reset all mods' again to confirm.", Bad);
+                Show(_modOptStatus, Texts.ModOptionsRestoresDefaultValuesForAll, Bad);
                 DispatcherTimer.RunOnce(DisarmResetAll, TimeSpan.FromSeconds(5));
                 return;
             }
@@ -424,8 +428,8 @@ namespace ReleaseGate
             _modOptEdits.Clear();
             RebuildModOptionFields();
             _modOptSave.IsEnabled = _modOptRevert.IsEnabled = false;
-            string msg = mods == 0 ? "All mods are already at their defaults." : "Reset " + settings + " setting(s) across " + mods + " mod(s).";
-            if (failed.Count > 0) msg += " Couldn't save: " + string.Join(", ", failed) + ".";
+            string msg = mods == 0 ? Texts.ModOptionsAllModsAreAlready : Texts.ModOptionsResetSettingAcrossMod(saved: settings, mods: mods);
+            if (failed.Count > 0) msg += Texts.ModOptionsCouldntSave2(list: string.Join(", ", failed));
             Show(_modOptStatus, msg, failed.Count > 0 ? Bad : Good);
         }
 

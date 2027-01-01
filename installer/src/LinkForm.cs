@@ -29,7 +29,7 @@ namespace ReleaseGate
             MinimizeBox = MaximizeBox = false;
 
             var scene = new PaintScene();
-            var art = new LinkForm.SceneBox { Name = "SupportScene", AccessibleName = "A cartoon mech holding a stop sign", Dock = DockStyle.Fill, Scene = scene.StopSign, TabStop = false };
+            var art = new LinkForm.SceneBox { Name = "SupportScene", AccessibleName = Texts.ModPacksCartoonMechHoldingA, Dock = DockStyle.Fill, Scene = scene.StopSign, TabStop = false };
             var message = new LinkLabel { Name = "SupportText", Text = SupportNotice.Text, AutoSize = true, MaximumSize = new Size(450, 0), Margin = new Padding(3, 10, 3, 10), UseMnemonic = false };
             message.Links.Clear();
             foreach (string host in new[] { SupportNotice.Discord, SupportNotice.Issues })
@@ -39,7 +39,7 @@ namespace ReleaseGate
                 try { Launcher.Open((string)e.Link.LinkData); }
                 catch (Exception x) when (x is System.ComponentModel.Win32Exception || x is IOException || x is InvalidOperationException)
                 {
-                    MessageBox.Show(this, "The page couldn't be opened: " + x.Message + "\n\nType the address into your browser.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(this, Texts.ModPacksThePageCouldntBe(reason: x.Message), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             };
             var yes = new UcuButton { Name = "SupportYes", Text = SupportNotice.Yes, DialogResult = DialogResult.Yes };
@@ -72,13 +72,13 @@ namespace ReleaseGate
         readonly LinkProgress _progress = new LinkProgress();
         readonly PaintScene _scene = new PaintScene();
         readonly Stopwatch _clock = Stopwatch.StartNew();
-        readonly SceneBox _art = new SceneBox { Name = "LinkScene", AccessibleName = "A stick figure throws paint at a stick mech", Dock = DockStyle.Fill, Margin = new Padding(3, 3, 3, 8) };
+        readonly SceneBox _art = new SceneBox { Name = "LinkScene", AccessibleName = Texts.ModPacksStickFigureThrowsPaint, Dock = DockStyle.Fill, Margin = new Padding(3, 3, 3, 8) };
         readonly Label _heading = new Label { Name = "LinkHeading", AutoSize = true, Font = new Font(SystemFonts.MessageBoxFont, FontStyle.Bold), Margin = new Padding(3, 4, 3, 2) };
         readonly Label _detail = new Label { Name = "LinkDetail", AutoEllipsis = true, UseMnemonic = false, Dock = DockStyle.Fill };
-        readonly ProgressBar _stageBar = new ProgressBar { Name = "LinkStageBar", AccessibleName = "This step", Maximum = 1000, Dock = DockStyle.Fill };
-        readonly ProgressBar _allBar = new ProgressBar { Name = "LinkAllBar", AccessibleName = "Whole link", Maximum = 1000, Dock = DockStyle.Fill };
-        readonly TextBox _log = new TextBox { Name = "LinkLog", AccessibleName = "Messages", Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BackColor = SystemColors.Window };
-        readonly Button _button = new UcuButton { Name = "LinkClose", Text = "Close", Enabled = false, Anchor = AnchorStyles.Right };
+        readonly ProgressBar _stageBar = new ProgressBar { Name = "LinkStageBar", AccessibleName = Texts.ModPacksThisStep, Maximum = 1000, Dock = DockStyle.Fill };
+        readonly ProgressBar _allBar = new ProgressBar { Name = "LinkAllBar", AccessibleName = Texts.ModPacksWholeLink, Maximum = 1000, Dock = DockStyle.Fill };
+        readonly TextBox _log = new TextBox { Name = "LinkLog", AccessibleName = Texts.ModPacksMessages, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BackColor = SystemColors.Window };
+        readonly Button _button = new UcuButton { Name = "LinkClose", Text = Texts.ModPacksClose, Enabled = false, Anchor = AnchorStyles.Right };
         readonly Timer _tick = new Timer { Interval = 33 };
         readonly Action<int> _done;
         readonly CancellationTokenSource _skip = new CancellationTokenSource();     // ends Mech Painter, while the link runs
@@ -112,7 +112,7 @@ namespace ReleaseGate
             t.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
             t.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
             t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            t.Controls.AddRange(new Control[] { _art, _heading, _detail, _stageBar, new Label { Text = "Overall", AutoSize = true, Margin = new Padding(3, 4, 3, 0) }, _allBar, _log, _button });
+            t.Controls.AddRange(new Control[] { _art, _heading, _detail, _stageBar, new Label { Text = Texts.ModPacksOverall, AutoSize = true, Margin = new Padding(3, 4, 3, 0) }, _allBar, _log, _button });
             Controls.Add(t);
             _button.Click += (s, e) => { if (Running) SkipPaint(); else Close(); };
             _tick.Tick += (s, e) => _art.Invalidate();
@@ -163,13 +163,13 @@ namespace ReleaseGate
             if (f >= 0) _stageBar.Value = (int)(f * 1000);
             _allBar.Value = (int)(_progress.Overall * 1000);
             // The pack is linked by the time Mech Painter runs, so stopping that leaves nothing half done; any earlier stop would.
-            _button.Text = painting ? "Skip painting" : "Close";
+            _button.Text = painting ? Texts.ModPacksSkipPainting : Texts.ModPacksClose;
             _button.Enabled = painting && !_skip.IsCancellationRequested;
         }
 
         void SkipPaint()
         {
-            if (MessageBox.Show(this, "The mods are in place. Stop preparing the mechs?\n\nMechs the pack adds may have fewer paint jobs until the next switch or re-sync.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes || !Running) return;
+            if (MessageBox.Show(this, Texts.ModPacksTheModsAreIn, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes || !Running) return;
             _button.Enabled = false;
             _skip.Cancel();
         }
@@ -181,18 +181,18 @@ namespace ReleaseGate
             if (code == 0)
             {
                 _scene.Finish(_clock.Elapsed.TotalSeconds);
-                _heading.Text = "Done";
+                _heading.Text = Texts.SharedDone;
                 _detail.Text = "";
                 _stageBar.Value = _allBar.Value = 1000;
             }
             else
             {
                 _tick.Stop();
-                _heading.Text = "It stopped with an error";
+                _heading.Text = Texts.ModPacksItStoppedWithAn;
                 _heading.ForeColor = Color.Firebrick;
-                _detail.Text = _error ?? "Exit code " + code + ". The messages below say more.";
+                _detail.Text = _error ?? Texts.ModPacksExitCodeTheMessages(code: code);
             }
-            _button.Text = "Close";
+            _button.Text = Texts.ModPacksClose;
             _button.Enabled = true;
             AcceptButton = CancelButton = _button;
             _done(code);

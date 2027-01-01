@@ -15,7 +15,7 @@ namespace ReleaseGate
     static class ModLogLevels
     {
         public const string Folder = "UcuLogLevels";
-        public static readonly string[] Labels = { "Default", "Normal (no debug)", "Debug", "Trace (everything)" };
+        public static readonly string[] Labels = { Texts.ModOptionsDefault, Texts.ModOptionsNormalNoDebug, Texts.ModOptionsDebug, Texts.ModOptionsTraceEverything };
         static readonly string[] Values = { null, "Log", "Debug", "200" };      // 200 is ModTek's Trace. Log quiets a mod whose code starts at Trace, as many in BTAU do whatever their settings say
         const string ChoicesFile = "choices.json";
         const int MaxLines = 300000;
@@ -55,8 +55,7 @@ namespace ReleaseGate
             foreach (KeyValuePair<string, object> kv in old) if (kv.Key != mod.Id) choices.Set(kv.Key, kv.Value);
             if (level > 0) choices.Set(mod.Id, Obj("level", Values[level], "loggers", loggers.Cast<object>().ToList()));
             Write(choices, mods);
-            return mod.Name + (level == 0 ? "'s log level is its own again" : " logs at " + Labels[level] + " to Mods/.modtek/battletech_log.txt (as " + string.Join(", ", loggers) + ")") + ", from the next time the game starts."
-                + (level == 0 ? "" : " A mod that sets its own level late can still override this.");
+            return Texts.ModOptionsFromTheNextTimeThe(change: mod.Name + (level == 0 ? Texts.ModOptionsLogLevelIsIts : Texts.ModOptionsLogsAtToMods(labels: Labels[level], list: string.Join(", ", loggers))), note: level == 0 ? "" : Texts.ModOptionsModThatSetsIts);
         }
 
         /// <summary>Sets every mod that uses the game's logging to Normal, whatever was chosen before, and gives how many there are.</summary>

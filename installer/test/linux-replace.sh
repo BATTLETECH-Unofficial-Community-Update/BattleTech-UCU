@@ -44,7 +44,7 @@ for s in steam gog; do
   # A mod pack update.
   P="$W/pack-$s"; cp -a "$G" "$P"
   run 2 original-exe on --dest "$P" --saved-root "$W/saved"; chk "$s: the pack's installer finds the original's program and mods ($CODE)" "[ $CODE = 0 ] && cmp $P/BattleTech $FIX/$s/BattleTech && [ -f $P/Mods/MyMod/mod.json ]"
-  run 2 update --dest "$P" $common; chk "$s: no update meanwhile ($CODE)" "[ $CODE != 0 ] && has 'Finish the mod pack update'"
+  run 2 update --dest "$P" $common; chk "$s: no update meanwhile ($CODE)" "[ $CODE != 0 ] && has 'Finish the modpack update'"
   run 2 original-exe off --dest "$P" --saved-root "$W/saved"; chk "$s: and UCU comes back ($CODE)" "[ $CODE = 0 ] && holds $P $FIX/v2 && cmp $P/BattleTech $G/BattleTech && [ -x $P/BattleTech ]"
   run 2 restore --dest "$P" --saved-root "$W/saved"; chk "$s: going back removes UCU and keeps the player's files ($CODE)" "[ $CODE = 0 ] && [ ! -e $P/BattleTech ] && [ ! -e $P/BattleTech.x86_64 ] && [ ! -e $P/ucu-wwise-codebook.so ] && [ ! -e $P/elsewhere ] && [ ! -e $P/.ucu-original/store-files.txt ] && [ -f $P/notes.txt ] && [ -f $P/Mods/MyMod/mod.json ] && [ -f $P/BattleTech_Data/resources.assets ]"
   # The store puts the original back.

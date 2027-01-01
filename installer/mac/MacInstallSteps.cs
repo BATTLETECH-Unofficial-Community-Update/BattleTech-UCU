@@ -17,13 +17,13 @@ namespace ReleaseGate
     sealed partial class MacWindow
     {
         enum Step { Validate, Options, Install }
-        static readonly string[] StepNames = { "Find your original BATTLETECH game", "Options", "Install" };
+        static readonly string[] StepNames = { Texts.InstallFindYourOriginalBattletech, Texts.InstallOptions, Texts.SharedInstall };
 
         readonly DockPanel _steps = new DockPanel();
         readonly StackPanel _stepper = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(16, 10, 16, 0) };
         readonly TextBlock[] _stepLabels = new TextBlock[StepNames.Length];
         readonly Control[] _pages = new Control[StepNames.Length];
-        readonly Button _next = Primary("Next"), _back = new Button { Content = "Back" }, _toHome = new Button { Content = "Cancel" }, _notes = new Button { Content = "Release notes" };
+        readonly Button _next = Primary(Texts.InstallNext), _back = new Button { Content = Texts.InstallBack }, _toHome = new Button { Content = Texts.SharedCancel }, _notes = new Button { Content = Texts.SharedReleaseNotes };
         readonly TextBlock _retailNote = Note(), _destNote = Note(), _workTitle = StepHeading(""), _workNote = Note();
         readonly DispatcherTimer _retailSettle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         Step _step;
@@ -48,19 +48,19 @@ namespace ReleaseGate
                 if (i > 0) _stepper.Children.Add(new TextBlock { Text = "›", Foreground = Brushes.Gray });
                 _stepper.Children.Add(_stepLabels[i] = new TextBlock());
             }
-            var browseRetail = new Button { Content = "Browse..." };
-            var browseDest = new Button { Content = "Browse..." };
+            var browseRetail = new Button { Content = Texts.SharedBrowse };
+            var browseDest = new Button { Content = Texts.SharedBrowse };
 #if UCU_LINUX
-            browseRetail.Click += async (s, e) => { string p = await PickFolder("Choose the folder that holds BattleTech and BattleTech_Data (Steam's or GOG's Linux BATTLETECH)", _retail.Text); if (p != null) _retail.Text = p; };
-            string intro = "UCU uses files from your original BATTLETECH game. Next, choose where UCU goes. After setup, use the Mods tab to add an existing mod pack and copy its saves.\n\nIf the folder below is missing or incorrect, select the folder containing BattleTech and BattleTech_Data.";
+            browseRetail.Click += async (s, e) => { string p = await PickFolder(Texts.InstallChooseTheFolderThat(gameFile: "BattleTech_Data"), _retail.Text); if (p != null) _retail.Text = p; };
+            string intro = Texts.InstallUcuUsesFilesFrom(gameFile: "BattleTech_Data");
 #else
-            browseRetail.Click += async (s, e) => { string p = await PickFolder("Choose the folder that holds BattleTech.app (Steam's or GOG's BATTLETECH)", _retail.Text); if (p != null) _retail.Text = p; };
-            string intro = "UCU uses files from your original BATTLETECH game. Next, choose where UCU goes. After setup, use the Mods tab to add an existing mod pack and copy its saves.\n\nIf the folder below is missing or incorrect, select the folder containing BattleTech.app.";
+            browseRetail.Click += async (s, e) => { string p = await PickFolder(Texts.InstallChooseTheFolderThat(gameFile: "BattleTech.app"), _retail.Text); if (p != null) _retail.Text = p; };
+            string intro = Texts.InstallUcuUsesFilesFrom(gameFile: "BattleTech.app");
 #endif
-            browseDest.Click += async (s, e) => { string p = await PickFolder("Choose a separate folder for UCU", _dest.Text); if (p != null) _dest.Text = p; };
-            _pages[0] = StepPage(StepHeading("Find your original BATTLETECH game"), new TextBlock { Text = intro, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) },
-                Heading("BATTLETECH folder"), PathRow(_retail, browseRetail), _retailNote);
-            _pages[1] = StepPage(StepHeading("Choose where UCU goes"), BuildChoice(browseDest), _mods, OfficialRow());
+            browseDest.Click += async (s, e) => { string p = await PickFolder(Texts.InstallChooseASeparateFolder, _dest.Text); if (p != null) _dest.Text = p; };
+            _pages[0] = StepPage(StepHeading(Texts.InstallFindYourOriginalBattletech), new TextBlock { Text = intro, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) },
+                Heading(Texts.InstallBattletechFolder), PathRow(_retail, browseRetail), _retailNote);
+            _pages[1] = StepPage(StepHeading(Texts.InstallChooseWhereUcuGoes), BuildChoice(browseDest), _mods, OfficialRow());
             _log.Height = 140;
             _pages[2] = StepPage(_workTitle, _workNote, _bar, _status, _log);
 
@@ -122,7 +122,7 @@ namespace ReleaseGate
             _go.IsVisible = !_busy && _step == Step.Options;
             _back.IsVisible = !_busy && (_step == Step.Options || (_step == Step.Install && _failed && !_maintaining));
             _toHome.IsVisible = !_busy && installed;
-            _toHome.Content = _step == Step.Install ? "Done" : "Cancel";
+            _toHome.Content = _step == Step.Install ? Texts.SharedDone : Texts.SharedCancel;
         }
 
         /// <summary>The flow from the start: another folder (Tools, Install again), or a first install.</summary>
@@ -144,20 +144,20 @@ namespace ReleaseGate
             string typed = (_retail.Text ?? "").Trim();
             if (typed.Length == 0)
             {
-                string none = "BATTLETECH wasn't found automatically. Choose its folder with Browse.";
+                string none = Texts.InstallBattletechWasntFoundAutomatically;
 #if UCU_LINUX
                 string windowsCopy;
                 Gate.FindSteam(out windowsCopy);
-                if (windowsCopy != null) none = "Steam has only the Windows version of BATTLETECH. " + Gate.GetLinuxVersion;
+                if (windowsCopy != null) none = Texts.SharedSteamHasOnlyThe(windowsCopy: windowsCopy, linuxVersion: Gate.GetLinuxVersion);
 #endif
                 Show(_retailNote, none, Bad);
                 return;
             }
-            Show(_retailNote, "Checking...", Plain);
+            Show(_retailNote, Texts.InstallChecking, Plain);
             Task.Run(() => RetailProblem(typed)).ContinueWith(t =>
             {
                 if (id != _retailId) return;
-                string problem = t.IsFaulted ? "That folder can't be read: " + t.Exception.GetBaseException().Message : t.Result;
+                string problem = t.IsFaulted ? Texts.InstallThatFolderCantBe(reason: t.Exception.GetBaseException().Message) : t.Result;
                 _retailOk = problem == null;
                 if (_retailOk)
                 {
@@ -165,7 +165,7 @@ namespace ReleaseGate
                     bool replaced = ReplacedFolder.Is(folder) && !ReplacedFolder.StoreRestored(folder);
                     _store = replaced && ReplacedFolder.State(folder) != ReplacedFolder.Damaged ? ReplacedFolder.Read(folder).Store : Gate.StoreOf(folder);
                     if (replaced) _dest.Text = folder;
-                    Show(_retailNote, replaced ? "UCU is here in place of the original BATTLETECH." : "BATTLETECH found (" + (_store == Gate.Gog ? "GOG" : "Steam") + ").", Good);
+                    Show(_retailNote, replaced ? Texts.InstallUcuIsHereIn : Texts.InstallBattletechFound2(store: _store == Gate.Gog ? Texts.InstallGog : Texts.InstallSteam), Good);
                     // A folder typed or browsed to after the window opened: offer the place beside it, never over a typed one.
                     if (string.IsNullOrWhiteSpace(_dest.Text))
                     {
@@ -183,18 +183,18 @@ namespace ReleaseGate
         static string RetailProblem(string typed)
         {
             string folder = Installer.TidyRetail(typed);
-            if (!Directory.Exists(folder)) return "That folder doesn't exist.";
-            if (ReplacedFolder.Is(folder)) return Stopped(folder) ? "Replacing the original in that folder isn't finished." : ReplacedFolder.State(folder) == ReplacedFolder.Damaged ? ReplacedFolder.DamagedText : null;
+            if (!Directory.Exists(folder)) return Texts.SharedThatFolderDoesntExist;
+            if (ReplacedFolder.Is(folder)) return Stopped(folder) ? Texts.SharedReplacingIsntFinished : ReplacedFolder.State(folder) == ReplacedFolder.Damaged ? ReplacedFolder.DamagedText : null;
 #if UCU_LINUX
             if (Gate.IsWindowsCopy(folder)) return Gate.WindowsCopyRefusal;
             if (Layout.Of(folder) != Layout.Linux)
-                return "That is not a Linux BATTLETECH install: it has no BattleTech executable beside BattleTech_Data. Choose the folder of the Linux game (in Steam: right-click BATTLETECH, Manage, Browse local files; from GOG: GOG Games/BATTLETECH/game).";
+                return Texts.InstallThatIsNotA;
 #else
             if (Layout.Of(folder) != Layout.Mac)
-                return "That is not a macOS BATTLETECH install: it has no BattleTech.app. Choose the folder that holds BattleTech.app (in Steam: right-click BATTLETECH, Manage, Browse local files).";
+                return Texts.InstallThatIsNotAMacos;
 #endif
             try { Gate.Fingerprint(folder); }
-            catch (FileNotFoundException e) { return "That isn't a complete BATTLETECH install: " + e.FileName + " is missing."; }
+            catch (FileNotFoundException e) { return Texts.SharedThatIsntAComplete(fileName: e.FileName); }
             return null;
         }
 
@@ -207,8 +207,8 @@ namespace ReleaseGate
             if (!ReleaseGate.Launcher.IsInstall(dest)) { ShowStepsFresh(); return; }
             if (Blocked(dest)) return;
             _maintaining = true;
-            _workTitle.Text = repair ? "Repairing UCU" : "Updating UCU";
-            Show(_workNote, "In " + dest + ". Only the files that changed are downloaded; your saves and settings stay.", Plain);
+            _workTitle.Text = repair ? Texts.InstallRepairingUcu : Texts.InstallUpdatingUcu;
+            Show(_workNote, Texts.InstallInOnlyTheFiles(installFolder: dest), Plain);
             ShowStep(Step.Install);
             Go(repair);
         }
@@ -218,10 +218,10 @@ namespace ReleaseGate
             string dest = CurrentInstall();
             if (Blocked(dest)) return;
             _maintaining = true;
-            _workTitle.Text = "Checking your install";
-            Show(_workNote, "Checking " + dest + " for missing or damaged UCU files. This check does not replace files.", Plain);
+            _workTitle.Text = Texts.InstallCheckingYourInstall;
+            Show(_workNote, Texts.InstallCheckingForMissingOr(installFolder: dest), Plain);
             ShowStep(Step.Install);
-            RunCommand("Verifying", new[] { "verify", "--dest", dest, "--line", Lines.Current.ToString() });
+            RunCommand(Texts.InstallVerifying, new[] { "verify", "--dest", dest, "--line", Lines.Current.ToString() });
         }
 
         /// <summary>The flow is done: Home, with Play, says what happened.</summary>
@@ -229,7 +229,7 @@ namespace ReleaseGate
         {
             ShowTabs(_homeTab);
             // Only a Steam copy needs Steam running; a GOG copy needs neither Steam nor Galaxy.
-            Show(_homeStatus, headline + (_store == Gate.Steam ? " Steam must be running when you play." : ""), Good);
+            Show(_homeStatus, headline + (_store == Gate.Steam ? Texts.InstallSteamMustBeRunning : ""), Good);
         }
 
         /// <summary>Step 2's button on a folder already holding the newest release: nothing to install, so on to Home.</summary>
@@ -239,7 +239,7 @@ namespace ReleaseGate
             string m = null;
             if (_mods.IsChecked == true != Installer.ModsWanted(dest)) m = MacMods.Apply(dest, _mods.IsChecked == true);
             Remember(dest);
-            FinishToHome("UCU is up to date" + (_latest != null ? " with release " + MacTag(_latest.Version) : "") + "." + (m != null ? " " + m : ""));
+            FinishToHome(Texts.InstallUcuIsUpTo(release: _latest != null ? Texts.InstallWithRelease(version: MacTag(_latest.Version)) : "", steamNote: m != null ? " " + m : ""));
         }
     }
 }

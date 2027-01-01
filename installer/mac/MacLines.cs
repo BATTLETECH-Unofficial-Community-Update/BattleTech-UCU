@@ -26,9 +26,9 @@ namespace ReleaseGate
         Control BuildRemove(Button uninstall)
         {
             uninstall.Click += async (s, e) => await Uninstall();
-            _removePanel.Children.Add(Heading("Remove"));
+            _removePanel.Children.Add(Heading(Texts.SharedRemove));
             _removePanel.Children.Add(Row(uninstall));
-            _removePanel.Children.Add(new TextBlock { Text = "Deletes UCU 2.x from its folder. Your saves, BATTLETECH itself and UCU 3.x stay. It asks first and lists what stays.", TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray });
+            _removePanel.Children.Add(new TextBlock { Text = Texts.SharedDeletesUcuFromIts, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray });
             return _removePanel;
         }
 
@@ -70,13 +70,13 @@ namespace ReleaseGate
         {
             string two = Gate.U7 ? LeftoverTwo(CurrentInstall()) : (Lines.ExistingTwo(CurrentInstall()) ? CurrentInstall() : KnownInstall(Lines.Two));
 #if !UCU_LINUX
-            _mods.Content = Gate.U7 ? "Mod support: install UCU's ModTek and load mods from BattleTech.app/Contents/Resources/Mods" : "Mod support: load ModTek mods from BattleTech.app/Contents/Resources/Mods";
+            _mods.Content = Gate.U7 ? Texts.SharedModSupportInstallModtek : Texts.SharedModSupportLoadModtek;
             _packsLinker.IsVisible = _packsAdd.IsVisible = Gate.U7;
             _packsNote.IsVisible = !Gate.U7;
 #endif
             _removePanel.IsVisible = two != null;
-            Show(_settingsWhere, "Settings of " + Lines.Name(Lines.Current) + " are kept for this user in " + LauncherSettings.FilePath + ". The game's own options (resolution, sound, controls) stay in its options menu.", Plain);
-            string other = Gate.U7 && two != null ? "UCU 2.x is still in " + two + " and can be removed from the Tools tab." : !Gate.U7 && Lines.IntelMac ? Lines.NotHere(Lines.Three) : null;
+            Show(_settingsWhere, Texts.VersionsSettingsOfAreKept(name: Lines.Name(Lines.Current), filePath: LauncherSettings.FilePath), Plain);
+            string other = Gate.U7 && two != null ? Texts.VersionsUcuIsStillIn(two: two) : !Gate.U7 && Lines.IntelMac ? Lines.NotHere(Lines.Three) : null;
             Show(_homeOther, other ?? "", Brushes.Gray);
         }
 
@@ -90,8 +90,7 @@ namespace ReleaseGate
 
         Task<bool> AskReplace(string dest)
         {
-            return Ask("Update UCU 2.x to UCU 3.x in " + dest + "?\n\nUCU 2.x in that folder is replaced and can't be played from there any more. If the update stops halfway, UCU won't run from there until you run it again."
-                + "\n\nYour mods, a linked mod pack and the saves in that folder stay, and BATTLETECH isn't changed. If you installed ModTek yourself, UCU 3.x's own takes its place and yours is kept in \"ModTek from UCU 2.x\".", "Update to UCU 3.x", "Cancel");
+            return Ask(Texts.SharedUpdateUcuToUcu(installFolder: dest), Texts.SharedUpdateToUcu, Texts.SharedCancel);
         }
 
         // ---- uninstall 2.x ----
@@ -100,7 +99,7 @@ namespace ReleaseGate
         {
             if (_busy) return;
             string dest = Gate.U7 ? LeftoverTwo(CurrentInstall()) : CurrentInstall();
-            if (dest == null) { Show(_toolsStatus, "No UCU 2.x install was found.", Bad); return; }
+            if (dest == null) { Show(_toolsStatus, Texts.VersionsNoUcuInstallWas, Bad); return; }
             string refusal = Uninstaller.Refusal(dest);
             if (refusal != null) { Show(_toolsStatus, refusal, Bad); return; }
             SetBusy(true);
@@ -109,12 +108,12 @@ namespace ReleaseGate
             string message;
             try
             {
-                Show(_toolsStatus, "Reading " + dest + "...", Plain);
+                Show(_toolsStatus, Texts.SharedReading(installFolder: dest), Plain);
                 Uninstaller.Plan plan = await Task.Run(() => Uninstaller.Read(dest));
-                if (!await Ask(Uninstaller.Describe(plan), "Uninstall", "Cancel")) message = "Nothing was removed.";
+                if (!await Ask(Uninstaller.Describe(plan), Texts.VersionsUninstall, Texts.SharedCancel)) message = Texts.VersionsNothingWasRemoved;
                 else
                 {
-                    Show(_toolsStatus, "Uninstalling UCU 2.x...", Plain);
+                    Show(_toolsStatus, Texts.VersionsUninstallingUcu, Plain);
                     string said = null;
                     done = await Task.Run(() => Uninstaller.Run(plan, new InstallProgress(), out said));
                     message = said;
@@ -123,14 +122,14 @@ namespace ReleaseGate
                     {
                         string three = LauncherSettings.SavedInstall(Lines.Three), open = three == null ? null : MacLauncher.BundlePath(three);
                         if (open != null && !Directory.Exists(open)) open = null;
-                        await Ask(message + "\n\nThis launcher was in that folder, so it closes now and removes itself." + (open != null ? " The UCU 3.x launcher opens next." : ""), "OK", null);
+                        await Ask(Texts.VersionsThisLauncherWasIn(message: message, nextNote: open != null ? Texts.VersionsTheUcuLauncherOpens : ""), "OK", null);
                         Uninstaller.FinishAfterExit(plan, open);
                     }
                 }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception)
             {
-                message = done ? "UCU 2.x was uninstalled, but the launcher couldn't remove itself: " + e.Message + " Delete it from " + dest + " by hand." : "The uninstall stopped: " + e.Message + " Run it again to finish.";
+                message = done ? Texts.VersionsUcuWasUninstalledBut(reason: e.Message, installFolder: dest) : Texts.VersionsTheUninstallStoppedRun(reason: e.Message);
                 done = false;
             }
             SetBusy(false);
@@ -143,7 +142,7 @@ namespace ReleaseGate
                 Show(_homeStatus, message, Good);
                 Show(_toolsStatus, "", Plain);
             }
-            else Show(_toolsStatus, message, message == "Nothing was removed." ? Plain : Bad);
+            else Show(_toolsStatus, message, message == Texts.VersionsNothingWasRemoved ? Plain : Bad);
             RefreshHome();
             RefreshInstallButtons();
         }

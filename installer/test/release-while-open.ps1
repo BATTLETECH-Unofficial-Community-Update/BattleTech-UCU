@@ -71,7 +71,7 @@ Copy-Item "$Root\pkg1\package-u7.vault" "$Root\serve1"
 Remove-Item "$Root\serve2\BattleTechUCUSetup.exe"      # no newer launcher to offer: launcher-update.ps1 covers that
 $link = Join-Path (Split-Path $PSScriptRoot | Split-Path) 'mod-link'
 New-Item -ItemType Directory -Force "$Root\src", "$Root\mod-link", "$Root\list", "$Root\no-steam", "$Root\profile\BattleTechUCU-U7" | Out-Null
-Copy-Item "$Gate\src" "$Root\src" -Recurse; Copy-Item "$Gate\build.ps1" "$Root\src"; Copy-Item "$link\link-mods.ps1", "$link\link-mods.sh" "$Root\mod-link\"
+Copy-Item "$Gate\src" "$Root\src" -Recurse; Copy-Item "$Gate\localization" "$Root\src\localization" -Recurse; Copy-Item "$Gate\build.ps1" "$Root\src"; Copy-Item "$link\link-mods.ps1", "$link\link-mods.sh" "$Root\mod-link\"
 [IO.File]::WriteAllText("$Root\list\mods.json", '{"schema":1,"mods":[]}')
 function Swap([string]$file, [string]$old, [string]$new) {
     $t = [IO.File]::ReadAllText("$Root\src\src\$file"); $n = $t.Replace($old, $new)

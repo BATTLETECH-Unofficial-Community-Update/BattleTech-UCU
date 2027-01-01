@@ -34,7 +34,7 @@ function Tree([string]$d) {
 }
 
 # The build under test, with its settings under -Root and no network.
-Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"
+Copy-Item "$gate\src" "$Root\src" -Recurse; Copy-Item "$gate\localization" "$Root\src\localization" -Recurse; Copy-Item "$gate\build.ps1" "$Root\src"
 New-Item -ItemType Directory -Force "$Root\mod-link" | Out-Null; Copy-Item (Join-Path (Split-Path $gate) 'mod-link\link-mods.ps1'), (Join-Path (Split-Path $gate) 'mod-link\link-mods.sh') "$Root\mod-link\"
 foreach ($s in 'Launcher.cs', 'Unlock.cs') {
     $f = "$Root\src\src\$s"; $t = [IO.File]::ReadAllText($f)
@@ -135,7 +135,13 @@ $three = "$Root\i\three"
 Run 3 $three @('--no-mods')
 Check "3.x installs when no 2.x exists (exit $code)" ($code -eq 0 -and (Verify $three) -and (LineOf $three) -eq 3); if ($code) { $out }
 $defDest = $setupAsm.GetType('ReleaseGate.SetupForm').GetMethod('DefaultDest').Invoke($null, [object[]]@([string]$steam))
-Check "its default folder is UCU 3.x's: $defDest" ($defDest -eq "$Root\game\BATTLETECH-UCU-U7")
+Check "its default folder is UCU 3.x's: $defDest" ($defDest -eq "$Root\game\BATTLETECH-UCU")
+Put "$Root\game\BATTLETECH-UCU-U7\Managed\Assembly-CSharp.dll" 'x'
+function DefDest { $setupAsm.GetType('ReleaseGate.SetupForm').GetMethod('DefaultDest').Invoke($null, [object[]]@([string]$steam)) }
+Check 'a 3.x install from before the rename stays the default' ((DefDest) -eq "$Root\game\BATTLETECH-UCU-U7")
+Put "$Root\game\BATTLETECH-UCU\Managed\Assembly-CSharp.dll" 'x'
+Check '  until one is in the new folder' ((DefDest) -eq "$Root\game\BATTLETECH-UCU")
+Remove-Item -Recurse -Force "$Root\game\BATTLETECH-UCU-U7", "$Root\game\BATTLETECH-UCU"
 $t3 = Tree $three
 Run 0 $three @('--no-mods')
 Check "without --line it updates the 3.x install (exit $code)" ($code -eq 0 -and (Verify $three)); if ($code) { $out }
@@ -183,6 +189,12 @@ Run 3 $saver @('--mods')
 Check "unticked: running the install again leaves them off (exit $code)" ($code -eq 0 -and -not (Test-Path "$mark.on") -and (Test-Path "$mark.off"))
 [void][ReleaseGate.Launcher]::SetCombatSavesEnabled($saver, $true)
 Check 'ticked again: on, the off choice gone' ((Test-Path "$mark.on") -and -not (Test-Path "$mark.off"))
+
+'--- DEFAULT FOLDER'
+$own = MakeTwo "$Root\game\BATTLETECH-UCU"; Put "$own\BTASaves\s.sav" 'save'
+$out = (& "$Root\pkg3\setup.exe" --retail $steam --no-mods --steam-root "$Root\no-steam" --backup-root "$Root\no-steam" 2>&1 | ForEach-Object { "$_" }) -join ' '; $code = $LASTEXITCODE
+Check "with no --dest, 3.x replaces a 2.x install in the default folder and says so (exit $code)" ($code -eq 0 -and $out -match 'UCU 2\.x in .* is replaced' -and (LineOf $own) -eq 3 -and (Verify $own) -and (Get-Content "$own\BTASaves\s.sav") -eq 'save'); if ($code) { $out }
+Remove-Item -Recurse -Force $own; Remove-Item -Recurse -Force "$Root\profile\*"
 
 '--- OVER'
 $over = Lived 'over'
@@ -254,7 +266,7 @@ Check "uninstalling the 2.x leftover (exit $code) leaves 3.x untouched and the p
 $gone = Lived 'gone'; $t = Tree $gone
 Put "$Root\profile\BattleTechUCU\launcher.ini" "Install=$gone`r`nWidth=1280`r`n"
 Uninstall $gone @('--dry-run')
-Check "dry run (exit $code) names what stays and changes nothing: $($out -replace '^.*These stay', 'These stay')" ($code -eq 0 -and $out -match 'BTASaves' -and $out -match 'MyMod' -and $out -match 'notes\.txt' -and $out -notmatch 'stay in the folder:.*PackMod' -and (Tree $gone) -eq $t)
+Check "dry run (exit $code) names what stays and changes nothing: $($out -replace '^.*These are preserved', 'These are preserved')" ($code -eq 0 -and $out -match 'BTASaves' -and $out -match 'MyMod' -and $out -match 'notes\.txt' -and $out -notmatch 'preserved in the folder:.*PackMod' -and (Tree $gone) -eq $t)
 Uninstall $gone
 Check "uninstall (exit $code) leaves only what is the player's: $(Left $gone)" ($code -eq 0 -and (Left $gone) -eq 'BTASaves\s.sav,Mods\MyMod\mod.json,notes.txt')
 Check '  the linked pack is as it was' ((Tree $pack) -eq $packBefore)

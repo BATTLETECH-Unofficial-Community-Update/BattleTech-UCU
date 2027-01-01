@@ -94,7 +94,7 @@ namespace ReleaseGate
             if (Directory.Exists(source))
             {
                 string index = Path.Combine(source, IndexName);
-                if (!File.Exists(index)) throw new IOException("No " + IndexName + " in " + source + ".");
+                if (!File.Exists(index)) throw new IOException(Texts.OfficialModsNoIn(indexName: IndexName, source: source));
                 json = File.ReadAllBytes(index);
                 assets = Directory.GetFiles(source).ToDictionary(f => Path.GetFileName(f), f => f, StringComparer.OrdinalIgnoreCase);
             }
@@ -112,12 +112,12 @@ namespace ReleaseGate
         static Dictionary<string, object> FindRelease(string source)
         {
             Match m = Regex.Match(source, @"^github:([\w.-]+/[\w.-]+)(?:@(.+))?$", RegexOptions.IgnoreCase);
-            if (!m.Success) throw new IOException("Not an official mods source: " + source + ".");
+            if (!m.Success) throw new IOException(Texts.OfficialModsNotAnOfficialMods(source: source));
             string api = "https://api.github.com/repos/" + m.Groups[1].Value;
             if (m.Groups[2].Success)
             {
                 var r = Json(Get(api + "/releases/tags/" + Uri.EscapeDataString(m.Groups[2].Value), MaxIndex, CancellationToken.None)) as Dictionary<string, object>;
-                if (r == null || !Items(r, "assets").Any(a => Text(a, "name") == IndexName)) throw new IOException("That release has no " + IndexName + ".");
+                if (r == null || !Items(r, "assets").Any(a => Text(a, "name") == IndexName)) throw new IOException(Texts.OfficialModsTheReleaseHasNo(indexName: IndexName));
                 return r;
             }
             Dictionary<string, object> newest = null;
@@ -128,14 +128,14 @@ namespace ReleaseGate
                 if (!Items(r, "assets").Any(a => string.Equals(Text(a, "name"), IndexName, StringComparison.OrdinalIgnoreCase))) continue;
                 if (newest == null || string.CompareOrdinal(Text(r, "published_at"), Text(newest, "published_at")) > 0) newest = r;
             }
-            if (newest == null) throw new IOException("No official mods are published yet.");
+            if (newest == null) throw new IOException(Texts.SharedNoOfficialModsAre);
             return newest;
         }
 
         internal static OfficialModList Parse(string json, Dictionary<string, string> assets)
         {
             var root = new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>;
-            if (root == null || !(Value(root, "schema") is int) || (int)Value(root, "schema") != 1) throw new IOException("The official mods list is in a format this installer doesn't read. Get the newest installer.");
+            if (root == null || !(Value(root, "schema") is int) || (int)Value(root, "schema") != 1) throw new IOException(Texts.OfficialModsTheOfficialModsList);
             var list = new OfficialModList();
             var mt = Value(root, "modtek") as Dictionary<string, object>;
             if (mt != null)
@@ -288,10 +288,10 @@ namespace ReleaseGate
         public static string NewText(List<OfficialMod> fresh)
         {
             const int most = 8;
-            var b = new StringBuilder(fresh.Count == 1 ? "A new official mod is available:\n" : "New official mods are available:\n");
-            foreach (OfficialMod m in fresh.Take(most)) b.Append("\n    ").Append(m.Name).Append(m.Author.Length > 0 ? " by " + m.Author : "");
-            if (fresh.Count > most) b.Append("\n    and ").Append(fresh.Count - most).Append(" more");
-            return b.Append("\n\nReview the list to choose which ones you want. Updating UCU installs the ones ticked there.").ToString();
+            var b = new StringBuilder(fresh.Count == 1 ? Texts.OfficialModsNewOfficialModIs : Texts.OfficialModsNewOfficialModsAre);
+            foreach (OfficialMod m in fresh.Take(most)) b.Append("\n    ").Append(m.Name).Append(m.Author.Length > 0 ? Texts.SharedBy(author: m.Author) : "");
+            if (fresh.Count > most) b.Append(Texts.OfficialModsAndMore(count: fresh.Count - most));
+            return b.Append(Texts.OfficialModsReviewTheListTo).ToString();
         }
 
         /// <summary>
@@ -310,7 +310,7 @@ namespace ReleaseGate
                 catch (Exception e) when (e is IOException || e is WebException || e is UnauthorizedAccessException || e is ArgumentException || e is InvalidOperationException)
                 {
                     if (pending != null) return Apply(dest, pending, null, ucuVersion, stop);
-                    return "Official mods: couldn't read the list (" + e.Message + "), so the ones already installed stay.";
+                    return Texts.OfficialModsOfficialModsCouldntRead(reason: e.Message);
                 }
                 readIndex = index;
             }
@@ -332,14 +332,24 @@ namespace ReleaseGate
         /// <summary>The same; index comes back as the list that was read, or null when it wasn't.</summary>
         public static string Apply(string dest, ICollection<string> wanted, ref List<OfficialMod> index, string ucuVersion, CancellationToken stop)
         {
-            string line = ApplyMods(dest, wanted, ref index, ucuVersion, stop);
-            string modtek = ApplyModTek(dest, index as OfficialModList, stop);
+            bool failed;
+            return Apply(dest, wanted, ref index, ucuVersion, stop, out failed);
+        }
+
+        /// <summary>The same; failed says whether something couldn't be got or changed, which the returned line explains.</summary>
+        public static string Apply(string dest, ICollection<string> wanted, ref List<OfficialMod> index, string ucuVersion, CancellationToken stop, out bool failed)
+        {
+            bool modTekFailed;
+            string line = ApplyMods(dest, wanted, ref index, ucuVersion, stop, out failed);
+            string modtek = ApplyModTek(dest, index as OfficialModList, stop, out modTekFailed);
+            failed |= modTekFailed;
             if (line == null) return modtek;
             return modtek == null ? line : line + " " + modtek;
         }
 
-        static string ApplyMods(string dest, ICollection<string> wanted, ref List<OfficialMod> index, string ucuVersion, CancellationToken stop)
+        static string ApplyMods(string dest, ICollection<string> wanted, ref List<OfficialMod> index, string ucuVersion, CancellationToken stop, out bool anyFailed)
         {
+            anyFailed = false;
             Dictionary<string, string[]> had = Recorded(dest);
             var want = new HashSet<string>(wanted ?? (ICollection<string>)had.Keys, StringComparer.OrdinalIgnoreCase);
             if (want.Count == 0 && had.Count == 0) return null;
@@ -358,7 +368,7 @@ namespace ReleaseGate
                     // Offline or unreadable: the mods already here stay as they are.
                     foreach (var kv in had) if (want.Contains(kv.Key)) keep[kv.Key] = kv.Value;
                     index = null;
-                    failed.Add("the list (" + e.Message + ")");
+                    failed.Add(Texts.OfficialModsTheList(reason: e.Message));
                 }
             }
             foreach (string id in want)
@@ -371,13 +381,13 @@ namespace ReleaseGate
                 {
                     // No longer listed: keep what is here; it can still be removed.
                     if (old != null) keep[id] = old;
-                    else failed.Add(id + " (not in the list)");
+                    else failed.Add(Texts.OfficialModsNotInTheList(id: id));
                     continue;
                 }
                 if (!RunsOn(m, ucuVersion))
                 {
                     if (old != null) keep[id] = old;
-                    failed.Add(m.Name + " (needs UCU " + m.Ucu + ")");
+                    failed.Add(Texts.OfficialModsNeedsUcu(name: m.Name, ucu: m.Ucu));
                     continue;
                 }
                 try
@@ -392,7 +402,7 @@ namespace ReleaseGate
                     {
                         if (old != null && old[0] != Skipped && Directory.Exists(Path.Combine(store, old[2]))) Directory.Delete(Path.Combine(store, old[2]), true);
                         keep[id] = new[] { Skipped, m.Sha256.ToLowerInvariant(), m.Folder, m.Name.Replace('\t', ' ') };
-                        skipped.Add(m.Name + " (Mods\\" + theirs + " already has it)");
+                        skipped.Add(Texts.OfficialModsModsAlreadyHasIt(name: m.Name, theirs: theirs));
                         continue;
                     }
                     if (zip == null && Directory.Exists(Path.Combine(store, old[2])))
@@ -422,18 +432,19 @@ namespace ReleaseGate
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
                     keep[kv.Key] = kv.Value;
-                    failed.Add("removing " + kv.Value[3] + " (" + e.Message + ")");
+                    failed.Add(Texts.OfficialModsRemoving(name: kv.Value[3], reason: e.Message));
                 }
             }
             try { WriteRecord(dest, keep); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { failed.Add("the record (" + e.Message + ")"); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { failed.Add(Texts.OfficialModsTheRecord(reason: e.Message)); }
             var parts = new List<string>();
-            if (added.Count > 0) parts.Add("installed " + string.Join(", ", added));
-            if (removed.Count > 0) parts.Add("removed " + string.Join(", ", removed));
-            if (skipped.Count > 0) parts.Add("skipped " + string.Join(", ", skipped));
-            if (failed.Count > 0) parts.Add("couldn't get " + string.Join("; ", failed));
+            if (added.Count > 0) parts.Add(Texts.OfficialModsInstalled(list: string.Join(", ", added)));
+            if (removed.Count > 0) parts.Add(Texts.OfficialModsRemoved(list: string.Join(", ", removed)));
+            if (skipped.Count > 0) parts.Add(Texts.OfficialModsSkipped(list: string.Join(", ", skipped)));
+            anyFailed = failed.Count > 0;
+            if (anyFailed) parts.Add(Texts.OfficialModsCouldntGet(list: string.Join("; ", failed)));
             if (parts.Count == 0) return null;
-            return "Official mods: " + string.Join("; ", parts) + ".";
+            return Texts.OfficialModsOfficialMods(list: string.Join("; ", parts));
         }
 
         // ---- the pack's mods ----
@@ -529,8 +540,9 @@ namespace ReleaseGate
         /// the player's ModTek is never changed. UCU's copy is removed once no official mod is installed and Mods holds nothing
         /// else that could need it. Returns one line for the install message, or null.
         /// </summary>
-        static string ApplyModTek(string dest, OfficialModList index, CancellationToken stop)
+        static string ApplyModTek(string dest, OfficialModList index, CancellationToken stop, out bool failed)
         {
+            failed = false;
             // Unity 7 CoreCLR bundles UCU's ModTek fork in ModSupport\ModTek and installs it via Installer.ApplyMods; never
             // download stock ModTek 4.x over or into a Unity 7 install.
             if (File.Exists(Path.Combine(dest, "ModSupport", "ModTek", "lib", "ModTek.Preloader.dll"))) return null;
@@ -540,7 +552,7 @@ namespace ReleaseGate
             string dir = Path.Combine(ModsDir(dest), "ModTek");
             try
             {
-                if (state == "theirs") return any ? "Official mods use the ModTek already installed (" + (version ?? "version unknown") + ", " + where + ")." : null;
+                if (state == "theirs") return any ? Texts.OfficialModsOfficialModsUseThe(version: version ?? Texts.OfficialModsVersionUnknown, folder: where) : null;
                 if (!any)
                 {
                     if (state != "ucu") return null;
@@ -548,17 +560,19 @@ namespace ReleaseGate
                     bool others = Directory.GetDirectories(mods).Any(d => { string n = Path.GetFileName(d); return !n.StartsWith(".") && n != "ModTek" && n != StoreName; });
                     if (others) return null;
                     Directory.Delete(dir, true);
-                    return "Removed UCU's ModTek " + version + ": no official mod needs it.";
+                    return Texts.OfficialModsRemovedUcusModtekNo(version: version);
                 }
-                if (index == null) return state == "none" ? "Official mods need ModTek, and the list couldn't be read to get it: run this again online, or link a mod pack." : null;
-                if (index.ModTek == null) return state == "none" ? "Official mods need ModTek, and the list names none to install: link a mod pack, or put ModTek in the Mods folder." : null;
+                failed = index == null && state == "none";
+                if (index == null) return state == "none" ? Texts.OfficialModsOfficialModsNeedModtek : null;
+                if (index.ModTek == null) return state == "none" ? Texts.OfficialModsOfficialModsNeedModtekAnd : null;
                 if (state == "ucu" && string.Equals(version, index.ModTek.Version, StringComparison.OrdinalIgnoreCase)) return null;
                 UnpackModTek(Fetch(index.ModTek, stop), dir, index.ModTek);
-                return "Installed ModTek " + index.ModTek.Version + " (LGPL-2.1, " + ModTekMarker + " in Mods\\ModTek names its source) for official mods: no other ModTek was found.";
+                return Texts.OfficialModsInstalledModtekLgplIn(version: index.ModTek.Version, modTekMarker: ModTekMarker);
             }
             catch (Exception e) when (e is IOException || e is WebException || e is UnauthorizedAccessException || e is InvalidDataException || e is ArgumentException || e is NotSupportedException)
             {
-                return "Official mods couldn't get ModTek: " + e.Message;
+                failed = true;
+                return Texts.OfficialModsOfficialModsCouldntGet(reason: e.Message);
             }
         }
 
@@ -585,7 +599,7 @@ namespace ReleaseGate
                                    : name.StartsWith("ModTek/", StringComparison.OrdinalIgnoreCase) ? name.Substring(7) : null;
                         if (rel == null || rel.Length == 0) continue;
                         string target = Path.GetFullPath(Path.Combine(temp, rel.Replace('/', Path.DirectorySeparatorChar)));
-                        if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("ModTek's zip names a path outside its folder");
+                        if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(Texts.OfficialModsTheZipNamesA);
                         if (name.EndsWith("/")) { Directory.CreateDirectory(target); continue; }
                         Directory.CreateDirectory(Path.GetDirectoryName(target));
                         using (Stream s = e.Open())
@@ -593,13 +607,13 @@ namespace ReleaseGate
                         n++;
                     }
                 }
-                if (!File.Exists(Path.Combine(temp, "lib", "ModTek.dll"))) throw new InvalidDataException("ModTek's zip has no Mods/ModTek/lib/ModTek.dll");
-                if (!File.Exists(Path.Combine(temp, "LICENSE"))) throw new InvalidDataException("ModTek's zip has no LICENSE");
+                if (!File.Exists(Path.Combine(temp, "lib", "ModTek.dll"))) throw new InvalidDataException(Texts.OfficialModsModteksZipHasNo);
+                if (!File.Exists(Path.Combine(temp, "LICENSE"))) throw new InvalidDataException(Texts.OfficialModsModteksZipHasNoLicense);
                 File.WriteAllText(Path.Combine(temp, ModTekMarker),
                     "Stock ModTek " + mt.Version + ", installed by the BattleTech UCU installer for official mods because no other ModTek was found." + Eol +
                     "ModTek is free software under the GNU Lesser General Public License 2.1: see LICENSE in this folder." + Eol +
                     "Source code: " + (mt.Description.Length > 0 ? mt.Description : "https://github.com/BattletechModders/ModTek") + Eol +
-                    "Downloaded from: " + (mt.Url.StartsWith("http", StringComparison.Ordinal) ? mt.Url : "the Official-Mods release") + Eol +
+                    "Downloaded from: " + (mt.Url.StartsWith("http", StringComparison.Ordinal) ? mt.Url : Texts.OfficialModsTheOfficialModsRelease) + Eol +
                     "SHA-256 of the zip: " + mt.Sha256.ToLowerInvariant() + Eol +
                     "UCU updates or removes this copy only while this file is here. Link a mod pack and its own ModTek replaces it." + Eol);
                 // Keep the player's ModTek settings across an update of UCU's copy, as InstallBundledModTek does.
@@ -637,7 +651,7 @@ namespace ReleaseGate
             byte[] zip = File.Exists(m.Url) ? File.ReadAllBytes(m.Url) : Get(m.Url, MaxZip, stop);
             using (var sha = Gate.NewSha())
                 if (!string.Equals(Gate.Hex(sha.ComputeHash(zip)), m.Sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("the download doesn't match the list's SHA-256");
+                    throw new InvalidDataException(Texts.OfficialModsTheDownloadDoesntMatch);
             return zip;
         }
 
@@ -660,9 +674,9 @@ namespace ReleaseGate
                         string name = e.FullName.Replace('\\', '/');
                         int slash = name.IndexOf('/');
                         if (slash <= 0 || !string.Equals(name.Substring(0, slash), folder, StringComparison.Ordinal))
-                            throw new InvalidDataException("the zip must hold one folder named " + folder);
+                            throw new InvalidDataException(Texts.OfficialModsTheZipMustHold(folder: folder));
                         string target = Path.GetFullPath(Path.Combine(temp, name.Replace('/', Path.DirectorySeparatorChar)));
-                        if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("the zip names a path outside its folder");
+                        if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(Texts.OfficialModsTheZipNamesA);
                         if (name.EndsWith("/")) { Directory.CreateDirectory(target); continue; }
                         Directory.CreateDirectory(Path.GetDirectoryName(target));
                         using (Stream s = e.Open())
@@ -670,7 +684,7 @@ namespace ReleaseGate
                     }
                 }
                 string unpacked = Path.Combine(temp, folder);
-                if (!File.Exists(Path.Combine(unpacked, "mod.json"))) throw new InvalidDataException("the zip has no " + folder + "/mod.json");
+                if (!File.Exists(Path.Combine(unpacked, "mod.json"))) throw new InvalidDataException(Texts.OfficialModsTheZipHasNo(folder: folder));
                 string dst = Path.Combine(store, folder);
                 // A mod the player turned off (ModStates.cs) stays off across its update.
                 string state = Path.Combine(store, oldFolder ?? folder, "modstate.json");
@@ -689,7 +703,7 @@ namespace ReleaseGate
 
         static byte[] Get(string url, long max, CancellationToken stop)
         {
-            if (url == null) throw new IOException("The release has no " + IndexName + ".");
+            if (url == null) throw new IOException(Texts.OfficialModsTheReleaseHasNo(indexName: IndexName));
             var r = (HttpWebRequest)WebRequest.Create(url);
             r.UserAgent = Agent;
             r.Accept = url.Contains("api.github.com") ? "application/vnd.github+json" : "application/octet-stream";
@@ -701,7 +715,7 @@ namespace ReleaseGate
                 using (var resp = (HttpWebResponse)r.GetResponse())
                 using (Stream s = resp.GetResponseStream())
                 {
-                    if (resp.ContentLength > max) throw new IOException("the download is larger than this launcher allows, " + (max >> 20) + " MB");
+                    if (resp.ContentLength > max) throw new IOException(Texts.OfficialModsTheDownloadIsLarger(size: max >> 20));
                     var ms = new MemoryStream();
                     var buf = new byte[81920];
                     int n;
@@ -709,7 +723,7 @@ namespace ReleaseGate
                     {
                         stop.ThrowIfCancellationRequested();
                         ms.Write(buf, 0, n);
-                        if (ms.Length > max) throw new IOException("the download is larger than this launcher allows, " + (max >> 20) + " MB");
+                        if (ms.Length > max) throw new IOException(Texts.OfficialModsTheDownloadIsLarger(size: max >> 20));
                     }
                     return ms.ToArray();
                 }
@@ -717,17 +731,17 @@ namespace ReleaseGate
             catch (WebException e)
             {
                 var resp = e.Response as HttpWebResponse;
-                if (resp == null) throw new IOException("Can't reach " + host + ": " + e.Message, e);
+                if (resp == null) throw new IOException(Texts.SharedCantReach(host: host, reason: e.Message), e);
                 string why = (int)resp.StatusCode + " " + resp.StatusDescription;
                 resp.Close();
-                throw new IOException(host + " answered " + why + ".");
+                throw new IOException(Texts.SharedAnswered(host: host, why: why));
             }
         }
 
         static object Json(byte[] b)
         {
             try { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(Encoding.UTF8.GetString(b).TrimStart('﻿')); }
-            catch (ArgumentException) { throw new IOException("GitHub didn't return a release list."); }
+            catch (ArgumentException) { throw new IOException(Texts.DownloadDidntReturnARelease(host: "GitHub")); }
         }
 
         static object Value(Dictionary<string, object> d, string key)

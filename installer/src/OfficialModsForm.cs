@@ -15,8 +15,8 @@ namespace ReleaseGate
     {
         readonly TableLayoutPanel _list = new TableLayoutPanel { Name = "OfficialModsList", ColumnCount = 1, AutoSize = true, Dock = DockStyle.Top };
         readonly Label _status = new Label { Name = "OfficialModsStatus", AutoSize = true, MaximumSize = new Size(470, 0), Margin = new Padding(3, 6, 3, 6) };
-        readonly Button _ok = new UcuButton(UcuButton.Look.Primary) { Name = "OfficialModsOk", Text = "OK", Enabled = false };
-        readonly Button _cancel = new UcuButton { Name = "OfficialModsCancel", Text = "Cancel" };
+        readonly Button _ok = new UcuButton(UcuButton.Look.Primary) { Name = "OfficialModsOk", Text = Texts.SharedOk, Enabled = false };
+        readonly Button _cancel = new UcuButton { Name = "OfficialModsCancel", Text = Texts.SharedCancel };
         readonly Dictionary<string, string[]> _recorded;
         readonly HashSet<string> _chosen;
         readonly string _ucu;
@@ -41,7 +41,7 @@ namespace ReleaseGate
             _ucu = ucuVersion;
             Index = index;
             SuspendLayout();     // the display's scaling is applied once, at ResumeLayout, to the size and every control
-            Text = "Official mods";
+            Text = Texts.SharedOfficialMods2;
             Name = "OfficialModsForm";
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -61,7 +61,7 @@ namespace ReleaseGate
                 AutoSize = true,
                 MaximumSize = new Size(480, 0),
                 Margin = new Padding(3, 0, 3, 10),
-                Text = "UCU checks these optional community mods with each release. All are selected by default. Clear a checkbox to leave a mod out or remove it. UCU remembers your choices.",
+                Text = Texts.SharedUcuChecksTheseOptional,
             });
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BorderStyle = BorderStyle.FixedSingle, BackColor = SystemColors.Window };
             scroll.Controls.Add(_list);
@@ -91,14 +91,14 @@ namespace ReleaseGate
                 Fill();
                 return;
             }
-            _status.Text = "Reading the list of official mods...";
+            _status.Text = Texts.SharedReadingTheListOf;
             Task.Run(() => OfficialMods.ReadIndex(CancellationToken.None)).ContinueWith(t =>
             {
                 if (IsDisposed) return;
                 if (t.IsFaulted)
                 {
                     // Offline: the mods this install already has can still be kept or removed.
-                    _status.Text = "Couldn't read the list: " + t.Exception.GetBaseException().Message;
+                    _status.Text = Texts.SharedCouldntReadTheList(reason: t.Exception.GetBaseException().Message);
                     _status.ForeColor = Color.FromArgb(170, 30, 30);
                     Fill();
                     return;
@@ -122,14 +122,14 @@ namespace ReleaseGate
             foreach (OfficialMod m in (Index ?? new List<OfficialMod>()).OrderBy(m => isNew.Contains(m.Id) ? 0 : 1))
             {
                 bool runs = OfficialMods.RunsOn(m, _ucu);
-                string by = m.Author.Length > 0 ? " by " + m.Author : "";
+                string by = m.Author.Length > 0 ? Texts.SharedBy(author: m.Author) : "";
                 Add(m.Id, m.Name + (m.Version.Length > 0 ? " " + m.Version : "") + by,
-                    runs ? m.Description : "Needs UCU " + m.Ucu + " or newer. " + m.Description, runs || _chosen.Contains(m.Id), isNew.Contains(m.Id));
+                    runs ? m.Description : Texts.SharedNeedsUcuOrNewer(ucu: m.Ucu, description: m.Description), runs || _chosen.Contains(m.Id), isNew.Contains(m.Id));
             }
             foreach (var kv in _recorded)
                 if (Index == null || !Index.Any(m => string.Equals(m.Id, kv.Key, StringComparison.OrdinalIgnoreCase)))
-                    Add(kv.Key, kv.Value[3] + " " + kv.Value[0], Index == null ? "Installed." : "Installed, but no longer in the list. Untick it to remove it.", true);
-            if (_boxes.Count == 0 && _status.Text.Length == 0) _status.Text = "No official mods are published yet.";
+                    Add(kv.Key, kv.Value[3] + " " + kv.Value[0], Index == null ? Texts.SharedInstalled : Texts.SharedInstalledButNoLonger, true);
+            if (_boxes.Count == 0 && _status.Text.Length == 0) _status.Text = Texts.SharedNoOfficialModsAre;
             _list.ResumeLayout(true);
             _ok.Enabled = true;
         }
@@ -142,7 +142,7 @@ namespace ReleaseGate
             {
                 Name = "OfficialMod_" + id,
                 Tag = id,
-                Text = isNew ? "NEW: " + title : title,
+                Text = isNew ? Texts.SharedNew(title: title) : title,
                 AutoSize = true,
                 Enabled = enabled,
                 Checked = _chosen.Contains(id),
@@ -180,7 +180,7 @@ namespace ReleaseGate
             StartPosition = FormStartPosition.Manual;
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            var later = new UcuButton { Name = "StartQuestionLater", Text = "Not now" };
+            var later = new UcuButton { Name = "StartQuestionLater", Text = Texts.SharedNotNow };
             var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(14) };
             t.Controls.Add(new Label { Text = text, UseMnemonic = false, AutoSize = true, MaximumSize = new Size(430, 0), Margin = new Padding(3, 0, 3, 12) });
             var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };

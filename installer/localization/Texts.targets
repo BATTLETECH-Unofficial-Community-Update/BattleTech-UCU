@@ -1,0 +1,11 @@
+<!-- Makes src/Texts.g.cs from en-US.json before a compile; a mistake in the file stops the build. Imported by the macOS and Linux launchers'
+     projects and test/mac-tools/CodeResourcesProbe.csproj; ../build.ps1 and ../mac/build-pack.ps1 run generate.ps1 themselves. -->
+<Project>
+  <Target Name="MakeTexts" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <TextsShell Condition="'$(OS)' == 'Windows_NT'">powershell -ExecutionPolicy Bypass</TextsShell>
+      <TextsShell Condition="'$(OS)' != 'Windows_NT'">pwsh</TextsShell>
+    </PropertyGroup>
+    <Exec Command="$(TextsShell) -NoProfile -File &quot;$(MSBuildThisFileDirectory)generate.ps1&quot;" />
+  </Target>
+</Project>

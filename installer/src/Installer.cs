@@ -211,7 +211,7 @@ namespace ReleaseGate
             if (Parts.TryGetValue(blob, out p)) return Volumes.OpenBlob(p);
             string fetched = _downloads == null ? null : Path.Combine(_downloads, blob);
             if (fetched != null && File.Exists(fetched)) return new FileStream(fetched, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan);
-            throw new FileNotFoundException("Package file missing", blob);
+            throw new FileNotFoundException(Texts.InstallPackageFileMissing, blob);
         }
 
         /// <summary>Accepts the install folder, its BattleTech_Data folder, or the game's exe.</summary>
@@ -235,52 +235,50 @@ namespace ReleaseGate
         public static RetailCheck Check(string typed)
         {
             var c = new RetailCheck { Folder = TidyRetail(typed) };
-            if (c.Folder.Length == 0) { c.Problem = "Choose your BATTLETECH folder."; return c; }
+            if (c.Folder.Length == 0) { c.Problem = Texts.InstallChooseYourBattletechFolder; return c; }
             try
             {
-                if (!Directory.Exists(c.Folder)) { c.Problem = "That folder doesn't exist."; return c; }
+                if (!Directory.Exists(c.Folder)) { c.Problem = Texts.SharedThatFolderDoesntExist; return c; }
 #if UCU_LINUX
                 // Before anything is read or asked: a Windows (or Mac) install is not what this tool installs from.
                 if (Layout.Of(c.Folder) != Layout.Linux)
                 {
                     c.Problem = Gate.IsWindowsCopy(c.Folder) ? Gate.WindowsCopyRefusal
-                        : "That is not a Linux BATTLETECH install: it has no BattleTech executable beside BattleTech_Data. Choose the folder of the Linux game (in Steam: right-click BATTLETECH, Manage, Browse local files; from GOG: GOG Games/BATTLETECH/game).";
+                        : Texts.InstallThatIsNotA;
                     return c;
                 }
 #elif UCU_MAC
                 // Before anything is read or asked: a Windows install is not what this tool installs from.
                 if (Layout.Of(c.Folder) != Layout.Mac)
                 {
-                    c.Problem = "That is not a macOS BATTLETECH install: it has no BattleTech.app. Choose the folder that holds BattleTech.app (in Steam: right-click BATTLETECH, Manage, Browse local files).";
+                    c.Problem = Texts.InstallThatIsNotAMacos;
                     return c;
                 }
 #endif
                 byte[] fingerprint;
                 c.Replaced = ReplacedFolder.StoreRestored(c.Folder) ? null : ReplacedFolder.Read(c.Folder);      // the store's files back: an original again
-                if (c.Replaced != null && c.Replaced.State == ReplacedFolder.Swapping) { c.Problem = "Replacing the original in that folder isn't finished. Finish it first."; return c; }
+                if (c.Replaced != null && c.Replaced.State == ReplacedFolder.Swapping) { c.Problem = Texts.SharedReplacingIsntFinished; return c; }
                 if (c.Replaced != null && c.Replaced.State == ReplacedFolder.PackUpdate) { c.Problem = ReplacedFolder.UpdatingPack; return c; }
                 try { fingerprint = c.Replaced != null ? ReplacedFolder.Fingerprint(c.Replaced.Id) : Gate.Fingerprint(c.Folder); }
                 catch (FileNotFoundException e)
                 {
-                    c.Problem = "That isn't a complete BATTLETECH install: " + e.FileName + " is missing.";
+                    c.Problem = Texts.SharedThatIsntAComplete(fileName: e.FileName);
                     return c;
                 }
                 if (fingerprint == null) { c.Problem = ReplacedFolder.LostFingerprint; return c; }
                 if (_remote != null && _remote.NeedsNewerInstaller)
                 {
-                    c.Problem = "Release " + _remote.Version + " needs a newer installer.";
+                    c.Problem = Texts.SharedReleaseNeedsANewerInstaller(version: _remote.Version);
                     return c;
                 }
                 List<Entry> entries;
                 ReplaceSection section;
                 using (Stream vault = OpenVault())
                 {
-#if UCU_LINUX
-                    if (vault == null) { c.Problem = "The game package wasn't found. Put package-linux.vault and its data folder beside ucu, or use --remote."; return c; }
-#elif UCU_MAC
-                    if (vault == null) { c.Problem = "The game package wasn't found. Put " + Gate.VaultName + " and its data folder beside ucu, or use --remote."; return c; }
+#if UCU_MAC
+                    if (vault == null) { c.Problem = Texts.InstallTheGamePackageWasnt(vaultName: Gate.VaultName); return c; }
 #else
-                    if (vault == null) { c.Problem = "The game package wasn't found. Keep the downloaded zip or " + Gate.VaultName + " and its data folder beside this installer."; return c; }
+                    if (vault == null) { c.Problem = Texts.InstallTheGamePackageWasntFoundKeep(vaultName: Gate.VaultName); return c; }
 #endif
                     Unlock.Retail = c.Folder;
                     c.Store = c.Replaced != null ? c.Replaced.Store : Gate.StoreOf(c.Folder);
@@ -297,9 +295,9 @@ namespace ReleaseGate
                     catch (PlatformException e)
                     {
 #if UCU_LINUX
-                        c.Problem = e.Message + " This tool installs the Linux release only.";
+                        c.Problem = Texts.InstallThisToolInstallsThe(reason: e.Message, system: "Linux");
 #else
-                        c.Problem = e.Message + " This tool installs the macOS release only.";
+                        c.Problem = Texts.InstallThisToolInstallsThe(reason: e.Message, system: "macOS");
 #endif
                         return c;
                     }
@@ -308,9 +306,9 @@ namespace ReleaseGate
                     catch (InvalidDataException)
                     {
 #if UCU_MAC
-                        c.Problem = "This package can't be read. It may need a newer version of this tool, or be damaged: download the tool or the package again.";
+                        c.Problem = Texts.InstallThisPackageCantBe;
 #else
-                        c.Problem = "This package can't be read. It may need a newer installer: run the " + global::ReleaseGate.Remote.InstallerName + " that came with it, or download the package again.";
+                        c.Problem = Texts.InstallThisPackageCantBeRead(installerName: global::ReleaseGate.Remote.InstallerName);
 #endif
                         return c;
                     }
@@ -320,28 +318,28 @@ namespace ReleaseGate
                 // A package is data from a server and from whoever sealed it: no entry may name a place outside the install folder.
                 if (c.Key != null && entries.Any(e => UnsafePath(e.Path)))
                 {
-                    c.Problem = "This package lists a file outside its own folder. Nothing was installed. Download the package again.";
+                    c.Problem = Texts.SharedThisPackageListsA;
                     return c;
                 }
 #endif
                 if (c.Key == null)
                     c.Problem = c.Store == Gate.Gog
 #if UCU_LINUX
-                        ? "This package doesn't accept this GOG install of BATTLETECH. It needs GOG's Linux version 1.9.1, unmodified: reinstall it from GOG and try again."
+                        ? Texts.InstallThisPackageDoesntAccept
 #else
-                        ? "This package doesn't accept this GOG install of BATTLETECH. It needs version 1.9.1, unmodified: verify or repair the game in GOG Galaxy, or reinstall it, and try again."
+                        ? Texts.InstallThisPackageDoesntAcceptThis
 #endif
-                        : "This package needs an unmodified Steam install of BATTLETECH. Verify the game's files in Steam and try again.";
+                        : Texts.InstallThisPackageNeedsAn;
                 else
                 {
                     int missing = entries.Where(e => e.Blob.Length > 0).Select(e => e.Blob).Distinct(StringComparer.OrdinalIgnoreCase).Count(b => !HasBlob(b));
                     if (missing > 0 && _remote != null)
-                        c.Problem = string.Format("Release {0} is missing {1} package file(s).", _remote.Version, missing);
+                        c.Problem = Texts.InstallReleaseIsMissingPackage(version: _remote.Version, missing: missing);
                     else if (missing > 0)
 #if UCU_MAC
-                        c.Problem = string.Format("{0} package file(s) are missing. Keep every file of the package beside ucu, or use --remote.", missing);
+                        c.Problem = Texts.InstallPackageFileAreMissing(missing: missing);
 #else
-                        c.Problem = string.Format("{0} package file(s) are missing. Keep every downloaded file (the zip, or each data part) in the same folder as this installer.", missing);
+                        c.Problem = Texts.InstallPackageFileAreMissingKeep(missing: missing);
 #endif
                     else
                         CheckManifest(c);
@@ -350,13 +348,13 @@ namespace ReleaseGate
                     {
                         ReplacedFolder.UseSupplements(c, section);
                         missing = c.Entries.SelectMany(Blobs).Distinct(StringComparer.OrdinalIgnoreCase).Count(b => !HasBlob(b));
-                        if (missing > 0) c.Problem = missing + " package file(s) for an install that replaced the original are missing. Download the whole release.";
+                        if (missing > 0) c.Problem = Texts.InstallPackageFileForAn(missing: missing);
                     }
                 }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException || e is InvalidDataException)
             {
-                c.Problem = "That folder can't be read: " + e.Message;
+                c.Problem = Texts.InstallThatFolderCantBe(reason: e.Message);
             }
             return c;
         }
@@ -367,7 +365,7 @@ namespace ReleaseGate
         {
             byte[] bytes = ReadManifest(c.Store);
 #if UCU_MAC
-            if (bytes == null) { c.Problem = "This package has no public manifest (" + PublicManifest.FileName + "). Download the package again."; return; }
+            if (bytes == null) { c.Problem = Texts.InstallThisPackageHasNoPublic(fileName: PublicManifest.FileName); return; }
 #else
             if (bytes == null) return;
 #endif
@@ -377,13 +375,13 @@ namespace ReleaseGate
             }
             catch (InvalidDataException e)
             {
-                c.Problem = "This package's public manifest (" + PublicManifest.FileName + ") can't be read: " + e.Message + " Download the package again.";
+                c.Problem = Texts.InstallThisPackagesPublicManifest(fileName: PublicManifest.FileName, reason: e.Message);
                 return;
             }
             string diff = PublicManifest.Mismatch(c.Entries, c.Manifest);
             if (diff != null)
             {
-                c.Problem = "This package doesn't match its public manifest: " + diff + ". Nothing was installed. Download the package again.";
+                c.Problem = Texts.InstallThisPackageDoesntMatch(diff: diff);
                 c.Manifest = null;
                 return;
             }
@@ -409,9 +407,9 @@ namespace ReleaseGate
             if (!File.Exists(path))
             {
 #if UCU_MAC
-                message = "This folder has no " + PublicManifest.FileName + ": it holds no install made by this tool. Run ucu install first.";
+                message = Texts.InstallThisFolderHasNo(fileName: PublicManifest.FileName);
 #else
-                message = "This folder has no " + PublicManifest.FileName + ". Install or update with this installer first.";
+                message = Texts.InstallThisFolderHasNo(fileName: PublicManifest.FileName);
 #endif
                 return InstallResult.Failed;
             }
@@ -420,7 +418,7 @@ namespace ReleaseGate
             try { rows = PublicManifest.Read(bytes); }
             catch (InvalidDataException e)
             {
-                message = PublicManifest.FileName + " can't be read: " + e.Message;
+                message = Texts.InstallCantBeRead(fileName: PublicManifest.FileName, reason: e.Message);
                 return InstallResult.Failed;
             }
             progress.Total = rows.Values.Sum(r => r.Size);
@@ -450,21 +448,21 @@ namespace ReleaseGate
             }
             catch (OperationCanceledException)
             {
-                message = "Check stopped.";
+                message = Texts.InstallCheckStopped;
                 return InstallResult.Cancelled;
             }
 #if UCU_MAC && !UCU_LINUX
             CheckSeal(dest, bad);
 #endif
             editedSettings = editedSettingsFlag != 0;
-            string sum = "Manifest SHA-256 " + PublicManifest.Sha256Of(bytes) + ".";
+            string sum = Texts.InstallManifestSha(checksum: PublicManifest.Sha256Of(bytes));
             if (bad.Count > 0)
             {
                 var l = bad.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
 #if UCU_MAC
-                string next = "Run ucu repair to repair them.";
+                string next = Texts.InstallRunUcuRepairTo;
 #else
-                string next = "Run the installer again to repair them.";
+                string next = Texts.InstallRunTheInstallerAgain;
 #endif
                 try
                 {
@@ -474,19 +472,18 @@ namespace ReleaseGate
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
-                    next = "They couldn't be marked for repair (" + e.Message + "), so a repair may skip them.";
+                    next = Texts.InstallTheyCouldntBeMarked(reason: e.Message);
                 }
-                string settingsNote = editedSettings ? " (data/debug/settings.json also has user edits and will be reset on Repair.)" : "";
-                message = string.Format("{0} of {1} files differ from the public manifest: {2}{3}. {4}{5} {6}",
-                    l.Count, rows.Count, string.Join(", ", l.Take(5)), l.Count > 5 ? ", ..." : "", next, settingsNote, sum);
+                string settingsNote = editedSettings ? Texts.InstallDataDebugSettingsJson : "";
+                message = Texts.InstallOfFilesDifferFrom(count: l.Count, total: rows.Count, list: string.Join(", ", l.Take(5)), andMore: l.Count > 5 ? ", ..." : "", repairAdvice: next, settingsNote: settingsNote, checksumNote: sum);
                 return InstallResult.Damaged;
             }
 #if UCU_MAC && !UCU_LINUX
-            sum = "The signature list (CodeResources) matches what was installed. " + sum;
+            sum = Texts.InstallTheSignatureListCoderesources(checksumNote: sum);
 #endif
             message = editedSettings
-                ? string.Format("All {0} files match the public manifest, except data/debug/settings.json which has user edits (kept on update; run Repair to reset it). {1}", rows.Count, sum)
-                : string.Format("All {0} files match the public manifest. {1}", rows.Count, sum);
+                ? Texts.InstallAllFilesMatchThe(count: rows.Count, checksumNote: sum)
+                : Texts.InstallAllFilesMatchThePublic(count: rows.Count, checksumNote: sum);
             return InstallResult.Installed;
         }
 
@@ -511,7 +508,7 @@ namespace ReleaseGate
         {
             plan = null;
             long space = 0;
-            if (string.IsNullOrWhiteSpace(dest)) return "Choose a folder to install to.";
+            if (string.IsNullOrWhiteSpace(dest)) return Texts.InstallChooseAFolderTo;
             string full, root;
             try
             {
@@ -525,9 +522,9 @@ namespace ReleaseGate
             }
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException)
             {
-                return "That isn't a valid folder.";
+                return Texts.InstallThatIsntAValid;
             }
-            if (!Directory.Exists(root)) return "Drive " + root + " isn't available.";
+            if (!Directory.Exists(root)) return Texts.InstallDriveIsntAvailable(drive: root);
 #if UCU_MAC
             string r = MacPlatform.RealPath(Path.GetFullPath(c.Folder)).TrimEnd('/') + "/";
 #else
@@ -535,13 +532,13 @@ namespace ReleaseGate
 #endif
             bool replaced = c.Replaced != null && string.Equals(full, r, StringComparison.OrdinalIgnoreCase);     // UCU is the game there
             if (!replaced && full.StartsWith(r, StringComparison.OrdinalIgnoreCase))
-                return "Install somewhere outside your BATTLETECH folder. The original game stays as it is.";
+                return Texts.InstallInstallSomewhereOutsideYour;
 #if !UCU_MAC
             // The same line on the real paths (links, junctions, 8.3 names, case). Only the comparisons use them: the drive, the plan
             // and the free space stay on the typed path, so a mapped drive or a subst letter is judged as it always was.
             string real = RealPath(dest).TrimEnd('\\') + "\\";
             if (!replaced && real.StartsWith(RealPath(c.Folder).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
-                return "Install somewhere outside your BATTLETECH folder. The original game stays as it is.";
+                return Texts.InstallInstallSomewhereOutsideYour;
 #endif
 #if UCU_MAC
             string refusal = DestRefusal(dest, c.Entries) ?? Lines.Refusal(full, allowReplaceOffer);
@@ -556,15 +553,15 @@ namespace ReleaseGate
             // installer may sit at a drive root or above the install: neither holds package.vault (issue 27).
             bool holdsPackage = File.Exists(Path.Combine(PackageFolder, Gate.VaultName)) || Parts.ContainsKey(Gate.VaultName);
             if (full.StartsWith(pkg, StringComparison.OrdinalIgnoreCase) && holdsPackage)
-                return "Install somewhere outside this package folder.";
+                return Texts.InstallInstallSomewhereOutsideThis;
 #if !UCU_MAC
             if (holdsPackage && real.StartsWith(RealPath(PackageFolder).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
-                return "Install somewhere outside this package folder.";
+                return Texts.InstallInstallSomewhereOutsideThis;
 #endif
             try { plan = PlanInstall(c, full, progress, repair); space = plan.Space; if (plan.OnlyOriginal > 0) return ReplacedFolder.NeedOriginal(c.Store, plan.OnlyOriginal, plan.FirstOnlyOriginal); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                return "That folder can't be read: " + e.Message;
+                return Texts.InstallThatFolderCantBe(reason: e.Message);
             }
 #if UCU_MAC
             long free = MacPlatform.FreeSpace(full);   // the volume the folder is on, not "/"
@@ -574,8 +571,7 @@ namespace ReleaseGate
             // Files only 2.x uses are removed first when 3.x goes over it and the room is needed (Fetch, Install).
             space = Math.Max(0, space - plan.Reclaim);
             if (free < space + Headroom)
-                return string.Format("{0:F1} GiB {1}needed on {2}, {3:F1} GiB free.", (space + Headroom) / 1073741824.0,
-                    space < FreshSpace(c, full) ? "more " : "", root, free / 1073741824.0);
+                return Texts.InstallGibNeededOnGib(size: string.Format("{0:F1}", (space + Headroom) / 1073741824.0), moreWord: space < FreshSpace(c, full) ? Texts.InstallMore : "", drive: root, free: string.Format("{0:F1}", free / 1073741824.0));
             return null;
         }
 
@@ -681,20 +677,19 @@ namespace ReleaseGate
                 for (string p = start; p != null && hit == null; p = Path.GetDirectoryName(p))
                 {
                     bool self = string.Equals(p, start, StringComparison.OrdinalIgnoreCase);
-                    if (IsForeignGame(p, self)) { hit = p; how = self ? "is" : "is inside"; }
+                    if (IsForeignGame(p, self)) { hit = p; how = self ? "is" : Texts.InstallIsInside; }
                 }
             }
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException)
             {
-                return "That isn't a valid folder.";
+                return Texts.InstallThatIsntAValid;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                return "That folder can't be read: " + e.Message;
+                return Texts.InstallThatFolderCantBe(reason: e.Message);
             }
             if (hit == null) return null;
-            return string.Format("That folder {0} a BATTLETECH game that this installer didn't install: {1}. Installing there would write over it, so nothing was written. " +
-                "Choose another folder for UCU, such as a new BATTLETECH-UCU beside it. If {1} is really a UCU install that lost its files, move it away first; don't delete it.", how, hit);
+            return Texts.InstallThatFolderABattletech(isOrIsInside: how, folder: hit);
 #endif
         }
 
@@ -712,9 +707,9 @@ namespace ReleaseGate
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
 #if UCU_MAC
-                return "Can't write to that folder. Choose a folder you own. If macOS asked for permission to use the folder, allow it in System Settings > Privacy & Security.";
+                return Texts.InstallCantWriteToThat;
 #else
-                return "Can't write to that folder. Choose another one, or run this installer as administrator.";
+                return Texts.InstallCantWriteToThatFolder;
 #endif
             }
         }
@@ -757,7 +752,7 @@ namespace ReleaseGate
         {
             string full = MacPlatform.RealPath(Path.GetFullPath(dest.Trim().Trim('"'))).TrimEnd('/') + "/";
             string r = MacPlatform.RealPath(Path.GetFullPath(TidyRetail(retail))).TrimEnd('/') + "/";
-            return full.StartsWith(r, StringComparison.OrdinalIgnoreCase) ? "Install somewhere outside your BATTLETECH folder. The original game stays as it is." : null;
+            return full.StartsWith(r, StringComparison.OrdinalIgnoreCase) ? Texts.InstallInstallSomewhereOutsideYour : null;
         }
 
         /// <summary>An entry path that isn't plainly inside the install folder: empty, absolute, or with an empty, "." or ".." part.</summary>
@@ -786,23 +781,23 @@ namespace ReleaseGate
         public static string DestRefusal(string dest, IEnumerable<Entry> entries)
         {
             string full = Path.GetFullPath(dest.Trim().Trim('"')).TrimEnd('/');
-            if (IsLink(full)) return "The install folder is a link. Choose a real folder.";
+            if (IsLink(full)) return Texts.InstallTheInstallFolderIs;
             if (Directory.Exists(Path.Combine(full, "BattleTech.app")) && !HasRecord(full) && !Unfinished(full))   // the unfinished marker is written before the first file: a killed first install is ours
-                return "That folder already holds a BattleTech.app that this tool didn't install (BATTLETECH itself, or a copy). Choose an empty folder.";
+                return Texts.InstallThatFolderAlreadyHolds;
             string real = MacPlatform.RealPath(full).TrimEnd('/') + "/";
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (Entry e in entries)
             {
-                if (UnsafePath(e.Path)) return "This package lists a file outside its own folder. Nothing was installed.";
+                if (UnsafePath(e.Path)) return Texts.SharedThisPackageListsA;
                 string cur = full, rel = "";
                 foreach (string part in e.Path.Split('/'))
                 {
                     cur = Path.Combine(cur, part);
                     rel += "/" + part;
                     if (!seen.Add(rel)) continue;
-                    if (IsLink(cur)) return "Inside the install folder, " + rel.Substring(1) + " is a link. An install writes through links, so move it away first or choose another folder.";
+                    if (IsLink(cur)) return Texts.InstallInsideTheInstallFolder(file: rel.Substring(1));
                     if (Directory.Exists(cur) && !(MacPlatform.RealPath(cur).TrimEnd('/') + "/").StartsWith(real, StringComparison.OrdinalIgnoreCase))
-                        return "Inside the install folder, " + rel.Substring(1) + " leads outside it. Choose another folder.";
+                        return Texts.InstallInsideTheInstallFolderLeads(file: rel.Substring(1));
                 }
             }
             return null;
@@ -1064,20 +1059,19 @@ namespace ReleaseGate
             long cloneBytes = c.Entries.Where(Linkable).Sum(e => e.Size);
             if (cloneBytes == 0) return "";
 #if UCU_LINUX
-            return Size(cloneBytes) + " of BATTLETECH's own files will be copied.";
+            return Texts.InstallOfBattletechsOwnFiles(size: Size(cloneBytes));
 #else
             return CanLink(c.Folder, dest)
-                ? Size(cloneBytes) + " of BATTLETECH's own files will be clones of yours (APFS) and take no extra space."
-                : "This folder isn't on the same APFS volume as BATTLETECH, so " + Size(cloneBytes) + " of BATTLETECH's own files will be copied. Install on the same volume to clone them instead.";
+                ? Texts.InstallOfBattletechsOwnFilesWill(size: Size(cloneBytes))
+                : Texts.InstallThisFolderIsntOn(size: Size(cloneBytes));
 #endif
 #endif
             long bytes = c.Entries.Where(Linkable).Sum(e => e.Size);
             if (bytes == 0) return "";
             string gib = Size(bytes);
             return CanLink(c.Folder, dest)
-                ? gib + " of BATTLETECH's own files will be linked to your BATTLETECH install and take no extra space."
-                : "This folder isn't on the same NTFS drive as BATTLETECH, so " + gib + " of BATTLETECH's own files will be copied. " +
-                  "Install on " + Path.GetPathRoot(Path.GetFullPath(c.Folder)) + " to link them instead.";
+                ? Texts.InstallOfBattletechsOwnFilesWillBe(gib: gib)
+                : Texts.InstallThisFolderIsntOnThe(gib: gib, pathRoot: Path.GetPathRoot(Path.GetFullPath(c.Folder)));
         }
 
         /// <summary>What an install into dest would write, and which blobs it would download first.</summary>
@@ -1186,9 +1180,9 @@ namespace ReleaseGate
         static void WritePending(string dest)
         {
 #if UCU_MAC
-            File.WriteAllText(Path.Combine(dest, PendingName), "An install or update of this folder started and hasn't finished. Run ucu install or ucu update again.\r\n" + Lines.PendingLine);
+            File.WriteAllText(Path.Combine(dest, PendingName), string.Concat(Texts.InstallAnInstallOrUpdate, "\r\n", Lines.PendingLine));
 #else
-            File.WriteAllText(Path.Combine(dest, PendingName), "An install or update of this folder started and hasn't finished. Run the installer again.\r\n" + Lines.PendingLine);
+            File.WriteAllText(Path.Combine(dest, PendingName), string.Concat(Texts.InstallAnInstallOrUpdate, "\r\n", Lines.PendingLine));
 #endif
         }
 
@@ -1450,7 +1444,7 @@ namespace ReleaseGate
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
-                    message = "2.x's files couldn't be removed to make room: " + e.Message;
+                    message = Texts.InstallXsFilesCouldntBe(reason: e.Message);
                     return InstallResult.Failed;
                 }
 #if UCU_MAC
@@ -1461,7 +1455,7 @@ namespace ReleaseGate
             }
             if (free < need)
             {
-                message = string.Format("{0:F1} GiB more needed to download and install, {1:F1} GiB free.", need / 1073741824.0, free / 1073741824.0);
+                message = Texts.InstallGibMoreNeededTo(size: string.Format("{0:F1}", need / 1073741824.0), free: string.Format("{0:F1}", free / 1073741824.0));
                 return InstallResult.Failed;
             }
             try
@@ -1471,12 +1465,12 @@ namespace ReleaseGate
             }
             catch (OperationCanceledException)
             {
-                message = "Download stopped. Run this again to continue it.";
+                message = Texts.InstallDownloadStoppedRunThis;
                 return InstallResult.Cancelled;
             }
             catch (Exception e) when (e is IOException || e is System.Net.WebException || e is UnauthorizedAccessException)
             {
-                message = "Download failed: " + e.Message + " Run this again to continue it.";
+                message = Texts.InstallDownloadFailedRunThis(reason: e.Message);
                 return InstallResult.Failed;
             }
         }
@@ -1501,7 +1495,7 @@ namespace ReleaseGate
         /// starts, so signing UCU's own files doesn't help with mod support on (GitHub issue 130). Read once, never changed.
         /// </summary>
         public static bool SmartAppControl = ReadSmartAppControl();
-        public const string SmartAppControlNote = "Smart App Control is on in Windows. It can block the files ModTek makes, and mods' own files, so the game may not start with mod support on.";
+        public const string SmartAppControlNote = Texts.InstallSmartAppControlIs;
 
         static bool ReadSmartAppControl()
         {
@@ -1536,6 +1530,14 @@ namespace ReleaseGate
         /// </summary>
         public static string ApplyMods(string dest, bool on)
         {
+            bool failed;
+            return TurnMods(dest, on, out failed);
+        }
+
+        /// <summary>The same; failed says whether the change went wrong, which the returned line explains.</summary>
+        public static string TurnMods(string dest, bool on, out bool failed)
+        {
+            failed = false;
             string src = Path.Combine(dest, "ModSupport");
             string[] loader = LoaderFiles(src);
             bool hasLoader = loader.All(f => File.Exists(Path.Combine(src, f)));
@@ -1562,20 +1564,21 @@ namespace ReleaseGate
                     WritePlacedModsIndex(dest);
                     if (File.Exists(off)) File.Delete(off);
                     return (hasBundledModTek
-                        ? "Mod support is on: universal ModTek is installed in Mods\\ModTek."
-                        : "Mod support is on: ModTek mods in the Mods folder load when the game starts.") + why;
+                        ? Texts.InstallModSupportIsOn
+                        : Texts.InstallModSupportIsOnModtek) + why;
                 }
                 foreach (string f in loader)
                 {
                     string from = Path.Combine(src, f), target = Path.Combine(dest, f);
                     if (File.Exists(from) && File.Exists(target) && File.ReadAllBytes(target).SequenceEqual(File.ReadAllBytes(from))) File.Delete(target);
                 }
-                File.WriteAllText(off, "Mod support was turned off in the installer. Run the installer with it ticked to turn it on.\r\n");
-                return "Mod support is off." + why;
+                File.WriteAllText(off, Texts.InstallModSupportWasTurned);
+                return Texts.InstallModSupportIsOff(note: why);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                return "Mod support couldn't be changed: " + e.Message + BlockedHint(dest, e);
+                failed = true;
+                return Texts.InstallModSupportCouldntBe(reason: e.Message, blockedHint: BlockedHint(dest, e));
             }
         }
 
@@ -1754,7 +1757,7 @@ namespace ReleaseGate
             int code = e.HResult & 0xFFFF;
             bool ours = e.Message.IndexOf(Path.Combine(dest, "ModSupport") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) >= 0;
             if (code != 225 && code != 226 && !(e is UnauthorizedAccessException && ours)) return "";
-            return "\n\nAn antivirus is probably blocking this file. Add the install folder to its exclusions, restore the file if it was quarantined, then choose Repair / update on the Tools tab and press Play.";
+            return Texts.InstallAnAntivirusIsProbably;
         }
 
         static void InstallBundledModTekFiles(string srcDir, string dstDir)
@@ -1787,10 +1790,11 @@ namespace ReleaseGate
         /// Before a DirectX 12 start with mod support on: when the Doorstop beside the exe is an older one than UCU's (ModTek's
         /// own v4.3 crashes when Unity loads d3d12.dll; a ModTek or mod-pack installer run after UCU's last update leaves it),
         /// copies UCU's loader back, as ApplyMods does. A newer or unidentified copy is kept and named. Each case writes one
-        /// line to ucu-launcher.log and returns it; null when the loader is UCU's own, absent, or mod support is off.
+        /// line to ucu-launcher.log and returns it (replaced: UCU's loader is back); null when the loader is UCU's own, absent, or mod support is off.
         /// </summary>
-        public static string CheckD3D12Loader(string dest)
+        public static string CheckD3D12Loader(string dest, out bool replaced)
         {
+            replaced = false;
             string src = Path.Combine(dest, "ModSupport");
             if (!ModsWanted(dest) || !DoorstopFiles.All(f => File.Exists(Path.Combine(src, f)))) return null;
             string have = Path.Combine(dest, "winhttp.dll"), ours = Path.Combine(src, "winhttp.dll");
@@ -1802,15 +1806,15 @@ namespace ReleaseGate
                 if (v != null && u != null && v < u)
                 {
                     foreach (string f in DoorstopFiles) File.Copy(Path.Combine(src, f), Path.Combine(dest, f), true);
-                    line = "DirectX 12: replaced the mod loader beside the game (Doorstop v" + v + ", which crashes on DirectX 12) with UCU's v" + u + ".";
+                    replaced = true;
+                    line = Texts.InstallDirectxReplacedTheMod(version: v, ucuVersion: u);
                 }
                 else
-                    line = "DirectX 12: kept the mod loader beside the game (winhttp.dll " + (v == null ? "of unknown version" : "Doorstop v" + v)
-                         + "), which isn't UCU's v" + u + ". If the game crashes at start, turn mod support off and on in the Mods tab, or pick DirectX 11.";
+                    line = Texts.InstallDirectxKeptTheMod(loaderVersion: v == null ? Texts.InstallOfUnknownVersion : Texts.InstallDoorstop(version: v), ucuVersion: u);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                line = "DirectX 12: couldn't check the mod loader beside the game: " + e.Message;
+                line = Texts.InstallDirectxCouldntCheckThe(reason: e.Message);
             }
             try { File.AppendAllText(Path.Combine(dest, LauncherLogName), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + line + "\r\n"); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
@@ -1852,7 +1856,7 @@ namespace ReleaseGate
                 try { ClearTwoLoader(dest); }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
-                    message = "2.x's mod loader couldn't be removed: " + e.Message + " Close the game and run this again.";
+                    message = Texts.InstallXsFilesCouldntBeRemoved(reason: e.Message);
                     return InstallResult.Failed;
                 }
             }
@@ -1867,7 +1871,7 @@ namespace ReleaseGate
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
                     WriteRecord(dest, now);
-                    message = "2.x's files couldn't be removed: " + e.Message + " Close the game and run this again.";
+                    message = Texts.InstallXsFilesCouldntBeRemoved(reason: e.Message);
                     return InstallResult.Failed;
                 }
             }
@@ -2005,17 +2009,17 @@ namespace ReleaseGate
                 }
                 catch (OperationCanceledException)
                 {
-                    text = "Install cancelled. Run this again to finish it.";
+                    text = Texts.InstallInstallCancelledRunThis;
                     return InstallResult.Cancelled;
                 }
                 catch (AggregateException a)
                 {
                     if (a.Flatten().InnerExceptions.All(x => x is OperationCanceledException))
                     {
-                        text = "Install cancelled. Run this again to finish it.";
+                        text = Texts.InstallInstallCancelledRunThis;
                         return InstallResult.Cancelled;
                     }
-                    text = "Install failed: " + a.Flatten().InnerExceptions[0].Message;
+                    text = Texts.InstallInstallFailed(reason: a.Flatten().InnerExceptions[0].Message);
                     return InstallResult.Failed;
                 }
                 int acceptedModified = 0;
@@ -2041,7 +2045,7 @@ namespace ReleaseGate
                             }
                             if (action == RetailConflictAction.Cancel)
                             {
-                                text = "Install cancelled. Run this again to finish it.";
+                                text = Texts.InstallInstallCancelledRunThis;
                                 return InstallResult.Cancelled;
                             }
                             if (action == RetailConflictAction.Skip)
@@ -2075,7 +2079,7 @@ namespace ReleaseGate
                     }
                     catch (OperationCanceledException)
                     {
-                        text = "Install cancelled. Run this again to finish it.";
+                        text = Texts.InstallInstallCancelledRunThis;
                         return InstallResult.Cancelled;
                     }
                 }
@@ -2087,7 +2091,7 @@ namespace ReleaseGate
                     try { markers = SyncGogDlcMarkers(retail, dest, out markersRemoved); }
                     catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                     {
-                        text = "Install failed: your GOG DLC files (goggame-*.info) couldn't be copied: " + e.Message;
+                        text = Texts.InstallInstallFailedYourGog(reason: e.Message);
                         return InstallResult.Failed;
                     }
                 }
@@ -2098,7 +2102,7 @@ namespace ReleaseGate
                     try { foreach (string m in Directory.EnumerateFiles(dest, "goggame-*.info").Where(IsGogMarker).ToList()) File.Delete(m); }
                     catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                     {
-                        text = "Install failed: the DLC files of an earlier GOG install (goggame-*.info) couldn't be removed: " + e.Message;
+                        text = Texts.InstallInstallFailedTheDlc(reason: e.Message);
                         return InstallResult.Failed;
                     }
                 }
@@ -2109,7 +2113,7 @@ namespace ReleaseGate
                 try { WriteWwiseConfig(retail, dest); }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
-                    text = "Install failed: the sound settings (" + WwiseConfigName + ") couldn't be written: " + e.Message;
+                    text = Texts.InstallInstallFailedTheSound(wwiseConfigName: WwiseConfigName, reason: e.Message);
                     return InstallResult.Failed;
                 }
 #endif
@@ -2125,13 +2129,13 @@ namespace ReleaseGate
                 else if (File.Exists(kept)) File.Delete(kept);
                 if (bad.Count > 0)
                 {
-                    text = string.Format("{0} file(s) failed their check, first {1}. {2} or download this package again.", bad.Count, bad[0],
 #if UCU_LINUX
-                        c.Store == Gate.Gog ? "Reinstall BATTLETECH from GOG" : "Verify BATTLETECH in Steam");
+                    string remedy = c.Store == Gate.Gog ? Texts.InstallReinstallBattletechFromGog : Texts.SharedVerifyBattletechInSteam;
 #else
-                        c.Store == Gate.Gog ? "Verify or repair BATTLETECH in GOG Galaxy (or reinstall it from GOG)" : "Verify BATTLETECH in Steam");
+                    string remedy = c.Store == Gate.Gog ? Texts.SharedVerifyOrRepairBattletech : Texts.SharedVerifyBattletechInSteam;
 #endif
-                    if (old.Count > 0) text += " Until then this folder mixes two versions of UCU, so graphics or saves may go wrong.";
+                    text = Texts.InstallFileFailedTheirCheck(count: bad.Count, bad: bad[0], remedy: remedy);
+                    if (old.Count > 0) text += Texts.InstallUntilThenThisFolder;
                     return InstallResult.Damaged;
                 }
                 string downloads = Path.Combine(dest, DownloadName);
@@ -2142,39 +2146,38 @@ namespace ReleaseGate
                 }
                 if (replacing) File.Delete(two);    // 2.x is gone: last but the marker, so a run that stopped before this is finished as a replacement
                 File.Delete(Path.Combine(dest, PendingName));
-                text = string.Format("Installed {0} files, {1:F2} GiB.", c.Entries.Count, c.Need / 1073741824.0);
+                text = Texts.InstallInstalledFilesGib(files: c.Entries.Count, size: string.Format("{0:F2}", c.Need / 1073741824.0));
                 if (same > 0 || removed > 0)
-                    text += string.Format(" {0} were already up to date; {1} old file(s) removed.", same, removed);
+                    text += Texts.InstallWereAlreadyUpTo(same: same, removed: removed);
 #if UCU_MAC
                 if (linkedFiles > 0)
-                    text += string.Format(" {0} files ({1}) are clones of your BATTLETECH files and take no extra space.", linkedFiles, Size(linkedBytes));
+                    text += Texts.InstallFilesAreClonesOf(linkedFiles: linkedFiles, size: Size(linkedBytes));
 #else
                 if (linkedFiles > 0)
-                    text += string.Format(" {0} files ({1}) are links to your BATTLETECH files and take no extra space.", linkedFiles, Size(linkedBytes));
+                    text += Texts.InstallFilesAreLinksTo(linkedFiles: linkedFiles, size: Size(linkedBytes));
 #endif
                 if (c.Store == Gate.Gog)
-                    text += string.Format(" DLC from your GOG install: {0}{1}.", markers == 0 ? "none" : markers.ToString(),
-                        markersRemoved > 0 ? string.Format(" ({0} no longer in it removed)", markersRemoved) : "");
+                    text += Texts.InstallDlcFromYourGog(count: markers == 0 ? "none" : markers.ToString(), removedNote: markersRemoved > 0 ? Texts.InstallNoLongerInIt(markersRemoved: markersRemoved) : "");
 #if UCU_LINUX
                 if (copiedRetail > 0)
-                    text += string.Format(" {0} of BATTLETECH's files were copied.", Size(copiedRetail));
+                    text += Texts.InstallOfBattletechsFilesWere(size: Size(copiedRetail));
 #elif UCU_MAC
                 if (copiedRetail > 0)
-                    text += string.Format(" {0} of BATTLETECH's files were copied, not cloned.", Size(copiedRetail));
+                    text += Texts.InstallOfBattletechsFilesWere(size: Size(copiedRetail));
 #else
                 if (copiedRetail > 0)
                     text += link
-                        ? string.Format(" {0} of BATTLETECH's files (code, text and data files, and small files) were copied, so editing them never changes BATTLETECH.", Size(copiedRetail))
-                        : string.Format(" This folder isn't on the same NTFS drive as BATTLETECH, so {0} of BATTLETECH's files were copied.", Size(copiedRetail));
+                        ? Texts.InstallOfBattletechsFilesCode(size: Size(copiedRetail))
+                        : Texts.InstallThisFolderIsntOnTheSame(size: Size(copiedRetail));
 #endif
                 if (acceptedModified > 0)
-                    text += string.Format(" {0} modified retail file(s) were copied at your request (not checked against the public manifest).", acceptedModified);
+                    text += Texts.InstallModifiedRetailFileWere(acceptedModified: acceptedModified);
                 else if (c.ManifestBytes != null)
-                    text += " Files written match the public manifest, SHA-256 " + c.ManifestSha256 + ".";
+                    text += Texts.InstallFilesWrittenMatchThe(manifestSha256: c.ManifestSha256);
                 if (mergedSettings > 0)
-                    text += " Merged your edits in data/debug/settings.json with updated defaults.";
+                    text += Texts.InstallMergedYourEditsIn;
                 if (keptUnmergedSettings > 0)
-                    text += " Kept your edited data/debug/settings.json (new defaults could not be merged automatically).";
+                    text += Texts.InstallKeptYourEditedData;
                 return InstallResult.Installed;
             }
         }
@@ -2232,9 +2235,9 @@ namespace ReleaseGate
             // Retail's library is BATTLETECH/BattleTech_Data/Plugins/x86_64/libAkSoundEngine.so: four names up is the game's folder.
             string retail = book;
             for (int i = 0; i < 4 && retail != null; i++) retail = Path.GetDirectoryName(retail);
-            return "UCU would start without sound. " + (!string.IsNullOrEmpty(retail) && Gate.IsWindowsCopy(retail)
-                ? "BATTLETECH is now the Windows version. " + Gate.GetLinuxVersion
-                : "A file it needs for sound is missing: " + book + ". Choose Repair / update on the Tools tab, with the Linux version of BATTLETECH installed.");
+            return Texts.InstallUcuWouldStartWithout(reason: !string.IsNullOrEmpty(retail) && Gate.IsWindowsCopy(retail)
+                ? Texts.InstallBattletechIsNowThe(linuxVersion: Gate.GetLinuxVersion)
+                : Texts.InstallFileItNeedsFor(book: book));
         }
 #endif
 
@@ -2433,7 +2436,7 @@ namespace ReleaseGate
         {
             Stream i = OpenBlob(e.Blob);
             var iv = new byte[16];
-            if (i.Read(iv, 0, 16) != 16) { i.Dispose(); throw new InvalidDataException("Package file too short: " + e.Blob); }
+            if (i.Read(iv, 0, 16) != 16) { i.Dispose(); throw new InvalidDataException(Texts.InstallPackageFileTooShort(blob: e.Blob)); }
             return new DeflateStream(new CryptoStream(i, Gate.NewAes(Gate.BlobKey(key, e), iv).CreateDecryptor(), CryptoStreamMode.Read), CompressionMode.Decompress);
         }
 

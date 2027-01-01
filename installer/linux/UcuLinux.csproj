@@ -31,12 +31,13 @@
          on start, so each CPU stays one downloadable file. -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <UseAppHost>true</UseAppHost>
-    <Version>1.0.27.0</Version>
-    <AssemblyVersion>1.0.27.0</AssemblyVersion>
-    <FileVersion>1.0.27.0</FileVersion>
-    <InformationalVersion>1.0.27.0</InformationalVersion>
+    <Version>1.0.28.0</Version>
+    <AssemblyVersion>1.0.28.0</AssemblyVersion>
+    <FileVersion>1.0.28.0</FileVersion>
+    <InformationalVersion>1.0.28.0</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../src/Texts.g.cs" />
     <Compile Include="../src/GateCore.cs" />
     <Compile Include="../src/ReplaceSection.cs" />
     <Compile Include="../src/ReplacedFolder.cs" />
@@ -91,4 +92,5 @@
     <!-- Avalonia's build-time telemetry (a task that reports each build): its build assets are left out, so it never runs here. -->
     <PackageReference Include="Avalonia.BuildServices" Version="11.3.2" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
+  <Import Project="../localization/Texts.targets" />
 </Project>

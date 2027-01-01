@@ -66,10 +66,10 @@ namespace ReleaseGate
                     string[] c = line.Split('\t');
                     long size;
                     if (c.Length < 5 || c[2].Length == 0 || !long.TryParse(c[3], NumberStyles.None, CultureInfo.InvariantCulture, out size))
-                        throw new InvalidDataException("The package's replace section has a bad row");
+                        throw new InvalidDataException(Texts.ReplaceThePackagesReplaceSection);
                     if (c[0] == "F" && c.Length == 5) List(r.Files, c[1]).Add(new RetailFile { Path = c[2], Size = size, Sha256 = c[4] });
                     else if (c[0] == "S" && c.Length == 7) List(r.Supplements, c[1])[c[2]] = new Entry { Path = c[2], Size = size, Blob = c[4], BlobPlain = c[5], BlobSha256 = c[6], RetailPath = "", Sha256 = c[5] };
-                    else throw new InvalidDataException("The package's replace section has a bad row");
+                    else throw new InvalidDataException(Texts.ReplaceThePackagesReplaceSection);
                 }
             return r;
         }

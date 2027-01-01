@@ -89,12 +89,12 @@ namespace ReleaseGate
         {
             ModOptionsStore.WriteAtomicUtf8(Path.Combine(mod.Folder, StateFile), on ? "{\"Enabled\":true}" : "{\"Enabled\":false}");
             mod.Enabled = on;
-            string text = mod.Name + (on ? " loads again" : " stays installed but won't load") + ", from the next time the game starts.";
-            if (mod.Linked) text += " It is linked from the mod pack, so the same goes for the pack's own install.";
+            string text = Texts.ModOptionsFromTheNextTimeThe(note: "", change: mod.Name + (on ? Texts.ModOptionsLoadsAgain : Texts.ModOptionsStaysInstalledButWont));
+            if (mod.Linked) text += Texts.ModOptionsItIsLinkedFrom;
             if (on)
             {
                 List<string> off = all.Where(m => !m.Enabled && mod.DependsOn.Contains(m.Id, StringComparer.OrdinalIgnoreCase)).Select(m => m.Name).ToList();
-                return off.Count == 0 ? text : text + " It needs these mods, which are off: " + string.Join(", ", off) + ".";
+                return off.Count == 0 ? text : Texts.ModOptionsItNeedsTheseMods(text: text, list: string.Join(", ", off));
             }
             // Whatever needs it, and whatever needs those.
             var gone = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { mod.Id };
@@ -105,7 +105,7 @@ namespace ReleaseGate
                 foreach (ModEntry m in all)
                     if (m.Enabled && !gone.Contains(m.Id) && m.DependsOn.Any(gone.Contains)) { gone.Add(m.Id); lost.Add(m.Name); more = true; }
             }
-            return lost.Count == 0 ? text : text + " These mods need it and won't load either: " + string.Join(", ", lost) + ".";
+            return lost.Count == 0 ? text : Texts.ModOptionsTheseModsNeedIt(text: text, list: string.Join(", ", lost));
         }
     }
 }

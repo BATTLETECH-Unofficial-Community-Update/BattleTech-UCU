@@ -20,7 +20,7 @@ namespace ReleaseGate
 
         // Each stage's heading and the share of the whole bar behind it. Painting is nearly all of a linked pack's time.
         static readonly string[] Stages = { "check", "mods", "modtek", "saves", Paint, Finished };
-        static readonly string[] Headings = { "Checking both installs", "Setting up the pack's mods", "Setting up ModTek", "Copying saves", "Mech Painter is preparing the mechs", "Done" };
+        static readonly string[] Headings = { Texts.ModPacksCheckingBothInstalls, Texts.ModPacksSettingUpThePacks, Texts.ModPacksSettingUpModtek, Texts.ModPacksCopyingSaves, Texts.ModPacksMechPainterIsPreparing, Texts.SharedDone };
         static readonly double[] From = { 0, 0.03, 0.30, 0.34, 0.38, 1, 1 };
 
         int _stage;
@@ -76,12 +76,9 @@ namespace ReleaseGate
     /// <summary>What both launchers ask before a mod pack is linked, under PaintScene.StopSign's picture.</summary>
     public static class SupportNotice
     {
-        public const string Title = "Before you link", Yes = "I Understand", No = "Huh?";
+        public const string Title = Texts.ModPacksBeforeYouLink, Yes = "I Understand", No = "Huh?";
         public const string Discord = "discord.btucu.org", Issues = "issues.btucu.org";
-        public const string Text = "BTUCU supports as many major modpacks as it can. If you require support, please visit our Discord at " + Discord
-            + " or report issues to " + Issues + " instead of asking the modpack maintainers. UCU supports the Battletech community modpacks -- "
-            + "but they aren't in a position to troubleshoot UCU and we don't want to bother them with our support issues. "
-            + "Please confirm that you understand where to get support below.";
+        public static readonly string Text = Texts.ModPacksBtucuSupportsAsMany(discord: Discord, issues: Issues);
     }
 
     /// <summary>The scene. Times are seconds on the window's own clock.</summary>

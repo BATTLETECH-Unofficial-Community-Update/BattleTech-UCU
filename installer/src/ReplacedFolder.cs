@@ -24,7 +24,7 @@ namespace ReleaseGate
     public static class ReplacedFolder
     {
         public const string Swapping = "swapping", Replaced = "replaced", PackUpdate = "pack-update", Damaged = "damaged";
-        public const string DamagedText = "UCU's notes about this folder (" + MarkerName + ") are damaged. Verify the game's files in the store, delete that file, then install UCU again.";
+        public static readonly string DamagedText = Texts.ReplaceUcusNotesAboutThis(markerName: MarkerName);
         public const string MarkerName = ".ucu-replace.json";
         /// <summary>Holds the original's exe, for mod pack installers that check it, and the player's files that were in the way.</summary>
         public const string KeepName = ".ucu-original";
@@ -60,7 +60,7 @@ namespace ReleaseGate
             if (d != null && d.TryGetValue("shelved", out names) && names is object[]) m.Shelved = ((object[])names).OfType<string>().ToArray();
             if ((m.State != Swapping && m.State != Replaced && (m.State != PackUpdate || m.Shelved == null)) || (m.Store != Gate.Steam && m.Store != Gate.Gog) || string.IsNullOrEmpty(m.Id) || m.Id.Any(ch => !Uri.IsHexDigit(ch))
                 || (m.State == Swapping && string.IsNullOrEmpty(m.Staging)))
-                throw new InvalidDataException(p + " is damaged.");
+                throw new InvalidDataException(Texts.ReplaceIsDamaged(path: p));
             return m;
         }
 
@@ -90,7 +90,7 @@ namespace ReleaseGate
 #endif
         }
 
-        public const string UpdatingPack = "This install is set up for a mod pack update, with the original's exe in place. Finish the mod pack update first.";
+        public const string UpdatingPack = Texts.ReplaceFinishTheModPackUpdate;
 
         internal static void Write(string folder, ReplaceMarker m)
         {
@@ -122,7 +122,7 @@ namespace ReleaseGate
 #else
             File.WriteAllBytes(p, ProtectedData.Protect(fingerprint, null, DataProtectionScope.CurrentUser));
 #endif
-            if (!(Fingerprint(id) ?? new byte[0]).SequenceEqual(fingerprint)) throw new IOException("the saved proof of your original game can't be read back");
+            if (!(Fingerprint(id) ?? new byte[0]).SequenceEqual(fingerprint)) throw new IOException(Texts.ReplaceTheSavedProofOf);
         }
 
         /// <summary>The fingerprint of the original this install replaced, or null when this user has none saved.</summary>
@@ -140,8 +140,7 @@ namespace ReleaseGate
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is CryptographicException) { return null; }
         }
 
-        public const string LostFingerprint = "This UCU install replaced your original BATTLETECH, but the proof of that game was saved for another user or computer. " +
-            "Verify the game's files in the store to bring the original back, then replace it again.";
+        public const string LostFingerprint = Texts.ReplaceThisUcuInstallReplaced;
 
         // ---- updates of a replaced install ----
 
@@ -171,8 +170,7 @@ namespace ReleaseGate
 
         public static string NeedOriginal(string store, int files, string first)
         {
-            return string.Format("{0} file(s) are missing or damaged that only the original BATTLETECH has, first {1}. {2} to bring the original back, then replace it again.",
-                files, first, store == Gate.Gog ? "Verify or repair BATTLETECH in GOG Galaxy (or reinstall it from GOG)" : "Verify BATTLETECH's files in Steam");
+            return Texts.ReplaceFileAreMissingOr(files: files, first: first, repairAdvice: store == Gate.Gog ? Texts.SharedVerifyOrRepairBattletech : Texts.SharedVerifyBattletechInSteam);
         }
     }
 }

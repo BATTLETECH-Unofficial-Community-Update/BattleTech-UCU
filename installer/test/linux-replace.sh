@@ -28,6 +28,10 @@ for s in steam gog; do
   chk "$s: the original's other files are gone, and its program is kept" "[ ! -e $G/BattleTech_Data/level10 ] && [ ! -e $G/BattleTech_Data/level10.resS ] && cmp $G/.ucu-original/BattleTech $FIX/$s/BattleTech && [ ! -e $G.ucu-new ]"
   chk "$s: the player's files are kept" "[ -f '$G/Original mods/Mods/MyMod/mod.json' ] && [ -f $G/notes.txt ] && grep -q clash $G/.ucu-original/set-aside/rand.bin"
   chk "$s: the sound library is UCU's copy, and the settings name it where it is now" "cmp $G/ucu-wwise-codebook.so $FIX/$s/BattleTech_Data/Plugins/x86_64/libAkSoundEngine.so && grep -rq '$G/ucu-wwise-codebook.so' $G/ucu-wwise-audio.json && ! grep -q ucu-new $G/ucu-wwise-audio.json"
+  # A second pack, beside an older one's Mods: a folder of its own, and back from there.
+  N="$W/second-$s"; cp -a "$O" "$N"; mkdir -p "$N/Original mods/Mods/ModTek" "$N/Mods/BT_Extended"; echo old > "$N/Original mods/Mods/ModTek/a"; echo new > "$N/Mods/BT_Extended/mod.json"
+  run 1 install --retail "$N" --replace-original $common; chk "$s: a second pack gets a folder with its name ($CODE)" "[ $CODE = 0 ] && grep -q new '$N/Original mods/BEX-T/Mods/BT_Extended/mod.json' && [ \"\$(ls '$N/Original mods/Mods')\" = ModTek ]"
+  run 1 restore --dest "$N" --saved-root "$W/saved"; chk "$s: going back returns it, and the older one stays ($CODE)" "[ $CODE = 0 ] && grep -q new $N/Mods/BT_Extended/mod.json && [ \"\$(ls '$N/Original mods')\" = Mods ]"
   # The store's Play button.
   cp -a "$G" "$W/play-$s"; printf '#!/bin/sh\necho "player $PWD $*"\n' > "$W/play-$s/BattleTech.x86_64"
   OUT=$(cd /; "$W/play-$s/BattleTech" -a "b c"); chk "$s: Steam's Play starts UCU in its folder ($OUT)" "[ '$OUT' = 'player $W/play-$s -a b c' ]"

@@ -217,6 +217,7 @@ namespace ReleaseGate
                 // A store put the original back over UCU: the mods there are already in place, and UCU's old files are ours to remove.
                 ReplaceMarker before = ReplacedFolder.Read(retail);
                 m.Cleared = before != null;
+                if (before != null) m.Pack = before.Pack;
                 // The list first, while the original is whole: what goes was checked against the package's own list.
                 var ours = new HashSet<string>(c.Entries.Select(e => e.Path.Replace('\\', '/')), StringComparer.OrdinalIgnoreCase);
                 var going = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
@@ -301,7 +302,7 @@ namespace ReleaseGate
                     }
                     if (!m.Cleared)
                     {
-                        ClearMods(retail, original);
+                        ClearMods(retail, original, m);
                         m.Cleared = true;       // UCU's own may follow under the same names
                         ReplacedFolder.Write(retail, m);
                     }
@@ -349,19 +350,40 @@ namespace ReleaseGate
         }
 
         // The original's mods become a pack of their own, which the launcher can link. Its installer finds them again through ReplacePacks.cs.
-        static void ClearMods(string retail, Dictionary<string, long> original)
+        static void ClearMods(string retail, Dictionary<string, long> original, ReplaceMarker m)
         {
-            string pack = Path.Combine(retail, PackFolder), mods = Path.GetDirectoryName(OfficialMods.ModsDir(retail));
+            string mods = Path.GetDirectoryName(OfficialMods.ModsDir(retail));
             Func<string, bool> filled = d => Uninstaller.IsLink(d) || (Directory.Exists(d) && Directory.EnumerateFileSystemEntries(d).Any());
+            // Another pack's Mods is there: this one gets a folder of its own. Mods moves first, so a run that goes on finds none and keeps the choice.
+            if (m.Pack == null && filled(Path.Combine(mods, "Mods")) && ModPacks.Exists(Path.Combine(retail, PackFolder, "Mods")))
+            {
+                string kind = Launcher.GuessPack(retail);
+                m.Pack = Path.GetFileName(Free(Path.Combine(retail, PackFolder, kind == null ? "Modpack" : Launcher.PackName(kind).Replace(':', '-'))));
+                ReplacedFolder.Write(retail, m);
+            }
+            string pack = PackIn(retail);
             foreach (string d in ModFolders.Select(n => Path.Combine(mods, n)).Concat(PackSaves.Select(n => Path.Combine(retail, n))).Where(filled).ToList()) MoveFree(d, Path.Combine(pack, Path.GetFileName(d)));
             foreach (string f in ReplaceSection.Loaders.Concat(new[] { ModPacks.InfoName }))
                 if (!original.ContainsKey(f) && File.Exists(Path.Combine(retail, f))) MoveFree(Path.Combine(retail, f), Path.Combine(pack, f));
         }
 
+        /// <summary>Where the mods of the original this install replaced are: PackFolder, or a folder in it when another pack was there already.</summary>
+        public static string PackIn(string folder)
+        {
+            ReplaceMarker m = ReplacedFolder.Read(folder);
+            return Path.Combine(folder, PackFolder, m == null || m.Pack == null ? "" : m.Pack);
+        }
+
+        static string Free(string path)
+        {
+            string p = path;
+            for (int i = 2; ModPacks.Exists(p); i++) p = path + " " + i;
+            return p;
+        }
+
         static void MoveFree(string from, string to)
         {
-            string p = to;
-            for (int i = 2; ModPacks.Exists(p); i++) p = to + " " + i;
+            string p = Free(to);
             Directory.CreateDirectory(Path.GetDirectoryName(p));
             ModPacks.Rename(from, p);
         }
@@ -513,7 +535,7 @@ namespace ReleaseGate
             retail = Full(retail);
             s.Install = retail;
             s.RetailFolder = retail;
-            string pack = Path.Combine(retail, PackFolder);
+            string pack = PackIn(retail);
             if (Launcher.IsModTekPack(pack))
                 foreach (ModPack p in s.Packs)
                     if (string.Equals(p.Folder.TrimEnd('\\', '/'), retail, StringComparison.OrdinalIgnoreCase)) p.Folder = pack;

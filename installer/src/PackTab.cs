@@ -246,7 +246,7 @@ namespace ReleaseGate
         {
             try
             {
-                List<string> found = ModPacks.Search().Where(f => ModPacks.At(_settings, f) == null && AcceptSource(f)).ToList();
+                List<string> found = ModPacks.Search(CurrentInstall()).Where(f => ModPacks.At(_settings, f) == null && AcceptSource(f)).ToList();
                 foreach (string f in found) ModPacks.Add(_settings, f, false);
                 SaveSettings();
                 RefreshPacks();

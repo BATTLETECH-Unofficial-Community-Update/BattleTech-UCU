@@ -18,6 +18,7 @@ namespace ReleaseGate
         public string Staging;      // while Swapping: the folder the files come from
         public bool Cleared;        // while Swapping: the original's mods and mod loader are out of the way
         public string From;         // a conversion: UCU's folder until then, which goes once the swap is done
+        public string Pack;         // the original's mods: their folder in ReplaceInstall.PackFolder, null when they are in PackFolder itself
         public string[] Shelved;    // while PackUpdate: the names in the folder that were UCU's (ReplacePacks.cs)
     }
 
@@ -55,7 +56,7 @@ namespace ReleaseGate
             catch (Exception e) when (e is ArgumentException || e is InvalidOperationException) { d = null; }
             Func<string, string> text = k => { object v; return d != null && d.TryGetValue(k, out v) ? v as string : null; };
             Func<string, bool> flag = k => { object v; return d != null && d.TryGetValue(k, out v) && true.Equals(v); };
-            var m = new ReplaceMarker { State = text("state"), Store = text("store"), Id = text("id"), Staging = text("staging"), From = text("from"), Cleared = flag("cleared") };
+            var m = new ReplaceMarker { State = text("state"), Store = text("store"), Id = text("id"), Staging = text("staging"), From = text("from"), Pack = text("pack"), Cleared = flag("cleared") };
             object names;
             if (d != null && d.TryGetValue("shelved", out names) && names is object[]) m.Shelved = ((object[])names).OfType<string>().ToArray();
             if ((m.State != Swapping && m.State != Replaced && (m.State != PackUpdate || m.Shelved == null)) || (m.Store != Gate.Steam && m.Store != Gate.Gog) || string.IsNullOrEmpty(m.Id) || m.Id.Any(ch => !Uri.IsHexDigit(ch))
@@ -97,6 +98,7 @@ namespace ReleaseGate
             var d = new Dictionary<string, object> { { "format", 1 }, { "state", m.State }, { "store", m.Store }, { "id", m.Id }, { "cleared", m.Cleared } };
             if (m.State == Swapping) d["staging"] = m.Staging;
             if (m.From != null) d["from"] = m.From;
+            if (m.Pack != null) d["pack"] = m.Pack;
             if (m.State == PackUpdate) d["shelved"] = m.Shelved;
             string p = Path.Combine(folder, MarkerName), part = p + ".part";
             File.WriteAllText(part, new JavaScriptSerializer().Serialize(d));

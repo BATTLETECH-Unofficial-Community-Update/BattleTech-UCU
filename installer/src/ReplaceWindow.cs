@@ -90,7 +90,7 @@ namespace ReleaseGate
             _replace.Checked = false;
             AimAt(_settings.Install);
             LoadSettingsIntoTabs();
-            string pack = Path.Combine(retail, ReplaceInstall.PackFolder);
+            string pack = ReplaceInstall.PackIn(retail);
             if (Launcher.IsModTekPack(pack) && _packFolder.Text.Length == 0) { _packFolder.Text = pack; _wantPack.Checked = true; }
         }
 
@@ -290,6 +290,7 @@ namespace ReleaseGate
                 return;
             }
             bool steam = ReplacedFolder.Read(dest).Store == Gate.Steam;
+            string pack = ReplaceInstall.PackIn(dest);      // going back removes the note of it
             Uninstaller.Plan plan = Uninstaller.Read(dest);
             string next = steam ? Texts.ReplaceSteamOpensAfterwardsAnd : Texts.ReplaceAfterwardsUseManageInstallation;
             if (MessageBox.Show(this, Uninstaller.Describe(plan) + next, Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
@@ -301,7 +302,7 @@ namespace ReleaseGate
             {
                 if (!ok) return;
                 foreach (ModPack p in _settings.Packs)
-                    if (string.Equals(p.Folder.TrimEnd('\\'), Path.Combine(dest, ReplaceInstall.PackFolder), StringComparison.OrdinalIgnoreCase)) p.Folder = dest;
+                    if (string.Equals(p.Folder.TrimEnd('\\'), pack, StringComparison.OrdinalIgnoreCase)) p.Folder = dest;
                 _settings.Install = "";
                 SaveSettings();
                 MessageBox.Show(this, text + next, Title, MessageBoxButtons.OK, MessageBoxIcon.Information);

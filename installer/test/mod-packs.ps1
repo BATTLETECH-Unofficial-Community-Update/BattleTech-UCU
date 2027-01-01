@@ -336,4 +336,10 @@ Check 'replaced: Play has to link first' ($o.Folder -eq $kept -and $MP::NeedsSwi
 $code = [Drive]::Switch($s, $orig, $o, $false); $script:out = @([Drive]::Lines); $l = Listed
 Check "replaced: then the pack's mods are there ($l)" ($code -eq 0 -and $l -eq 'ModO,Off' -and -not $MP::NeedsSwitch($s, $orig, $o) -and (Test-Path "$kept\Mods\ModO\mod.json"))
 
+# 11. FOUND: an older launcher left a second pack as "Mods 2" in "Original mods". Search finds it in an install that is in no Steam library, and it links.
+Put "$kept\Mods 2\ModTek\lib\ModTek.Preloader.dll" 'packs'; Put "$kept\Mods 2\BT_Extended\mod.json" '{ "Name": "BT_Extended", "Settings": { "c": 1 } }'; Put "$kept\Notes\a.txt" 'x'
+$found = @($MP::Search($orig) | Where-Object { $_ -like "$Root\*" }); Check "found: both packs, and nothing else ($($found -join ', '))" (($found -join '|') -eq "$kept|$kept\Mods 2")
+$two = $MP::Add($s, "$kept\Mods 2", $false); $code = [Drive]::Switch($s, $orig, $two, $false); $script:out = @([Drive]::Lines); $l = Listed
+Check "found: it has the pack's name and links ($($two.Name); $l)" ($two.Name -eq 'BEX:T' -and $code -eq 0 -and $l -eq 'BT_Extended,Off' -and (Test-Path "$kept\Mods\ModO\mod.json"))
+
 if ($fail) { "FAILED $fail"; exit 1 } else { 'ALL OK'; exit 0 }

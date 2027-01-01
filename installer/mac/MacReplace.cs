@@ -94,7 +94,7 @@ namespace ReleaseGate
                 _home = null;
                 _preserve.IsChecked = true;
                 _retail.Text = _dest.Text = retail;
-                string pack = Path.Combine(retail, ReplaceInstall.PackFolder);
+                string pack = ReplaceInstall.PackIn(retail);
                 if (ReleaseGate.Launcher.IsModTekPack(pack) && PackFolder().Length == 0) _packFolder.Text = pack;
                 FinishToHome(Texts.ReplaceUcuReplacedYourOriginal);
             });
@@ -226,6 +226,7 @@ namespace ReleaseGate
             string dest = CurrentInstall(), refusal = _busy ? Texts.SharedWaitForTheRunning : Uninstaller.Refusal(dest);
             if (refusal != null) { Show(status, refusal, Bad); return; }
             bool steam = ReplacedFolder.Read(dest).Store == Gate.Steam;
+            string pack = ReplaceInstall.PackIn(dest);      // going back removes the note of it
             string next = steam ? Texts.ReplaceSteamOpensAfterwardsAnd : Texts.ReplaceAfterwardsInstallBattletechFrom, message = null;
             Uninstaller.Plan plan = await Task.Run(() => Uninstaller.Read(dest));
             if (!await Ask(Uninstaller.Describe(plan) + next, Texts.SharedGoBack, Texts.SharedCancel)) return;
@@ -238,7 +239,7 @@ namespace ReleaseGate
             SetBusy(false);
             if (!done) { Show(status, message, Bad); RefreshHome(); return; }
             foreach (ModPack p in _settings.Packs)
-                if (string.Equals(p.Folder.TrimEnd('/'), Path.Combine(dest, ReplaceInstall.PackFolder), StringComparison.OrdinalIgnoreCase)) p.Folder = dest;
+                if (string.Equals(p.Folder.TrimEnd('/'), pack, StringComparison.OrdinalIgnoreCase)) p.Folder = dest;
             _settings.Install = "";
             SaveSettings();
             await Ask(message + next, "OK", null);

@@ -365,23 +365,30 @@ namespace ReleaseGate
             return at == null ? Texts.ModPacksNotSetUpYet : Texts.ModPacksSetUp(date: at.Split('T')[0]);
         }
 
-        /// <summary>The ModTek packs in the Steam libraries: installs, and Mods folders kept beside an install's own.</summary>
-        public static List<string> Search()
+        // The packs in a replaced install's "Original mods": the original's, and any that came after it. Up to 3.3.5-4B a second one was left as "Mods 2".
+        static IEnumerable<string> Originals(string install)
+        {
+            string kept = Path.Combine(install, ReplaceInstall.PackFolder);
+            return !Directory.Exists(kept) ? new string[0] : new[] { kept }.Concat(Directory.GetDirectories(kept).Where(d => Path.GetFileName(d) != "Mods")).Where(Launcher.IsModTekPack);
+        }
+
+        /// <summary>The ModTek packs in this install's "Original mods" and in the Steam libraries: installs, and Mods folders kept beside an install's own.</summary>
+        public static List<string> Search(string dest)
         {
             var found = new List<string>();
+            if (Launcher.HasInstall(dest)) found.AddRange(Originals(dest));
             foreach (string common in Gate.SteamLibraries().Select(l => Path.Combine(l, "steamapps", "common")).Where(Directory.Exists))
                 foreach (string game in Directory.GetDirectories(common))
                 {
                     if (Launcher.HasInstall(game))
                     {
-                        string kept = Path.Combine(game, ReplaceInstall.PackFolder);      // the pack the original had
-                        if (Launcher.IsModTekPack(kept)) found.Add(kept);
+                        found.AddRange(Originals(game));
                         continue;
                     }
                     try { found.AddRange(new[] { game }.Concat(Directory.GetDirectories(game, "Mods?*")).Where(Launcher.IsModTekPack)); }
                     catch (UnauthorizedAccessException) { }
                 }
-            return found.Distinct(PathNames).ToList();
+            return found.Select(Path.GetFullPath).Distinct(PathNames).ToList();
         }
 
         /// <summary>True when a pack folder's mods are the install's own Mods folder.</summary>

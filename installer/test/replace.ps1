@@ -140,6 +140,26 @@ foreach ($s in 'steam', 'gog') {
         (Test-Path "$u\BattleTech_Data\resources.assets") -and (Test-Path "$u\Mods\NewMod\mod.json") -and (Test-Path "$u\Mods\Mine\a.json") -and (Sha "$u\notes.txt") -eq $mine['notes.txt'] -and (Sha "$u\rand.bin") -eq $mine['rand.bin'])
     "    left: $((Tree $u).Keys | Sort-Object)"
 
+    # An older pack's folder is still in "Original mods", with only ModTek in it: the new pack gets a folder of its own there, also when the swap
+    # stops after the first of its folders, and the launcher, a pack update and going back all use that one.
+    $n = "$Root\second-$s"; Copy-Item -Recurse $o $n; $own = "$n\Original mods\BEX-T"; Rand "$n\Original mods\Mods\ModTek\lib\ModTek.Preloader.dll" 200 40; $old = Tree "$n\Original mods"
+    Rand "$n\Mods\ModTek\lib\ModTek.Preloader.dll" 200 41; Rand "$n\Mods\BT_Extended\mod.json" 200 42; Rand "$n\Mods_sfx\a.wem" 200 43; Rand "$n\winhttp.dll" 3000 44
+    $pack = @{}; 'Mods\ModTek\lib\ModTek.Preloader.dll', 'Mods\BT_Extended\mod.json', 'Mods_sfx\a.wem', 'winhttp.dll' | ForEach-Object { $pack[$_] = Sha "$n\$_" }
+    function OldStays { -not ($old.Keys | Where-Object { -not (Test-Path "$n\Original mods\$_") -or (Sha "$n\Original mods\$_") -ne $old[$_] }) }
+    $hold = [IO.File]::Open("$n\Mods_sfx\a.wem", 'Open', 'Read', 'Read')
+    Setup "$Root\p2" (@('--retail', $n, '--replace-original') + $saved); Check "$s`: a second pack: a held mod folder stops the swap ($code)" ($code -ne 0 -and $last -match 'finish it' -and -not (Test-Path "$n\Mods"))
+    $hold.Dispose()
+    Setup "$Root\p2" (@('--retail', $n) + $saved)
+    Check "$s`: the second pack is whole in a folder with its name, and the older one is as it was ($code; $((Get-ChildItem "$n\Original mods").Name -join ', '))" ($code -eq 0 -and (Holds $n $v2) -and (Test-Path $own) -and (SameTree $pack (Tree $own)) -and (OldStays))
+    $linked = powershell -NoProfile -Command "`$a = [Reflection.Assembly]::LoadFile('$Root\tools\BattleTechUCUSetup-u7.exe'); `$s = New-Object ReleaseGate.LauncherSettings; foreach (`$f in '$n', '$n\Original mods') { `$p = New-Object ReleaseGate.ModPack; `$p.Folder = `$f; `$s.Packs.Add(`$p) }; [ReleaseGate.ReplaceInstall]::Follow(`$s, '$n', `$null); `$s.Packs | ForEach-Object { [ReleaseGate.Launcher]::PackMods(`$_.Folder) }"
+    Check "$s`: the launcher finds each pack's mods ($($linked -join ', '))" (($linked -join '|') -eq "$own\Mods|$n\Original mods\Mods")
+    $ucu = Tree $n
+    Setup "$Root\p2" (@('--dest', $n, '--original-exe', 'on') + $saved); Check "$s`: the second pack's installer finds its mods ($code)" ($code -eq 0 -and (Sha "$n\BattleTech.exe") -eq $exe -and (Test-Path "$n\Mods\BT_Extended\mod.json") -and (Sha "$n\winhttp.dll") -eq $pack['winhttp.dll'] -and (OldStays))
+    Setup "$Root\p2" (@('--dest', $n, '--original-exe', 'off') + $saved); Check "$s`: and it goes back to its folder ($code)" ($code -eq 0 -and (SameTree $ucu (Tree $n)))
+    Copy-Item -Recurse -Force "$o\*" $n
+    Setup "$Root\p2" (@('--retail', $n, '--replace-original') + $saved); Check "$s`: replaced again after the store's repair, the pack is still known ($code)" ($code -eq 0 -and (Get-Content "$n\.ucu-replace.json" -Raw) -match 'BEX-T')
+    Setup "$Root\p2" (@('--dest', $n, '--restore-original') + $saved); Check "$s`: going back returns the second pack, and the older one stays ($code)" ($code -eq 0 -and -not (Test-Path $own) -and (OldStays) -and -not ($pack.Keys | Where-Object { -not (Test-Path "$n\$_") -or (Sha "$n\$_") -ne $pack[$_] }))
+
     # A side-by-side install moves in, with the player's mods, a linked pack from the original, and settings.
     foreach ($way in @('here') + @(if ($OtherDrive) { 'other drive' })) {
         $c = "$Root\conv-$s-$($way.Length)"; Copy-Item -Recurse $o $c; Rand "$c\Mods\MyMod\mod.json" 200 20; Rand "$c\Mods\ModTek\lib\ModTek.Preloader.dll" 200 25; Rand "$c\notes.txt" 100 22
@@ -157,6 +177,6 @@ foreach ($s in 'steam', 'gog') {
         Check "$s`, $way`: the pack's link is there to be remade" ((Test-Path "$c\.mod-link.json") -and $(if ($way -eq 'here') { (Get-Item "$c\Mods\MyMod" -Force).LinkType -eq 'Junction' } else { (Get-Content -Raw "$c\.mod-link.json") -match 'incomplete' }))
         Setup "$Root\p2" (@('--dest', $c) + $saved); Check "$s`, $way`: an update finds nothing to do ($code)" ($code -eq 0 -and $last -match '0 old file')
     }
-    Setup "$Root\p2" @('--dest', $g, '--saved-root', "$Root\none"); Check "$s`: another user's PC has no proof, and is told ($code)" ($code -ne 0 -and $last -match 'another user or computer')
+    Setup "$Root\p2" @('--dest', $g, '--saved-root', "$Root\none"); Check "$s`: another user's PC has no proof, and is told ($code)" ($code -ne 0 -and $last -match 'another user or device')
 }
 if ($fail) { "FAILED $fail"; exit 1 } else { 'ALL OK'; exit 0 }

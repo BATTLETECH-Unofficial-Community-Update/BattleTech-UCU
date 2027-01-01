@@ -39,7 +39,7 @@ namespace ReleaseGate
                 ReplaceMarker m = ReplacedFolder.Read(folder);
                 if (m == null || m.State == ReplacedFolder.Swapping || !CanUpdatePack(folder)) return Texts.ReplaceOnlyAFinishedUcu;
                 if (GameRunning(folder)) return Texts.SharedTheGameIsRunning;
-                string exe = Path.Combine(folder, ReplacedFolder.Exe), shelf = Path.Combine(folder, ReplacedFolder.KeepName, UcuShelf), pack = Path.Combine(folder, PackFolder);
+                string exe = Path.Combine(folder, ReplacedFolder.Exe), shelf = Path.Combine(folder, ReplacedFolder.KeepName, UcuShelf), pack = PackIn(folder);
                 if (m.State != ReplacedFolder.PackUpdate)
                 {
                     if (ReplacedFolder.StoreRestored(folder)) return Texts.ReplaceTheStoreHasPutTheOriginals;
@@ -65,7 +65,7 @@ namespace ReleaseGate
                 ReplaceMarker m = ReplacedFolder.Read(folder);
                 if (m == null || m.State != ReplacedFolder.PackUpdate) return Texts.ReplaceNoModPackUpdate(folder: folder);
                 if (GameRunning(folder)) return Texts.SharedTheGameIsRunning;
-                string exe = Path.Combine(folder, ReplacedFolder.Exe), shelf = Path.Combine(folder, ReplacedFolder.KeepName, UcuShelf), pack = Path.Combine(folder, PackFolder);
+                string exe = Path.Combine(folder, ReplacedFolder.Exe), shelf = Path.Combine(folder, ReplacedFolder.KeepName, UcuShelf), pack = PackIn(folder);
                 // UCU's name with nothing on the shelf: it never left, or is back already.
                 Func<string, bool> packs = n => ModPacks.Exists(Path.Combine(folder, n)) && (!m.Shelved.Contains(n) || ModPacks.Exists(Path.Combine(shelf, n)));
                 Directory.CreateDirectory(pack);
@@ -92,12 +92,13 @@ namespace ReleaseGate
         /// <summary>After UCU's files are gone: the mods and the files that were set aside return to where the original had them. What is there already stays.</summary>
         internal static void PutBack(string folder)
         {
-            string keep = Path.Combine(folder, ReplacedFolder.KeepName), pack = Path.Combine(folder, PackFolder);
+            string keep = Path.Combine(folder, ReplacedFolder.KeepName), pack = PackIn(folder);
             Merge(Path.Combine(keep, AsideName), folder);
             // On a Mac the original loads its mods from inside the app.
             string mods = Path.GetDirectoryName(OfficialMods.ModsDir(folder));
             foreach (string n in ModFolders.Where(n => ModPacks.Exists(Path.Combine(pack, n)))) Into(Path.Combine(pack, n), Path.Combine(mods, n));
             Merge(pack, folder);
+            Uninstaller.RemoveEmpty(Path.Combine(folder, PackFolder));
             if (Directory.Exists(keep)) Uninstaller.RemoveEmpty(keep);
         }
 

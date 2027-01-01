@@ -335,19 +335,19 @@ namespace ReleaseGate
 
         void BorrowPack()
         {
-            if (_packFolder.Text.Length == 0) _packFolder.Text = SteamPack();
+            if (_packFolder.Text.Length == 0) _packFolder.Text = FoundPack();
             RefreshMods();
             Show(_wizPackState, "", Good);
             if (_packPanel.Parent != _wizPackSlot) _wizPackSlot.Controls.Add(_packPanel);
             _wizPackSlot.Visible = _wantPack.Checked;
         }
 
-        /// <summary>The one mod pack in the Steam libraries, or "" when there is none or a choice to make.</summary>
-        static string SteamPack()
+        /// <summary>The one mod pack that ModPacks.Search finds, or "" when there is none or a choice to make.</summary>
+        string FoundPack()
         {
             try
             {
-                System.Collections.Generic.List<string> found = ModPacks.Search();
+                System.Collections.Generic.List<string> found = ModPacks.Search(CurrentInstall());
                 return found.Count == 1 ? found[0] : "";
             }
             catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { return ""; }

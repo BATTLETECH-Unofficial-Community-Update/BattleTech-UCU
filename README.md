@@ -13,7 +13,7 @@ Retail release ([Steam](https://store.steampowered.com/app/637090/BATTLETECH/) o
 - [What Our Users Say](#what-our-users-say)
 - [Disclaimers](#disclaimers)
 - [Support and Contact](#support-and-contact)
-- [Current Release](#current-release)
+- [Releases](#releases)
 - [Mission and Scope](#mission-and-scope)
 - [Linux and MacOS](#linux-and-macos)
 - [Headline Features and Bugfixes](#headline-features-and-bugfixes)
@@ -66,16 +66,16 @@ This project is a personal, non-commercial effort and is not affiliated with Par
 
 **CONTACT**: info@btucu.org
 
-## Current Release
+## Releases
 
-<!-- release-version -->
-**Version [3.2.8-3B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.2.8-3B)** (UCU 3.2.8 Beta 3), available to anyone who owns a retail copy through Steam or GOG. See ([Release Notes](https://btucu.org/changelog/)) for details. Version definitions have to stick to the retail numbering system, but we assign our own meaning to it:
+Every version, with its downloads and release notes, is on the [release page](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases). UCU is available to anyone who owns a retail copy through Steam or GOG.
 
-- **3**: Major release. The 3 series runs on Unity 7 and CoreCLR.
-- **2**: Minor release with new features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
-- **8**: Patchlevel: Bugfixes or minor corrections to the previous minor release.
-- **3B**: Simplified release indicator: (A)lpha/(B)eta/(R)elease and the number ('Beta 3' in this example)
-<!-- /release-version -->
+Version definitions have to stick to the retail numbering system, but we assign our own meaning to it. In order, the parts of a version number are:
+
+- **Major release**: The 3 series runs on Unity 7 and CoreCLR.
+- **Minor release**: New features or requirements, non-breaking changes backwards compatible within the major release line. A new minor release should indicate a significant fix or new feature.
+- **Patchlevel**: Bugfixes or minor corrections to the previous minor release.
+- **Simplified release indicator**: The number and (A)lpha/(B)eta/(R)elease, so '3B' is Beta 3.
 
 UCU is committed to **zero breaking changes**, meaning that a save from the retail release or an earlier UCU release should continue to load in the latest release.
 
@@ -227,6 +227,7 @@ BTUCU is entirely volunteer-driven.
 * [gkirkpatrick](https://github.com/gkirkpatrick), project developer
 * [Blacknova](mattacma-cloud), project developer and content creator
 * [drewpi](https://github.com/drewpi), project advisor, content creator
+* [Holocron](https://github.com/holocron), project developer and content creator
 * [FufukuSn](https://github.com/FufukuSn), MapKit and level editor project developer
 
 ## Credits

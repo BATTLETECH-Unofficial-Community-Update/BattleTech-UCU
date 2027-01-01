@@ -32,10 +32,10 @@
          on start, so each CPU stays one downloadable file. -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <UseAppHost>true</UseAppHost>
-    <Version>1.0.37.0</Version>
-    <AssemblyVersion>1.0.37.0</AssemblyVersion>
-    <FileVersion>1.0.37.0</FileVersion>
-    <InformationalVersion>1.0.37.0</InformationalVersion>
+    <Version>1.0.38.0</Version>
+    <AssemblyVersion>1.0.38.0</AssemblyVersion>
+    <FileVersion>1.0.38.0</FileVersion>
+    <InformationalVersion>1.0.38.0</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../src/Texts.g.cs" />

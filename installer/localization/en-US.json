@@ -580,7 +580,7 @@
   "modPacks.copyingSaves": "Copying saves",
   "modPacks.mechPainterIsPreparing": "Mech Painter is preparing the mechs",
   "modPacks.beforeYouLink": "Before you link",
-  "modPacks.btucuSupportsAsMany": "BTUCU supports many major modpacks. If your support request concerns multiplayer or in-combat saves, please visit our Discord at {discord} or report issues to {issues} instead of asking the modpack maintainers. UCU supports the Battletech community modpacks -- but they aren't in a position to troubleshoot UCU and we don't want to bother them with our support issues. Please confirm that you understand where to get support below.",
+  "modPacks.btucuSupportsAsMany": "BTUCU supports many major modpacks. If you have a problem with UCU, including multiplayer or in-combat saves, please visit our Discord at {discord} or report issues to {issues} instead of asking the modpack maintainers. UCU supports the Battletech community modpacks -- but they aren't in a position to troubleshoot UCU and we don't want to bother them with our support issues. Please confirm that you understand where to get support below.",
   "modPacks.noInstalledModsWere": "No installed mods were found here. Check that the pack has finished installing.",
   "modPacks.warningModsInThis": "Warning: mods in this pack need {missing} ({names}{andMore}), so they won't load. Choose the Mods folder in your retail install. The pack's download folder may be incomplete.",
   "modPacks.aModItDoesnt": "a mod it doesn't have",

@@ -142,7 +142,7 @@ stored in the clear:
 
 **Limits:**
 
-- Per code: 30 unlocks a day.
+- Per code: 30 unlocks a day; none for a developer's code (the maintainer, 2027-01-01).
 - Per IP: Cloudflare's rate-limiting binding, held in memory, not stored: 10 requests a minute (the binding counts
   over 10 or 60 seconds only).
 

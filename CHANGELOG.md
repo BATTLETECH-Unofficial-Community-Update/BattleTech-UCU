@@ -1,6 +1,18 @@
 # Changelog
 
-The latest release is [3.3.5-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.5-4B).
+The latest release is [3.3.6-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.6-4B).
+
+## 3.3.6-4B (BTUCU 3.3.6 Beta 4)
+
+- [New Feature] **The Barracks list now stays where you were after you upgrade a MechWarrior.** It used to jump back to the top each time. ([issue #220](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/220))
+- [Multiplayer] **In BTA co-op, the Mech Lab no longer shows more equipment than you have in storage.** The numbers went up each time someone opened the Mech Lab or moved a part, but your storage itself was always right. ([issue #224](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/224), [issue #225](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/225))
+- [Multiplayer] **In BTA co-op, the host's game should no longer refuse a guest's Mech Lab changes with "The refit moves a component from where it is not".** Closing and reopening the Mech Lab didn't help. ([issue #225](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/225))
+- [Multiplayer] **In BTA co-op, reinforcements should no longer get a different initiative for each player.** This could happen when one PC was slower to bring them into the battle, and the battle then had to resync. ([issue #226](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/226))
+- [Multiplayer] **When you load another save while a guest is waiting to join, your game should no longer log a string of errors.** The guest now gets the campaign once, after your save has loaded. ([issue #228](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/228))
+- [Mod Support] **Fires, minefields, smoke and burned-down woods are still there after you load a save made during a mission.** This applies to mod packs with Custom Ammo Categories, such as BTA. Saves made before this update can't bring them back. ([issue #221](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/221))
+- [Launcher] **If UCU replaced the original game, Mod Options no longer shows an error when you open it before your first Play.** It now lists the mods it can read and tells you to press Play first to link the rest. ([issue #222](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/222))
+- [Launcher] **If you replace the original game a second time, the launcher now finds the mods that came with it.** When Original mods already held a mod pack, the new one went into a folder called Mods 2, and the launcher kept using the old pack. It now gets a folder with its own name, and the older pack stays where it is. If you already have a Mods 2 folder, press Find modpacks on the Mods tab on Windows, or choose the folder yourself on Mac and Linux.
+- [Launcher] **New installs now go into a folder called BATTLETECH-UCU instead of BATTLETECH-UCU-U7.** If you already have UCU 3.x, it stays where it is. If UCU 2.x is in that folder, the launcher asks before it replaces it.
 
 ## 3.3.5-4B (BTUCU 3.3.5 Beta 4)
 

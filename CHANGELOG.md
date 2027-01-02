@@ -1,6 +1,18 @@
 # Changelog
 
-The latest release is [3.3.6-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.6-4B).
+The latest release is [3.3.7-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.7-4B).
+
+## 3.3.7-4B (BTUCU 3.3.7 Beta 4)
+
+- [UCU Bugfix] **Destroyed city buildings break apart and fall again.** Since 3.0, a destroyed building stood there whole for about 12 seconds and then vanished. ([issue #233](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/233))
+- [UCU Bugfix] **Trees, hedges and shrubs should no longer have dark patches that come and go as you move the camera.** Linux with Proton fix - report if you still see it. ([issue #223](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/223))
+- [Multiplayer] In co-op, the chat window now minimizes while a movie plays and opens again afterwards.
+- [Mod Support] **The Star Map opens again after you set a course or visit another room with BattletechPerformanceFix's DisableSimAnimations turned on.** ([issue #237](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/237))
+- [Multiplayer] **In co-op, both players now get the same hits and damage when something stands between the shooter and its target.** The two games could disagree about the cover, most often after a guest's game had reloaded, and the battle then had to resync. ([issue #234](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/234))
+- [Multiplayer] **In BTA co-op, mines no longer damage an enemy on the guest's PC only.** This happened when an enemy made a short move through a minefield, and the battle then had to resync. ([issue #235](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/235), [issue #236](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/236))
+- [Multiplayer] **BTA co-op battles should need to resync less often.** Both PCs now take ammo from the same bin, also after a guest's game has reloaded, and wait for the last order to finish before the next unit's turn. They also agree on which parts of a 'Mech are protected behind cover.
+- [Multiplayer] **With mods that use Mission Control, your lance no longer starts in a different place on the guest's PC.** This could happen when one of you had already played a co-op battle since starting the game and the other hadn't. ([issue #232](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/232))
+- [Multiplayer] **Guests on slower PCs now get 5 minutes to load when they rejoin a battle or it resyncs, instead of 2.** With large mod packs such as BTA, a guest could be dropped while still loading, every time they tried. ([issue #236](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/236))
 
 ## 3.3.6-4B (BTUCU 3.3.6 Beta 4)
 

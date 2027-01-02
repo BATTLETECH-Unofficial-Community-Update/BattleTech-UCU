@@ -1,6 +1,13 @@
 # Changelog
 
-The latest release is [3.3.7-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.7-4B).
+The latest release is [3.3.8-4B](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/releases/tag/v3.3.8-4B).
+
+## 3.3.8-4B (BTUCU 3.3.8 Beta 4)
+
+- [UCU Bugfix] **Autocannon tracers now start at the gun that fired them.** Some were drawn from the spot where an earlier shot had landed, so the fire seemed to come from behind or from the side. This also covers Custom Ammo Categories' anti-missile autocannons. ([issue #229](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/229))
+- [UCU Bugfix] **Movement dots and the outlines around 'Mechs no longer shake slightly.** This happened with upscaling or TAA turned on. The Low and Medium presets turn upscaling on. ([issue #238](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU/issues/238))
+- [Mod Support] **In BTA, reinforcements on a countdown now still arrive after you load a battle that you saved during it.** The same goes for a co-op guest whose game reloads. Saves made before this update can't get their reinforcements back.
+- [Multiplayer] In co-op, shots that miss their target and hit something else now do their damage in the same order on both PCs. Both PCs also keep each unit's weapons in the same order. Either difference could make a battle resync.
 
 ## 3.3.7-4B (BTUCU 3.3.7 Beta 4)
 
